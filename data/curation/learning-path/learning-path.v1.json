@@ -1,22 +1,26 @@
 {
   "curationType": "UFUQ_LEARNING_PATH_CURATION",
   "schemaVersion": 1,
-  "note": "Six phases from the turning sky to the Qibla (docs/LEARNING_PATH.md, owner request of 2026-11-29). Each phase is practised in several scenarios so its figure is seen in different positions; phases 2 and 3 use the season in which their helper figure is up at the observer. REVIEW_REQUIRED with the routes it names.",
+  "note": "Six phases at UMPSA Pekan. An unscored worked example introduces the skill. The API draws an eligible assessment night. All real content awaits cultural and educational review.",
   "phases": [
     {
       "phaseId": "phase-1-turning-sky",
       "order": 1,
       "title": "The turning sky",
-      "goal": "See that the whole sky turns around one point, and find al-Jady, the star that stays.",
+      "goal": "Watch the sky turn and find al-Jady near the centre of the turn.",
       "ringSkillIds": ["KC-03"],
       "routeIds": ["route-phase1-turning-sky"],
       "scenarioIds": [
+        "scenario-2025-09-10-late",
         "scenario-2025-10-15-night",
         "scenario-2025-11-15-evening",
+        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
         "scenario-2026-03-15-night",
+        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
+        "scenario-2026-04-23-before-dawn",
         "scenario-2026-05-15-evening"
       ]
     },
@@ -24,12 +28,14 @@
       "phaseId": "phase-2-banat-nash",
       "order": 2,
       "title": "Banāt Naʿsh",
-      "goal": "Recognise Banāt Naʿsh in any position and hop from it to al-Jady.",
+      "goal": "Find the seven stars of Greater Banāt Naʿsh among the gazelles’ landmarks. Trace a way to al-Jady.",
       "ringSkillIds": ["KC-01"],
       "routeIds": ["route-phase2-banat"],
       "scenarioIds": [
         "scenario-2026-03-15-night",
+        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
+        "scenario-2026-04-23-before-dawn",
         "scenario-2026-05-15-evening"
       ]
     },
@@ -37,12 +43,14 @@
       "phaseId": "phase-3-dhat-al-kursi",
       "order": 3,
       "title": "Dhāt al-Kursī",
-      "goal": "Recognise the W of Dhāt al-Kursī and hop from it to al-Jady when Banāt Naʿsh is down.",
+      "goal": "Trace the forearm toward the five-star zigzag, then use the zigzag to find al-Jady.",
       "ringSkillIds": ["KC-02"],
       "routeIds": ["route-phase3-dhat-al-kursi"],
       "scenarioIds": [
+        "scenario-2025-09-10-late",
         "scenario-2025-10-15-night",
         "scenario-2025-11-15-evening",
+        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening"
       ]
@@ -51,16 +59,20 @@
       "phaseId": "phase-4-true-north",
       "order": 4,
       "title": "True North",
-      "goal": "Face True North below al-Jady, and know east, south and west from it.",
+      "goal": "Use al-Jady to estimate north on the horizon, then orient yourself.",
       "ringSkillIds": ["KC-04"],
       "routeIds": ["route-phase4-true-north"],
       "scenarioIds": [
+        "scenario-2025-09-10-late",
         "scenario-2025-10-15-night",
         "scenario-2025-11-15-evening",
+        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
         "scenario-2026-03-15-night",
+        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
+        "scenario-2026-04-23-before-dawn",
         "scenario-2026-05-15-evening"
       ]
     },
@@ -68,16 +80,20 @@
       "phaseId": "phase-5-qibla",
       "order": 5,
       "title": "The Qibla",
-      "goal": "Turn from True North to the Qibla of the place you stand.",
+      "goal": "Turn from True North toward the Kaaba using the bearing for this place.",
       "ringSkillIds": ["KC-05"],
       "routeIds": ["route-phase5-qibla"],
       "scenarioIds": [
+        "scenario-2025-09-10-late",
         "scenario-2025-10-15-night",
         "scenario-2025-11-15-evening",
+        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
         "scenario-2026-03-15-night",
+        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
+        "scenario-2026-04-23-before-dawn",
         "scenario-2026-05-15-evening"
       ]
     },
@@ -85,16 +101,20 @@
       "phaseId": "phase-6-whole-way",
       "order": 6,
       "title": "The whole way",
-      "goal": "With no help, choose the helper that is up, reach al-Jady, then face True North and the Qibla.",
+      "goal": "Recognise the complete northern helper. Find al-Jady, estimate north, then face the Qibla.",
       "ringSkillIds": ["KC-01", "KC-02", "KC-03", "KC-04", "KC-05"],
       "routeIds": ["route-kaff-to-jady-to-north", "route-banat-to-jady-to-north"],
       "scenarioIds": [
+        "scenario-2025-09-10-late",
         "scenario-2025-10-15-night",
         "scenario-2025-11-15-evening",
+        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
         "scenario-2026-03-15-night",
+        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
+        "scenario-2026-04-23-before-dawn",
         "scenario-2026-05-15-evening"
       ]
     }

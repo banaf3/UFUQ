@@ -29,12 +29,24 @@ function starButtons(page: Page) {
   return page.locator('.star-list').getByRole('listitem').getByRole('button');
 }
 
-/** The lesson view starts at azimuth 90 and altitude 12 degrees (LessonView INITIAL_VIEW). */
 interface View {
   az: number;
   alt: number;
 }
-const START: View = { az: 90, alt: 12 };
+async function initialAim(page: Page): Promise<View> {
+  const text = await page.getByText(/Circle at azimuth/).innerText();
+  const match = /azimuth (\d+)° · altitude (-?\d+)°/.exec(text);
+  if (!match) throw new Error(`Unknown pointing readout: ${text}`);
+  return { az: Number(match[1]), alt: Number(match[2]) };
+}
+
+async function startPhaseOne(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Learning path' })
+    .getByRole('button', { name: /^Phase 1:/ })
+    .click();
+  await page.getByRole('button', { name: 'Skip to the assessment' }).click();
+}
 
 /** East-north-up direction to the azimuth and altitude (degrees) of the circle's place. */
 function place(enu: readonly number[]): View {
@@ -54,13 +66,28 @@ async function moveCircleTo(page: Page, from: View, to: View): Promise<View> {
   await sky.focus();
   const turn = (((to.az - from.az + 540) % 360) - 180) / 2;
   const tilt = (to.alt - from.alt) / 2;
-  for (let i = 0; i < Math.abs(Math.round(turn)); i += 1)
-    await sky.press(turn < 0 ? 'ArrowLeft' : 'ArrowRight');
-  for (let i = 0; i < Math.abs(Math.round(tilt)); i += 1)
-    await sky.press(tilt < 0 ? 'ArrowDown' : 'ArrowUp');
+  const azimuthSteps = Math.round(turn);
+  const altitudeSteps = Math.round(tilt);
+  // Deliver long turns in one browser call so repeated arrow inputs can share a render frame.
+  await sky.evaluate(
+    (stage, { azimuthSteps, altitudeSteps }) => {
+      const browser = stage.ownerDocument.defaultView;
+      if (!browser) throw new Error('The sky is outside the browser window.');
+      for (const [key, steps] of [
+        [azimuthSteps < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(azimuthSteps)],
+        [altitudeSteps < 0 ? 'ArrowDown' : 'ArrowUp', Math.abs(altitudeSteps)],
+      ] as const) {
+        for (let i = 0; i < steps; i += 1)
+          stage.dispatchEvent(
+            new browser.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+          );
+      }
+    },
+    { azimuthSteps, altitudeSteps },
+  );
   return {
-    az: from.az + Math.round(turn) * 2,
-    alt: from.alt + Math.round(tilt) * 2,
+    az: from.az + azimuthSteps * 2,
+    alt: from.alt + altitudeSteps * 2,
   };
 }
 
@@ -122,7 +149,7 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
 }) => {
   await page.goto('/');
   const seen = watchLesson(page);
-  await startSyntheticLesson(page, 'Synthetic scenario A (route A)', '2026-11-15T13:00:00Z');
+  await startPhaseOne(page);
   await expect(page.getByRole('heading', { name: 'Synthetic route A' })).toBeVisible();
   await expect(page.getByRole('note').first()).toContainText('SYNTHETIC TECHNICAL FIXTURE');
   await expect(page.getByText('Step 1 of 4')).toBeVisible();
@@ -131,10 +158,11 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
 
   // Step 1: put the circle on the helper. Empty sky first: the answer is checked by place.
   await expect(page.getByRole('button', { name: /Star d/ })).toHaveCount(0); // no list to pick from
+  const empty = await moveCircleTo(page, await initialAim(page), { az: 90, alt: 12 });
   await confirmCircle(page);
   await expect(page.getByLabel('Feedback')).toContainText('Try again');
   await expect.poll(() => seen.helper).not.toBeNull();
-  let at = await moveCircleTo(page, START, place(seen.helper as number[]));
+  let at = await moveCircleTo(page, empty, place(seen.helper as number[]));
   await confirmCircle(page);
   await expect(page.getByText('Step 1 of 4')).toBeVisible(); // waits for Next
   await next(page);
@@ -167,9 +195,9 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
 
   // Lesson 2 for the same development learner: the target-star skill is now FADING.
   await page.getByRole('button', { name: 'Back to the sky' }).click();
-  await startSyntheticLesson(page, 'Synthetic scenario A (route A)', '2026-11-15T13:00:00Z');
+  await startPhaseOne(page);
   await expect(page.getByTestId('support-level')).toContainText('Guided');
-  await moveCircleTo(page, START, place(seen.helper as number[]));
+  await moveCircleTo(page, await initialAim(page), place(seen.helper as number[]));
   await confirmCircle(page);
   await next(page);
   await expect(page.getByText('Step 2 of 4')).toBeVisible();
@@ -178,7 +206,7 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
 
 test('synthetic route B: select every member of the helper pattern', async ({ page }) => {
   await page.goto('/');
-  await startSyntheticLesson(page, 'Synthetic scenario B (route B)', '2026-05-15T14:00:00Z');
+  await startSyntheticLesson(page, 'Synthetic scenario A (route A)', '2026-11-15T13:00:00Z');
   await expect(page.getByRole('heading', { name: 'Synthetic route B' })).toBeVisible();
   await expect(page.getByText('Select every star of synthetic helper B')).toBeVisible();
   // GUIDED support outlines the pattern (a worked example), which labels its members.
@@ -217,6 +245,7 @@ test('the taught walkthrough traces the route frame by frame before the assessme
   // The last frame turns from True North to the Qibla and states the bearing.
   await expect(page.getByText(/the Qibla is \d+° \d\d′ clockwise from True North/)).toBeVisible();
   await page.getByRole('button', { name: 'Start the assessment' }).click();
+  await expect(page.locator('.lesson-bar .chip')).toContainText('Synthetic scenario B (route B)');
   await expect(page.getByText('Step 1 of 4')).toBeVisible();
   await expect(page.getByTestId('support-level')).toContainText('Guided');
 });

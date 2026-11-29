@@ -51,11 +51,9 @@ export function nextPhaseId(progress: readonly PhaseProgress[]): string | null {
   return progress.find((p) => !p.complete)?.phase.phaseId ?? null;
 }
 
-/** The scenario for a phase's next practice: its scenarios in turn. */
-export function scenarioForPractice(phase: LearningPhaseV2, practised: number): string | null {
-  const count = phase.scenarioIds.length;
-  if (count === 0) return null;
-  return phase.scenarioIds[((practised % count) + count) % count] ?? null;
+/** Choose a worked example. Assessment selection belongs to the server. */
+export function scenarioForPractice(phase: LearningPhaseV2): string | null {
+  return phase.scenarioIds[Math.floor(Math.random() * phase.scenarioIds.length)] ?? null;
 }
 
 /** The SVG stroke-dash values for a ring of radius r filled to a fraction. */

@@ -25,22 +25,6 @@ import { LessonView } from './lesson/LessonView.js';
 import { WalkthroughView } from './lesson/WalkthroughView.js';
 import { scenarioForPractice } from './lesson/learning-path.js';
 
-/** How many times each phase has been started in this browser (to rotate its scenarios). */
-function practiceCount(phaseId: string): number {
-  try {
-    return Number(window.localStorage.getItem(`ufuq.practice.${phaseId}`) ?? '0') || 0;
-  } catch {
-    return 0;
-  }
-}
-function notePractice(phaseId: string, count: number) {
-  try {
-    window.localStorage.setItem(`ufuq.practice.${phaseId}`, String(count));
-  } catch {
-    // Storage may be unavailable (private mode); the rotation then restarts.
-  }
-}
-
 type Choice = {
   readonly datasetId: string;
   readonly scenarioId: string;
@@ -109,10 +93,8 @@ export function App() {
     readonly scope: LessonExecutionScope;
     readonly phase: LearningPhaseV2;
   }) => {
-    const count = practiceCount(choice.phase.phaseId);
-    const scenarioId = scenarioForPractice(choice.phase, count);
+    const scenarioId = scenarioForPractice(choice.phase);
     if (!scenarioId) return;
-    notePractice(choice.phase.phaseId, count + 1);
     setStarting(true);
     startLesson({
       datasetId: choice.datasetId,

@@ -80,6 +80,8 @@ export interface CreateLessonRequestV2 {
   readonly contractVersion: LessonContractVersion;
   readonly datasetId: string;
   readonly scenarioId: string;
+  /** Request a fresh assessment sky. scenarioId identifies the worked example. */
+  readonly varyScenario?: boolean;
   readonly executionScope: LessonExecutionScope;
   readonly learnerId: string;
   readonly sessionPurpose: SessionPurposeV2;
@@ -438,6 +440,7 @@ export function parseCreateLessonRequest(value: unknown): Parsed<CreateLessonReq
     'contractVersion',
     'datasetId',
     'scenarioId',
+    'varyScenario',
     'executionScope',
     'learnerId',
     'sessionPurpose',
@@ -450,6 +453,8 @@ export function parseCreateLessonRequest(value: unknown): Parsed<CreateLessonReq
     return { ok: false, reason: 'datasetId required.' };
   if (typeof body.scenarioId !== 'string' || !IDENTIFIER.test(body.scenarioId))
     return { ok: false, reason: 'scenarioId required.' };
+  if (body.varyScenario !== undefined && typeof body.varyScenario !== 'boolean')
+    return { ok: false, reason: 'varyScenario must be a boolean.' };
   if (!SCOPES.has(body.executionScope as string))
     return { ok: false, reason: 'Unknown executionScope.' };
   if (typeof body.learnerId !== 'string' || !IDENTIFIER.test(body.learnerId))

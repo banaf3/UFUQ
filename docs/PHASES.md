@@ -371,6 +371,11 @@ production claim is made until release security/privacy policy is approved.
 
 ## Phase 5: complete lessons, dashboards and hardening
 
+The six-phase learner path now includes anwāʾ companion figures and randomised
+assessment nights at Pekan (2026-11-29, IMP-026). The Phase 4 account session records
+the actual issued night. Cultural, astronomical and educational reviews remain open.
+See [the learning path](LEARNING_PATH.md).
+
 **Goal:** complete approved lesson content, learner/admin views, accessibility,
 performance, security hardening, and reproducible evidence.
 

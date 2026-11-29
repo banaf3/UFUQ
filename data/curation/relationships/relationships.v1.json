@@ -107,7 +107,7 @@
   "relationships": [
     {
       "stableId": "guide-kaff-to-jady",
-      "relationshipVersion": "1",
+      "relationshipVersion": "2",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-al-kaff-al-khadib"
@@ -123,7 +123,7 @@
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "UFUQ guide line (a modern teaching aid): from the middle star of the hand, follow the line down towards the northern horizon to reach al-Jady.",
+      "explanation": "The simulator draws a guide from the middle bend of the zigzag to al-Jady.",
       "historicalContext": null,
       "citations": [
         {
@@ -143,7 +143,7 @@
     },
     {
       "stableId": "guide-banat-to-jady",
-      "relationshipVersion": "1",
+      "relationshipVersion": "2",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-banat-nash-al-kubra"
@@ -160,7 +160,7 @@
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "UFUQ guide line (a modern teaching aid, the familiar 'pointer stars' method): continue the line through the two end stars of the box to reach al-Jady.",
+      "explanation": "The two outer stars of the box point roughly toward al-Jady. The guide shows the modern pointer method.",
       "historicalContext": null,
       "citations": [
         {
@@ -180,7 +180,7 @@
     },
     {
       "stableId": "guide-jady-to-true-north",
-      "relationshipVersion": "1",
+      "relationshipVersion": "2",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-al-jady"
@@ -195,7 +195,7 @@
         "fromStarId": "ufuq-star-006"
       },
       "layer": "MODERN_ASTRONOMICAL",
-      "explanation": "al-Jady lies close to the north celestial pole, so the point on the horizon directly below it is close to True North. al-Jady is a star cue; True North is a direction on the ground, and they are not the same thing.",
+      "explanation": "Al-Jady lies close to the north celestial pole. Lowering your gaze from the star gives an estimate of True North.",
       "historicalContext": {
         "text": "Arabic anwa literature records al-Jady being used to find direction.",
         "layer": "HISTORICAL_CONTEXT_ONLY",
@@ -225,7 +225,7 @@
     },
     {
       "stableId": "guide-north-to-qibla",
-      "relationshipVersion": "1",
+      "relationshipVersion": "2",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-al-jady"
@@ -240,7 +240,7 @@
         "fromStarId": "ufuq-star-006"
       },
       "layer": "MODERN_ASTRONOMICAL",
-      "explanation": "Stand facing True North, the point on the horizon below al-Jady. The Qibla is the shortest way over the Earth to the Kaaba. From this place it is a fixed angle clockwise from True North: turn that many degrees through east, south and west, or equally turn the rest of the way back from north towards the west.",
+      "explanation": "The Qibla is the initial direction of the shortest path to the Kaaba on the spherical Earth used here. Measure the turn clockwise from True North.",
       "historicalContext": {
         "text": "Arabic anwa writers tied the qibla to al-Jady for their own lands, for example al-Jady against the right shoulder in Iraq. Such rules belong to their place; away from it the angle must be computed for the observer.",
         "layer": "HISTORICAL_CONTEXT_ONLY",

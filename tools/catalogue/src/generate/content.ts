@@ -45,7 +45,7 @@ export function generateLessonContent(
     'data/curation/scenarios/scenarios.v1.json',
   );
   const payload: LessonContentPayload = {
-    contentVersion: '2',
+    contentVersion: '3',
     contentScope: 'SCIENTIFIC_PROFILE_V1',
     starArtifact: { artifactId: stars.artifactId, payloadSha256: stars.payloadSha256 },
     patterns: patterns.patterns,

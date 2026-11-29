@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { WalkthroughV2 } from '@ufuq/contracts';
 
 import { frameDirections } from '../explorer/sky-layers.js';
-import { altAz, greatCircle, meanDirection, type Vec3, type ViewState } from '../sky/projection.js';
+import { altAz, greatCircle, type Vec3, type ViewState } from '../sky/projection.js';
 import {
   SkyCanvas,
   type SkyCanvasHandle,
@@ -100,12 +100,8 @@ export function WalkthroughView({
         { projection: INITIAL_VIEW.projection, fov: INITIAL_VIEW.fov },
         false,
       );
-    // Keep the previous figure in view too, so the learner sees the trace between them.
-    const starFrame = (frames[index]?.focusHandles.length ?? 0) > 0;
-    const directions =
-      starFrame && (frames[index - 1]?.focusHandles.length ?? 0) > 0
-        ? [...focusOf(index - 1), ...focusOf(index)]
-        : focusOf(index);
+    // Frame the named figure itself. A guide frame carries both endpoints of its hop.
+    const directions = focusOf(index);
     const target = frameDirections(directions, canvas.current?.getView().fov ?? INITIAL_VIEW.fov);
     if (!target) return;
     const { altitude, azimuth } = altAz(target.centre);
@@ -155,7 +151,7 @@ export function WalkthroughView({
           trim: 6,
         });
     }
-    for (let i = 0; i <= index; i += 1) {
+    for (let i = Math.max(0, index - 1); i <= index; i += 1) {
       const current = i === index;
       const layer = overlayLayers(
         frames[i]?.overlays ?? [],
@@ -170,22 +166,6 @@ export function WalkthroughView({
         ),
       );
       labels.push(...layer.labels);
-      // The trace from the previous figure to this one (a UFUQ teaching aid).
-      if (
-        (frames[i]?.focusHandles.length ?? 0) > 0 &&
-        (frames[i - 1]?.focusHandles.length ?? 0) > 0
-      ) {
-        const from = meanDirection(focusOf(i - 1));
-        const to = meanDirection(focusOf(i));
-        if (from && to)
-          lines.push({
-            points: greatCircle(from, to),
-            color: 'rgba(255, 255, 255, 0.35)',
-            width: 1.2,
-            dash: [2, 6],
-            ...(current ? { drawFrom: drawFrom - DRAW_DELAY_MS, drawMs: DRAW_DELAY_MS + 300 } : {}),
-          });
-      }
     }
     // A name already on the sky (from an earlier frame) is not drawn twice.
     const seen = new Set<string>();
@@ -206,8 +186,6 @@ export function WalkthroughView({
       for (const label of ring.labels) if (!seen.has(label.text)) unique.push(label);
     }
     return { lines, labels: unique };
-    // focusOf reads the frame list and handles above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, drawFrom, frames, walkthrough.figureLines, enuByHandle, heading]);
 
   const last = index === frames.length - 1;
@@ -320,12 +298,10 @@ export function WalkthroughView({
             Skip to the assessment
           </button>
         )}
-        {walkthrough.skippedFrameIds.length > 0 && (
-          <p className="hint">
-            {walkthrough.skippedFrameIds.length} step(s) of this route are below the horizon in this
-            scenario and are left out.
-          </p>
-        )}
+        <p className="hint">
+          In the assessment, look for the same shapes. The night and your starting direction can
+          change.
+        </p>
       </aside>
     </div>
   );

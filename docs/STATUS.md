@@ -2,7 +2,20 @@
 
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
-**Update 2026-11-29, the learning path (owner request, `LEARNING_PATH.md`, IMP-026):**
+**2026-11-29, revised anwāʾ learning path (IMP-026).** The two tracing lessons and
+capstone use conditional companion figures. The server varies assessment nights and
+keeps each issued sky across retries. Eleven Pekan instants cover 55 phase/night
+pairs. The two April additions use after-midnight MYT with the preceding UTC date.
+The capstone asks learners to recognise the sole complete helper. Educational
+effectiveness and cultural approval remain open. [Learning path](LEARNING_PATH.md)
+
+Local verification passed 331 unit/API tests with the local Earth-orientation
+artifact, 157 reference tests, 9 MySQL tests and 10 Chromium journeys. A separate
+Chromium run opened every frame of real phases 2, 3 and 6 and reached an assessment
+on a different night each time. The build, exports, code/data checks, BKT sensitivity
+check and byte-identical regeneration of all 21 outputs passed.
+
+**Earlier on 2026-11-29, the initial learning path (owner request, `LEARNING_PATH.md`, IMP-026):**
 
 - Six phases with a mastery ring each in the explorer: the turning sky, Banāt Naʿsh,
   Dhāt al-Kursī, True North, the Qibla and the whole way. Each phase is assessed in several

@@ -1,196 +1,31 @@
-# UFUQ learning path: six phases from the turning sky to the Qibla
+# Learning the anwāʾ sky at UMPSA Pekan
 
-**State (2026-11-29):** designed and implemented on the owner's request; every text and
-scenario is `REVIEW_REQUIRED` for educational and cultural review. Data:
-`data/curation/learning-path/learning-path.v1.json` and the phase routes in
-`data/curation/routes/routes.v1.json`.
+The learner practises one continuous journey. Recognise a northern figure, find al-Jady (Polaris), estimate True North, then turn toward the Kaaba. The sky changes between assessments. The site stays at UMPSA Pekan. The six phase rings use the five existing skills. This is a review-preview curriculum pending Arabic, cultural and educational review.
 
-## Why this order
+## What to do in each phase
 
-The plan follows three findings and one practice:
+| Phase | During the walkthrough | During the assessment |
+| --- | --- | --- |
+| 1. The turning sky | Face east to watch stars rise, then west to watch stars set. See the same turn on the globe. Find the point around which the sky turns and watch al-Jady trace a small circle near it. | Point to al-Jady in the issued sky (KC-03). |
+| 2. Greater Banāt Naʿsh | Find the gazelle’s two-star hoofprint. Compare the water basin’s curve, when complete, with the four stars of the bier and the three extending from it. Pick out al-Farqadān when both stars are up. Follow the modern guide through the outer pair of the bier toward al-Jady. | Point to a star of Greater Banāt Naʿsh (KC-01), then to al-Jady (KC-03). Five nights show the figure rising, near culmination or descending. |
+| 3. Dhāt al-Kursī and the Hennaed Hand | Find the compact cluster al-Thurayyā when it is up. Follow the forearm al-Sāʿid toward the hand. Trace the five-star zigzag. Compare the nearby pair Kawkabā al-Firq. Follow the simulator’s guide from the middle bend toward al-Jady. | Recognise a member of the zigzag (KC-02), then point to al-Jady (KC-03). Six nights show different tilts. |
+| 4. True North | Lower your gaze from al-Jady to estimate north. The horizon directly below the **pole** marks exact north. With north ahead, east is on your right. Compare Suhayl with the south mark on nights when it is up. | Estimate True North on the horizon (KC-04). |
+| 5. The Qibla | Begin at True North and follow the bearing calculated for this site clockwise along the horizon. Another date at the same site gives the same bearing. | Face north (KC-04), then turn toward the Kaaba (KC-05). |
+| 6. The whole way | Rehearse a complete route or skip to the assessment. The Chair-region route compares al-Ḥūt, the fish. The Greater Banāt Naʿsh route can compare the four stars of al-ʿAwāʾidh, the pair al-Dhiʾbān and the pair al-Farqadān. | Identify the complete northern helper in the new sky. Reach al-Jady, estimate north and face the Qibla. Each route exercises one helper skill and the three shared skills. The ring summarises all five skills across sessions. |
 
-1. **Earth-based observation first, then the space-based explanation, then both
-   together.** Learners of all ages find the sky's daily motion hard, and teaching only
-   one frame of reference gives weaker explanations (Plummer & Krajcik, 2010; Plummer
-   et al., 2011; Plummer, 2014). Phase 1 therefore shows the sky turning from where the learner
-   stands, and then the same motion as the Earth turning.
-2. **Star hopping.** Beginners learn the sky by starting from a bright, easily recognised
-   pattern and moving to its neighbours, one step at a time, rather than matching the
-   whole sky to a chart. Each phase adds one figure and one hop.
-3. **Worked examples, then fading support** (the report's Table 2-5): every phase opens
-   with a taught walkthrough, then assesses with lines but no names, then without lines.
-4. **Varied practice.** A figure seen only at one hour and one season is not yet learned.
-   Each phase assesses in several scenarios (dates and hours), where its figure stands at
-   a different height and tilt.
+A companion is an unscored landmark. Its disappearance leaves a complete practisable route. On 15 March at 22:00 MYT one star of al-Farqadān is below the model horizon, so the walkthrough takes the learner from the seven-star figure along the modern guide. On 10 September at 23:00 MYT the Pleiades cluster is incomplete, but the forearm and the zigzag can still be shown. The camera frames each group and draws its attributed segments. Only an explicitly authored navigation guide joins stars across figures.
 
-**The anwāʾ sources decide the content:** al-Jady is the star "that does not move" and by
-which the way and the qibla are found (Ibn Qutayba, §170); al-Farqadān lead along the
-lesser Banāt Naʿsh to al-Jady (§170); al-Abyaḍ faces al-Jady "a spear's length away"
-(§178); al-Jady ahead means north and Suhayl ahead means south (§216); historical qibla
-rules belonged to their own place (§218, §219). See
-`references/syntheses/anwa-general-knowledge.md` and `anwa-navigation-relationships.md`.
+## Why these landmarks
 
-**A fact of the place:** at UMPSA Pekan (3.5° N) Banāt Naʿsh and Dhāt al-Kursī are never
-above the horizon at the same time. They stand on opposite sides of al-Jady and both pass
-below the horizon, so they take turns: Dhāt al-Kursī in the evenings from October to
-January, Banāt Naʿsh from March to May. That is why there are two helper figures, and why
-each is assessed in its own season.
+- **Greater Banāt Naʿsh and its neighbours.** Ibn Qutayba describes the greater and lesser groups in §§170–171, the gazelles and their basin in §79, and the wolves between al-ʿAwāʾidh and al-Farqadān in §§172–173. These descriptions support recognising neighbours. Individual basin identifications vary between sources. UFUQ displays the pinned compilation’s membership. The pointer through the box is a modern demonstration. [Ibn Qutayba on the basin](https://turath.io/book/9093?page=114) · [Ibn Qutayba on the northern pairs](https://turath.io/book/9093?page=195) · [Hafez’s translation and cross-identifications](https://researchonline.jcu.edu.au/28854/) · [NASA’s pointer demonstration](https://science.nasa.gov/solar-system/skywatching/what-is-the-north-star-and-how-do-you-find-it/)
+- **The cluster, forearm and hand.** Ibn Qutayba §§40–41 places the Hennaed Hand within the larger al-Thurayyā figure. Al-Marzūqī describes the forearm between elbow and wrist. Ibn ʿĀṣim’s account of the arm and the existing compilation give a second reading and a modern display crosswalk. Al-Ṣūfī’s Dhāt al-Kursī belongs to a scholarly tradition with a larger seated figure. UFUQ uses five bright stars as a teaching outline. The sources also differ in naming the pair near the pole, so the exercise asks learners to recognise Kawkabā al-Firq without requiring an identification of al-Abyaḍ. No Najdi-specific attribution is made. [Al-Marzūqī](https://islamport.com/l/adb/5478/549.htm) · [Cassiopeia manuscript, folio 162v](https://isaw.nyu.edu/exhibitions/romance-reason/rrobjects/cassiopeia-perseus) · [Khalid al-Ajaji’s pinned compilation](https://github.com/Stellarium/stellarium-skycultures/blob/014fbb5e59233d133c22f9811af96b67d05a95c9/arabic_ancient/index.json)
+- **Worked examples and retrieval.** Plummer and colleagues studied teaching that connects what the observer sees with Earth’s rotation. Butler and colleagues found that retrieving the same principle across different examples improved performance on novel questions. UFUQ applies those findings by showing the shape first, then asking the learner to retrieve it on another eligible night. This sequence and its effect on outdoor navigation still need evaluation with UFUQ learners. [Plummer, Wasko and Slagle](https://pure.psu.edu/en/publications/children-learning-to-explain-daily-celestial-motion-understanding/) · [Butler and colleagues](https://pubmed.ncbi.nlm.nih.gov/29265856/)
 
-## Rule for every text: relative, never regional
+## How a night is issued
 
-Every explanation is written for the scenario's own place and time and is filled in by
-the server: the latitude, how high al-Jady stands, which helper figure is up and why, and
-the Qibla bearing from True North. No text states a fact that holds only in one country
-(for example a qibla rule for Iraq or Arabia). Historical rules appear only as history,
-with their place named, to teach that the star–qibla relation depends on where you stand.
+1. The explorer can demonstrate a chosen preset. Opening a phase draws a worked example from that phase’s list.
+2. Starting an assessment asks the API to draw from the phase’s eligible presets in random order. The API checks scope, review state, the required route stars and direction targets. It prefers a sky different from the demonstration and the learner’s last issued assessment in this dataset. If only two eligible skies make those preferences conflict, changing the assessment takes priority. A single eligible sky can be reused. All six real phases have at least five eligible nights.
+3. The store records the chosen scenario and route together. For accounts, MySQL serialises concurrent starts for a learner and retains the last issued sky across sign-ins and restarts. The camera opens facing a randomly chosen azimuth. The sky stays fixed through each step, feedback screen and retry.
+4. A walkthrough names a figure only when all its catalogued members are present and strictly above the geometric horizon. The model omits weather, terrain, extinction and refraction. The assessment checks its core route separately. The capstone names a specific target if the other helper is also complete or its position cannot be established. The original exact-scenario API request remains available for replay and tests.
 
-## The phases
-
-The ring beside each phase in the sidebar shows the learner's estimated mastery of the
-phase's skill (BKT), full at the 0.85 threshold. Phases are taken in order; a later phase
-can be opened at any time, but the next recommended phase is highlighted.
-
-| Phase | Title | Skill (ring) | New idea | Hop learned | Assessed in |
-| --- | --- | --- | --- | --- | --- |
-| 1 | The turning sky | KC-03 Locate al-Jady | The sky turns around one still point; al-Jady stays | none: al-Jady itself | every scenario |
-| 2 | Banāt Naʿsh | KC-01 Identify Banāt Naʿsh | A bright pattern points the way | Banāt Naʿsh → al-Farqadān → al-Jady | March to May evenings |
-| 3 | Dhāt al-Kursī | KC-02 Recognise Dhāt al-Kursī | The other helper, on the other side of the pole | Dhāt al-Kursī → Kawkabā al-Firq (al-Abyaḍ) → al-Jady | October to January evenings |
-| 4 | True North and the four directions | KC-04 Estimate True North | A star is not a direction: drop to the horizon | al-Jady → True North; north ahead, south behind, east right, west left | every scenario |
-| 5 | The Qibla | KC-05 Derive the Qibla | The Qibla is an angle from True North, different for every place | True North → the Qibla of this place | every scenario |
-| 6 | The whole way | all five skills | Choose the helper that is up tonight; no help | any helper → al-Jady → True North → Qibla | every scenario |
-
-### Phase 1: The turning sky
-
-**Goal:** the learner can explain that the whole sky turns once a day around one point
-near al-Jady, and can find al-Jady.
-
-Walkthrough:
-
-1. **The sky as a globe.** Orthographic view centred on the celestial pole, the ground
-   removed, the star globe turning (one day in 24 seconds), with al-Jady named near its centre. Text: the stars do
-   not move by themselves; the Earth turns once a day, so the whole sky seems to turn the
-   other way around one point.
-2. **Rising and setting.** The horizon view facing east, then west, in time-lapse: stars
-   rise on the east side and set on the west side, like the sun.
-3. **The still star.** The view centred on al-Jady while the sky turns: every star
-   circles, al-Jady barely moves (§170: "it does not move"). It is about 0.6° from the
-   pole today (computed, GK-02).
-4. **How high al-Jady stands here.** al-Jady stands above the north horizon at about the
-   same angle as the observer's latitude (GK-04), filled in for the scenario. At UMPSA
-   Pekan it reads: "at latitude 3.5° N, al-Jady stands about 3.9° above the northern
-   horizon … That is low, so haze, trees or buildings can hide it. The next phases teach
-   bright figures that lead the eye to it."
-
-Assessment: put the circle on al-Jady (KC-03).
-
-### Phase 2: Banāt Naʿsh
-
-**Goal:** recognise greater Banāt Naʿsh in different positions and hop from it to al-Jady.
-
-Walkthrough: Banāt Naʿsh al-Kubrā (the bier and the three daughters, §171) → the pointer
-line through its two front stars (a modern teaching aid, labelled) → al-Farqadān, the two
-leading stars of the lesser Banāt Naʿsh (§170) → al-Jady. Relative text: when Banāt Naʿsh
-is up at this place and time, and that it turns around al-Jady during the night.
-
-Assessment, in three scenarios (mid-March 22:00, mid-April 22:00, mid-May 20:00): find
-Banāt Naʿsh (KC-01), then al-Jady (KC-03).
-
-### Phase 3: Dhāt al-Kursī
-
-**Goal:** recognise the W of Dhāt al-Kursī and hop from it to al-Jady when Banāt Naʿsh is
-down.
-
-Walkthrough: Dhāt al-Kursī (al-Ṣūfī's chair; the anwāʾ hand al-Kaff al-Khaḍīb, §40) →
-Kawkabā al-Firq with al-Abyaḍ, which "faces al-Jady about a spear's length away" (§178)
-→ the guide line → al-Jady. Relative text: it stands on the opposite side of al-Jady from
-Banāt Naʿsh, so when one is down the other is usually up.
-
-Assessment, in four scenarios (mid-October 22:00, mid-November 21:00, mid-December 20:00,
-10 January 20:00): find Dhāt al-Kursī (KC-02), then al-Jady (KC-03).
-
-### Phase 4: True North and the four directions
-
-**Goal:** face True North from al-Jady, and name the other directions from it.
-
-Walkthrough: al-Jady → straight down to the horizon: True North (al-Jady is the star;
-True North is the direction below it) → with north ahead, south is behind, east on the
-right and west on the left (§216: al-Jady ahead means north; Suhayl, when it is up,
-stands in the south) → the compass ring with the four letters.
-
-Assessment, in every scenario: face True North (KC-04); compass letters and the ring only
-while the skill is guided.
-
-### Phase 5: The Qibla
-
-**Goal:** turn from True North to the Qibla of the scenario's place.
-
-Walkthrough: True North → the Qibla is the shortest way over the Earth to the Kaaba, so
-its angle from north is different for every place (filled in: "here 292° from True North,
-about 68° to the west of north") → history: the anwāʾ writers gave qibla rules for their
-own lands, such as al-Jady on the right shoulder in Iraq (§218), which do not hold
-elsewhere → the green Qibla line on the compass ring.
-
-Assessment, in every scenario: face True North (KC-04), then the Qibla (KC-05); the
-cardinal letters are shown once north is found; the ring is removed once the skill is
-mastered.
-
-### Phase 6: The whole way
-
-**Goal:** from a sky with no help, choose the helper that is up, reach al-Jady, face True
-North and then the Qibla.
-
-No new walkthrough (the learner may replay any phase). The server chooses the route the
-scenario allows (Dhāt al-Kursī or Banāt Naʿsh). Assessed in every scenario; the ring
-shows the lowest of the five skills.
-
-## How it is built
-
-- Data: `learning-path.v1.json` (phases), the phase routes `route-phase1-turning-sky` …
-  `route-phase5-qibla` in `routes.v1.json`, and seven scenarios in `scenarios.v1.json`.
-  Phase 6 uses the two full routes.
-- Server: a lesson or walkthrough request may name a `phaseId`; only that phase's routes
-  are candidates (IMP-026). Placeholders are filled for the scenario (IMP-026 lists them).
-- Web: the "Learning path" panel on the explorer (one ring per phase); a phase opens its
-  walkthrough, then the assessment. The turning sky is `SkyCanvas`'s `turn` property.
-- Checked on the real sky (review preview) on 2026-11-29: phases 1, 4, 5 and 6 open in
-  every scenario; phase 2 only in March to May; phase 3 only in October to January.
-
-## Review of the plan (2026-11-29)
-
-| Check | Result |
-| --- | --- |
-| Every phase starts from what the learner already knows | Yes: 1 needs nothing; 2 and 3 end at al-Jady from phase 1; 4 starts at al-Jady; 5 starts at True North; 6 combines. |
-| One new idea per phase | Yes (table above). Phase 4 adds the four directions only as a consequence of facing north. |
-| Earth-based and space-based frames | Phase 1 shows both: the globe view (space-based) and the horizon time-lapse (Earth-based). |
-| Only the figures used are taught | Yes: al-Jady, Banāt Naʿsh (with al-Farqadān), Dhāt al-Kursī (with Kawkabā al-Firq and al-Abyaḍ), Suhayl only as the south marker. |
-| Varied scenarios per phase | Phases 2–3: three or four dates in the figure's season; phases 1, 4–6: all seven scenarios. |
-| No regional claims | Each place-dependent value is computed for the scenario; Iraqi qibla rules appear only as named history. |
-| Support fades with mastery | Yes, per skill, as already implemented (report Table 2-5). |
-| Cited claims | Each cultural statement carries its § or line locator; modern teaching aids are labelled as such. |
-| Known gaps | Only UMPSA Pekan is an approved observer; adding further places needs sourced observer records. The modern pointer rule is not in the anwāʾ texts and stays labelled modern. |
-
-## Further reading the owner may acquire (optional)
-
-None is required for this plan. They would strengthen later lesson texts:
-
-- H. A. Rey, *The Stars: A New Way to See Them* (Houghton Mifflin, in print): the classic
-  beginner's method of learning figures and hops; useful for wording and figure order.
-- P. Kunitzsch and T. Smart, *A Dictionary of Modern Star Names* (Sky Publishing, 2006):
-  origins of the Arabic star names, a check for card texts.
-- D. A. King, *Islamic Astronomy and Geography* (Ashgate Variorum, 2012) or his studies
-  of qibla determination: historical qibla methods, for the phase 5 history text.
-
-## References
-
-- Plummer, J. D., & Krajcik, J. (2010). Building a learning progression for celestial
-  motion: Elementary levels from an earth-based perspective. *Journal of Research in
-  Science Teaching, 47*(7), 768–787. https://doi.org/10.1002/tea.20355
-- Plummer, J. D., Wasko, K. D., & Slagle, C. (2011). Children learning to explain daily
-  celestial motion: Understanding astronomy across moving frames of reference.
-  *International Journal of Science Education, 33*(14), 1963–1992.
-  https://doi.org/10.1080/09500693.2010.537707
-- Plummer, J. D. (2014). Spatial thinking as the dimension of progress in an astronomy
-  learning progression. *Studies in Science Education, 50*(1), 1–45.
-  https://doi.org/10.1080/03057267.2013.869039
-- Ibn Qutayba, *Kitāb al-Anwāʾ* (§ numbers as printed in the local text).
-- al-Ṣūfī, *Ṣuwar al-Kawākib al-Thābita*, chapter Dhāt al-Kursī.
+The four added examples are 10 September 2025 at 23:00, 25 November 2025 at 23:45, 4 April 2026 at 01:00 and 23 April 2026 at 03:00, all MYT. Canonical UTC instants, including the April date rollovers, are in `data/curation/scenarios/scenarios.v1.json`. They fall within the existing ScientificProfileV1 time domain. The review-preview regression checks all 55 phase/night combinations and all eleven capstone prompts with the local Earth-orientation artifact. The cultural and educational review gates remain open.

@@ -179,6 +179,37 @@ describe('learner models (IMP-015 transaction)', () => {
     expect(first?.['KC-02'].scaffoldState).toBe('FADING');
   });
 
+  it('records different eligible skies on concurrent starts and remembers the last on restart', async () => {
+    const base = {
+      learnerId,
+      datasetId: 'practice-sky-test',
+      locationName: 'Test site',
+      scenarioId: 'night-a',
+      routeId: 'route-a',
+      startedAt: new Date().toISOString(),
+    };
+    const alternate = { scenarioId: 'night-b', routeId: 'route-b' };
+    const start = (id: number) =>
+      new MySqlLearnerStore(pool).openSession(
+        {
+          ...base,
+          lessonId: `10000000-0000-4000-8000-00000000000${id}`,
+        },
+        alternate,
+      );
+    expect((await Promise.all([start(1), start(2)])).sort()).toEqual(['night-a', 'night-b']);
+    expect(await start(3)).toBe('night-a');
+    const [rows] = await pool.query<RowDataPacket[]>(
+      'SELECT scenario_id, route_id FROM assessment_session WHERE dataset_id = ? ORDER BY session_id',
+      [base.datasetId],
+    );
+    expect(rows.map((r) => [r.scenario_id, r.route_id])).toEqual([
+      ['night-a', 'route-a'],
+      ['night-b', 'route-b'],
+      ['night-a', 'route-a'],
+    ]);
+  });
+
   it('commits one attempt with the next state, and rejects a stale revision', async () => {
     const store = new MySqlLearnerStore(pool);
     const state = (await store.chain(learnerId, CHAIN, configuration)) as LearnerModelState;
