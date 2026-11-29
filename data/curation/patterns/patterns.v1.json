@@ -5,7 +5,7 @@
   "patterns": [
     {
       "stableId": "pattern-al-kaff-al-khadib",
-      "contentVersion": "2",
+      "contentVersion": "3",
       "patternKind": "ASTERISM",
       "labels": [
         {
@@ -90,7 +90,7 @@
         }
       ],
       "lineSegmentLayer": "MODERN_PEDAGOGICAL",
-      "shapeHint": "Five bright stars in a zigzag, like the letter W or M, high in the north.",
+      "shapeHint": "Five stars form a zigzag. Look for the same bends as the shape tilts.",
       "review": {
         "state": "REVIEW_REQUIRED",
         "scope": "SCIENTIFIC_PROFILE_V1",

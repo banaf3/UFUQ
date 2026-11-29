@@ -808,7 +808,7 @@ Historical report/deviation/authority status remains in `governance/`.
   chooses only among that phase's routes. Without one, the last phase decides (the whole
   way), so earlier behaviour is kept. The explorer shows a ring per phase, filled by the
   lowest BKT mastery of its ring skills over the threshold; the first phase not complete is
-  highlighted. A phase starts in its scenarios in turn (per browser).
+  highlighted. A phase opens a randomly chosen worked example.
   - Phase 1 uses the new `SKY_MOTION` frames: an orthographic globe without ground turning
     about the pole, stars rising in the east and setting in the west, and the sky turning
     around al-Jady. The turning is a display rotation about the observer's pole axis
@@ -816,11 +816,19 @@ Historical report/deviation/authority status remains in `governance/`.
     compass ring, the Qibla line) stay fixed. No answer depends on it.
   - Walkthrough texts may use placeholders (`{place}`, `{latitude}`, `{jadyAltitude}`,
     `{jadyPoleOffset}`, `{jadyNote}`, `{helpersTonight}`, `{qiblaBearing}`,
-    `{qiblaWestOfNorth}`). The server fills them from the scenario's observer and computed
+    `{qiblaTurn}`, `{qiblaWestOfNorth}`). The server fills them from the scenario's observer and computed
     directions, so no text states a value of another place. Unknown placeholders fail
     content validation.
-  - Four scenarios were added so each helper figure is assessed in its own season at
-    UMPSA Pekan (Banāt Naʿsh and Dhāt al-Kursī are never up together there).
+  - Eleven Pekan instants span five greater Banāt Naʿsh and six Chair-region skies.
+    The API validates the actual sky and the phase’s preset list. A new learner-facing
+    assessment requests `varyScenario` and draws among eligible nights. The store
+    prefers a different night from the learner’s immediately preceding issue, including
+    parallel starts. The worked example is the last choice. A retry keeps its sky.
+  - Tracing uses the existing attributed anwāʾ figures around the helper. The camera
+    frames each complete figure individually. An optional figure with a missing member
+    or a member on/below the geometric horizon is skipped. Only the authored guides draw
+    connections between figures. The capstone can ask for the sole complete helper
+    without revealing its name. [Curriculum, citations and worked examples](LEARNING_PATH.md)
 - **Status:** provisional (EDU-002; educational and cultural review of the phase texts).
 - **What code it affects:** `catalogue-schema` content model and validator, the content
   generator, `lesson-service.ts` (phase route choice, placeholders, `SKY_MOTION` and

@@ -46,16 +46,10 @@ describe('learning-path rings', () => {
     expect(phaseProgress([phase(1, ['KC-03'])], [], 0.85)[0]?.untouched).toBe(true);
   });
 
-  it('practises a phase in its scenarios in turn', () => {
+  it('takes the worked example from the phase pool', () => {
     const p = phase(1, ['KC-03']);
-    expect([0, 1, 2, 3, 4].map((n) => scenarioForPractice(p, n))).toEqual([
-      'a',
-      'b',
-      'c',
-      'a',
-      'b',
-    ]);
-    expect(scenarioForPractice(phase(1, ['KC-03'], []), 0)).toBeNull();
+    expect(p.scenarioIds).toContain(scenarioForPractice(p));
+    expect(scenarioForPractice(phase(1, ['KC-03'], []))).toBeNull();
   });
 
   it('draws the ring arc as a dash of the circumference', () => {

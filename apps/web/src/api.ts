@@ -55,6 +55,7 @@ export function createLesson(
     contractVersion: LESSON_CONTRACT_VERSION,
     datasetId,
     scenarioId,
+    varyScenario: true,
     executionScope,
     learnerId,
     // Evaluation-only purposes need an approved protocol first (BKT-005).

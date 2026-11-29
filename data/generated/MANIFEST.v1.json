@@ -39,10 +39,10 @@
     {
       "approvalState": "REVIEW_REQUIRED",
       "artifactId": "lesson-content-v1",
-      "byteLength": 55339,
+      "byteLength": 58964,
       "path": "data/generated/lesson-content-v1.json",
-      "payloadSha256": "a16da0660464d9e52662b7047c4f0cff473fe3a08e97bbdbac4c03ca5472239d",
-      "sha256": "b9fa829564e202cc9b11eb08529d198e9b9671702f030cef56b636a98dd97836",
+      "payloadSha256": "ab9695c33a9fff201e9dddf64a90d3923e802c489e4d05ed6ca8ffee493a54ac",
+      "sha256": "d92cf7f135b9fbb62bac9ecb005414fd61eeb5de8eeddb29b898f2d4fdcb802f",
       "tracked": true
     },
     {
@@ -75,10 +75,10 @@
     {
       "approvalState": "REVIEW_REQUIRED",
       "artifactId": "sky-culture-arabic-anwa-v1",
-      "byteLength": 418696,
+      "byteLength": 417845,
       "path": "data/generated/sky-culture-arabic-anwa-v1.json",
-      "payloadSha256": "c4c66b16285f8da07d4b941b185bc7fbd6a12321d55094fd906e7f72a57ea093",
-      "sha256": "7460a1018f1d753418f2c1c64dddb533f187dd4c8987cc4b95d022a3d3886501",
+      "payloadSha256": "84f8a0198d736a56f7daafd0621379ae3f251aeffee5171c35503b2469389225",
+      "sha256": "ed6b5681bc71de117f1028027eb7c81983efa9c7a25a77185eb2e3b410d7dda3",
       "tracked": true
     },
     {

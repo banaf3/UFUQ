@@ -4,6 +4,21 @@
   "note": "Scenario instants are project choices inside the activated SupportedTimeDomain, picked so that each route can be eligible. Local times are presentation labels (MYT = UTC+8, no daylight saving); only the canonical UTC text crosses the scientific boundary. They select no tolerance and approve no content.",
   "scenarios": [
     {
+      "scenarioId": "scenario-2025-09-10-late",
+      "label": "10 September 2025, 23:00 MYT, UMPSA Pekan",
+      "utc": "2025-09-10T15:00:00Z",
+      "observerPresetId": "umpsa-pekan-faculty-of-computing",
+      "purpose": "Practise the complete five-star zigzag east of north.",
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
       "scenarioId": "scenario-2025-10-15-night",
       "label": "15 October 2025, 22:00 MYT, UMPSA Pekan",
       "utc": "2025-10-15T14:00:00Z",
@@ -24,6 +39,21 @@
       "utc": "2025-11-15T13:00:00Z",
       "observerPresetId": "umpsa-pekan-faculty-of-computing",
       "purpose": "Northern evening sky in late year, when the hand is high in the north",
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
+      "scenarioId": "scenario-2025-11-25-late",
+      "label": "25 November 2025, 23:45 MYT, UMPSA Pekan",
+      "utc": "2025-11-25T15:45:00Z",
+      "observerPresetId": "umpsa-pekan-faculty-of-computing",
+      "purpose": "Practise the same zigzag west of north.",
       "review": {
         "state": "REVIEW_REQUIRED",
         "scope": "SCIENTIFIC_PROFILE_V1",
@@ -79,11 +109,41 @@
       }
     },
     {
+      "scenarioId": "scenario-2026-04-04-after-midnight",
+      "label": "4 April 2026, 01:00 MYT, UMPSA Pekan",
+      "utc": "2026-04-03T17:00:00Z",
+      "observerPresetId": "umpsa-pekan-faculty-of-computing",
+      "purpose": "Practise the seven-star figure near its upper transit.",
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
       "scenarioId": "scenario-2026-04-15-night",
       "label": "15 April 2026, 22:00 MYT, UMPSA Pekan",
       "utc": "2026-04-15T14:00:00Z",
       "observerPresetId": "umpsa-pekan-faculty-of-computing",
       "purpose": "Northern night sky in spring, when the hand is low and Banat Nash is high",
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
+      "scenarioId": "scenario-2026-04-23-before-dawn",
+      "label": "23 April 2026, 03:00 MYT, UMPSA Pekan",
+      "utc": "2026-04-22T19:00:00Z",
+      "observerPresetId": "umpsa-pekan-faculty-of-computing",
+      "purpose": "Practise the seven-star figure descending in the north-west.",
       "review": {
         "state": "REVIEW_REQUIRED",
         "scope": "SCIENTIFIC_PROFILE_V1",

@@ -28,6 +28,13 @@ cue snapshot; DEV-005 one submitted task per attempt; DEV-014 structured logs.
 
 ## Consequences
 
+The learning path (IMP-026, 2026-11-29) uses the existing assessment session row to
+remember the issued scenario. Before the issue transaction, the service prepares
+eligible preferred and alternate skies. The account adapter locks the learner row,
+reads the most recent session ID for the dataset and inserts the selected scenario
+and route together. This orders simultaneous starts across clients. The assessment
+attempt transaction retains its existing scoring and mastery rules.
+
 - Accepted evidence and mastery never diverge, and offline retry is safe.
 - The API must run transaction/concurrency tests against real MySQL, not SQLite.
 - Long computations should be deterministic and bounded while locks are held; scenario target inputs are prepared/validated appropriately without weakening the authoritative transaction.

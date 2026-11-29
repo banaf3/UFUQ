@@ -196,23 +196,39 @@ export class MySqlLearnerStore implements LearnerStore {
     return rows.map((row) => row.trace_json as StoredAttempt);
   }
 
-  async openSession(session: StoredLessonSession): Promise<void> {
+  async openSession(
+    session: StoredLessonSession,
+    alternative?: Pick<StoredLessonSession, 'scenarioId' | 'routeId'>,
+  ): Promise<string> {
     const userId = userIdOf(session.learnerId);
     if (userId === null) throw new Error('Not an account learner.');
-    await this.pool.query(
-      `INSERT INTO assessment_session
+    return transaction(this.pool, async (connection) => {
+      // Serialize issuance for one account, including simultaneous starts on two clients.
+      await connection.query('SELECT user_id FROM app_user WHERE user_id = ? FOR UPDATE', [userId]);
+      let selected: Pick<StoredLessonSession, 'scenarioId' | 'routeId'> = session;
+      if (alternative) {
+        const [rows] = await connection.query<RowDataPacket[]>(
+          'SELECT scenario_id FROM assessment_session WHERE user_id = ? AND dataset_id = ? ORDER BY session_id DESC LIMIT 1',
+          [userId, session.datasetId],
+        );
+        if (rows[0]?.scenario_id === session.scenarioId) selected = alternative;
+      }
+      await connection.query(
+        `INSERT INTO assessment_session
          (lesson_uuid, user_id, location_name, dataset_id, scenario_id, route_id, start_time)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        session.lessonId,
-        userId,
-        session.locationName.slice(0, 100),
-        session.datasetId,
-        session.scenarioId,
-        session.routeId,
-        mysqlTime(session.startedAt),
-      ],
-    );
+        [
+          session.lessonId,
+          userId,
+          session.locationName.slice(0, 100),
+          session.datasetId,
+          selected.scenarioId,
+          selected.routeId,
+          mysqlTime(session.startedAt),
+        ],
+      );
+      return selected.scenarioId;
+    });
   }
 
   async closeSession(lessonId: string, endedAt: string): Promise<void> {
@@ -264,8 +280,13 @@ export class CompositeLearnerStore implements LearnerStore {
   async attempts(learnerId: string) {
     return (await this.pick(learnerId)?.attempts(learnerId)) ?? [];
   }
-  async openSession(session: StoredLessonSession) {
-    await this.pick(session.learnerId)?.openSession(session);
+  async openSession(
+    session: StoredLessonSession,
+    alternative?: Pick<StoredLessonSession, 'scenarioId' | 'routeId'>,
+  ) {
+    const store = this.pick(session.learnerId);
+    if (!store) throw new Error('No store for this learner.');
+    return store.openSession(session, alternative);
   }
   async closeSession(lessonId: string, endedAt: string) {
     await Promise.all([

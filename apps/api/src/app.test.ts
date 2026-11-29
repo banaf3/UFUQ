@@ -863,6 +863,26 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
     expect(walkthrough.frames.every((f) => f.motion === null)).toBe(true);
   });
 
+  it('draws away from the example and avoids the last issue, including concurrent starts', async () => {
+    const learner = await newLearner(app);
+    const example = 'synthetic-scenario-a';
+    const issue = () => createLesson(app, learner, example, { varyScenario: true });
+    const first = await issue();
+    expect(first.status, first.body.detail).toBe(201);
+    expect(first.body.scenario.scenarioId).toBe('synthetic-scenario-b');
+    const pair = await Promise.all([issue(), issue()]);
+    expect(pair.map((r) => r.body.scenario.scenarioId).sort()).toEqual([
+      example,
+      'synthetic-scenario-b',
+    ]);
+    const single = await createLesson(app, learner, example, {
+      phaseId: 'synthetic-phase-1',
+      varyScenario: true,
+    });
+    expect(single.body.scenario.scenarioId).toBe(example);
+    expect((await createLesson(app, learner, example, { varyScenario: 'yes' })).status).toBe(400);
+  });
+
   // The real sky needs the local IERS Bulletin B extract (ignored, data/generated/local-only).
   const realAvailable = existsSync(
     join(defaultDataDirectory(), 'local-only', 'eop-bulletinb-453-461-v1.json'),
@@ -884,15 +904,15 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       expect(response.status).toBe(201);
       const walkthrough = response.body as WalkthroughV2;
       expect(walkthrough.frames.map((f) => f.motion?.kind ?? null)).toEqual([
-        'GLOBE_TURNING',
         'RISING_EAST',
         'SETTING_WEST',
+        'GLOBE_TURNING',
         'POLE_TURNING',
         null,
       ]);
       expect(walkthrough.observerLatitudeDegrees).toBeCloseTo(3.5, 0);
       // The globe looks at the celestial pole: altitude equal to the latitude.
-      const pole = walkthrough.frames[0]?.focusEnu[0] as readonly number[];
+      const pole = walkthrough.frames[2]?.focusEnu[0] as readonly number[];
       expect((Math.asin(pole[2] as number) * 180) / Math.PI).toBeCloseTo(
         walkthrough.observerLatitudeDegrees,
         3,
@@ -900,17 +920,16 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       const text = walkthrough.frames.map((f) => f.instruction).join(' ');
       expect(text).not.toMatch(/\{\w+\}/);
       expect(text).toMatch(/at latitude 3\.\d° N, al-Jady stands about \d\.\d°/);
-      expect(text).toMatch(/only about 0\.\d° from that point/);
+      expect(text).toMatch(/only about 0\.\d° from the pole/);
     },
   );
 
   it.skipIf(!realAvailable)(
-    'phases 2 and 3 each run in their own season and say which helper is up',
+    'phases 2 and 3 teach different landmarks and restrict their eligible nights',
     async () => {
       const banat = await realWalk('scenario-2026-04-15-night', 'phase-2-banat-nash');
       expect(banat.status).toBe(201);
-      const first = (banat.body as WalkthroughV2).frames[0]?.instruction ?? '';
-      expect(first).toMatch(/is above the horizon and .* is below it/);
+      expect((banat.body as WalkthroughV2).frames.map((f) => f.frameId)).toContain('frame-al-hawd');
       const kursi = await realWalk('scenario-2025-11-15-evening', 'phase-3-dhat-al-kursi');
       expect(kursi.status).toBe(201);
       expect((kursi.body as WalkthroughV2).routeTitle).toMatch(/Dhāt al-Kursī/);
@@ -921,8 +940,8 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       const qibla = await realWalk('scenario-2025-11-15-evening', 'phase-5-qibla');
       expect(qibla.status).toBe(201);
       const qiblaText = (qibla.body as WalkthroughV2).frames.map((f) => f.instruction).join(' ');
-      expect(qiblaText).toMatch(
-        /it is \d+° \d\d′ clockwise from True North, about \d+° \d\d′ to the west/,
+      expect(qiblaText).toContain(
+        '292° 07′ measured clockwise from True North. From north, turn 67° 53′ to your left.',
       );
       const four = await realWalk('scenario-2025-11-15-evening', 'phase-4-true-north');
       const ring = (four.body as WalkthroughV2).frames.find(
@@ -930,5 +949,61 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       );
       expect(ring?.compassRing).toEqual({ qiblaAzimuthRadians: null });
     },
+  );
+
+  it.skipIf(!realAvailable)(
+    'checks the complete real phase/night matrix against each issued geometric sky',
+    async () => {
+      const list = await request(preview).get('/api/v2/datasets');
+      const dataset = (list.body as import('@ufuq/contracts').DatasetListResponseV2).datasets.find(
+        (d) => d.datasetId === 'profile-v1-umpsa-pekan',
+      )!;
+      expect(dataset.learningPath.map((p) => p.scenarioIds.length)).toEqual([11, 5, 6, 11, 11, 11]);
+      expect(new Set(dataset.scenarios.map((s) => s.utc)).size).toBe(11);
+      const learner = await newLearner(preview);
+      for (const phase of dataset.learningPath) {
+        for (const night of phase.scenarioIds) {
+          const response = await realWalk(night, phase.phaseId);
+          expect(response.status, night).toBe(201);
+          const walk = response.body as WalkthroughV2;
+          const heights = new Map(walk.stars.map((star) => [star.handle, star.enu[2]]));
+          expect(walk.frames.length).toBeGreaterThan(1);
+          for (const f of walk.frames) {
+            expect(f.instruction).not.toMatch(/\{\w+\}/);
+            for (const h of f.focusHandles)
+              expect(heights.get(h), `${night} ${f.frameId}`).toBeGreaterThan(0);
+          }
+          const frames = walk.frames.map((f) => f.frameId);
+          if (phase.order === 2) {
+            expect(frames).toContain('frame-al-qafza-al-ula');
+            if (night === 'scenario-2026-03-15-night')
+              expect(walk.skippedFrameIds).toContain('frame-al-farqadan');
+            if (night === 'scenario-2026-04-23-before-dawn')
+              expect(walk.skippedFrameIds).toContain('frame-al-hawd');
+          }
+          if (phase.order === 3) {
+            expect(frames).toContain('frame-al-said');
+            if (night === 'scenario-2025-09-10-late')
+              expect(walk.skippedFrameIds).toContain('frame-al-thurayya');
+          }
+          if (phase.order === 6) {
+            const assessed = await createLesson(preview, learner, night, {
+              datasetId: dataset.datasetId,
+              phaseId: phase.phaseId,
+              executionScope: 'REVIEW_PREVIEW',
+            });
+            expect(assessed.status).toBe(201);
+            expect(assessed.body.routeTitle).toBe('The whole way');
+            expect(assessed.body.currentStep.prompt).toMatch(/Which northern helper/);
+            expect(frames).toContain(
+              assessed.body.currentStep.knowledgeComponentId === 'KC-01'
+                ? 'frame-banat-nash-al-kubra'
+                : 'frame-al-hut',
+            );
+          }
+        }
+      }
+    },
+    90_000,
   );
 });

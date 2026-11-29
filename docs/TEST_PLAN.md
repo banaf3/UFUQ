@@ -241,6 +241,14 @@ generator (mulberry32; CPython `random.Random` for the oracle) and case counts.
 
 ## Phase 5 tests
 
+- Exercise all 55 configured phase/night pairs in the local real-sky preview. Confirm
+  every focused star is present and above the geometric horizon, including the March
+  split-pair and September cluster omissions. Check the eleven capstones ask learners
+  to discover the available helper. In CI, exercise missing and partial figures with
+  synthetic inputs and test the walkthrough-to-different-assessment transition in Chromium.
+- Exercise singleton and two-night pools, independent concurrent starts and the
+  MySQL session record after reconnect. Exact-scenario requests support deterministic replay.
+
 - Full reference/data suites across the approved scenario partitions.
 - Focused browser/visual baselines for scientific orientation and scaffold state.
 - Performance under the recorded representative hardware/browser/scene protocol.

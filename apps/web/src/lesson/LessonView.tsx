@@ -52,7 +52,11 @@ function supportText(step: LessonStepPromptV2): string {
 }
 
 export function LessonView({ lesson, onExit }: { lesson: LessonSessionV2; onExit: () => void }) {
-  const [view, setView] = useState<ViewState>(INITIAL_VIEW);
+  const [openingView] = useState<ViewState>(() => ({
+    ...INITIAL_VIEW,
+    azimuth: Math.floor(Math.random() * 360) * DEG,
+  }));
+  const [view, setView] = useState<ViewState>(openingView);
   const [step, setStep] = useState(lesson.currentStep);
   const [summary, setSummary] = useState<readonly SkyOverlayV2[]>([]);
   const [feedback, setFeedback] = useState<StepFeedbackV2[]>([]);
@@ -255,7 +259,7 @@ export function LessonView({ lesson, onExit }: { lesson: LessonSessionV2; onExit
           stars={canvasStars}
           lines={layers.lines}
           labels={layers.labels}
-          initialView={INITIAL_VIEW}
+          initialView={openingView}
           showGround
           showCardinals={!step?.hideCardinalLabels}
           highlighted={highlighted}

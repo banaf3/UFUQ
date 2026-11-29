@@ -364,6 +364,7 @@ export interface ArabicSkyPayload {
     readonly parentId: string | null;
     readonly style: 'FIGURE' | 'GROUP';
     readonly members: readonly number[];
+    readonly omittedMembersNotInField?: readonly number[];
     readonly segments: readonly (readonly [number, number])[];
     readonly lineSource?: 'COMPILATION' | 'UFUQ_TEACHING_AID';
     readonly membershipCitations: readonly {

@@ -27,6 +27,7 @@ interface DevelopmentLearner {
   readonly learnerId: string;
   readonly chains: Map<string, LearnerModelState>;
   readonly attempts: StoredAttempt[];
+  readonly lastScenarioByDataset: Map<string, string>;
 }
 
 export class DevelopmentLearnerRegistry implements LearnerStore {
@@ -46,7 +47,12 @@ export class DevelopmentLearnerRegistry implements LearnerStore {
       do id = `dev-learner-${randomBytes(8).toString('hex')}`;
       while (this.learners.has(id));
     }
-    const learner: DevelopmentLearner = { learnerId: id, chains: new Map(), attempts: [] };
+    const learner: DevelopmentLearner = {
+      learnerId: id,
+      chains: new Map(),
+      attempts: [],
+      lastScenarioByDataset: new Map(),
+    };
     this.learners.set(id, learner);
     return learner;
   }
@@ -92,9 +98,17 @@ export class DevelopmentLearnerRegistry implements LearnerStore {
     return Promise.resolve(this.learners.get(learnerId)?.attempts ?? []);
   }
 
-  openSession(session: StoredLessonSession): Promise<void> {
-    this.sessions.set(session.lessonId, { ...session, endedAt: null });
-    return Promise.resolve();
+  openSession(
+    session: StoredLessonSession,
+    alternative?: Pick<StoredLessonSession, 'scenarioId' | 'routeId'>,
+  ): Promise<string> {
+    const learner = this.learners.get(session.learnerId);
+    if (!learner) throw new Error('Unknown development learner.');
+    const last = learner.lastScenarioByDataset.get(session.datasetId);
+    const selected = alternative && last === session.scenarioId ? alternative : session;
+    this.sessions.set(session.lessonId, { ...session, ...selected, endedAt: null });
+    learner.lastScenarioByDataset.set(session.datasetId, selected.scenarioId);
+    return Promise.resolve(selected.scenarioId);
   }
 
   closeSession(lessonId: string, endedAt: string): Promise<void> {

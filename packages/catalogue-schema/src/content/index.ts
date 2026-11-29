@@ -197,6 +197,8 @@ export interface LessonRouteStep {
   /** The relationship that guides the learner to this step's target (null for the first step). */
   readonly guidanceRelationshipId: string | null;
   readonly prompt: string;
+  /** Optional recognition task used when only this helper is complete in the sky. */
+  readonly soleHelperPrompt?: string;
   readonly successFeedback: string;
   readonly retryFeedback: string;
 }
@@ -236,6 +238,7 @@ export const WALKTHROUGH_PLACEHOLDERS = [
   'jadyNote',
   'helpersTonight',
   'qiblaBearing',
+  'qiblaTurn',
   'qiblaWestOfNorth',
 ] as const;
 
@@ -473,6 +476,16 @@ export function validateLessonContent(
     }
     for (const step of route.steps) {
       if (
+        step.soleHelperPrompt !== undefined &&
+        (step.taskKind !== 'IDENTIFY_PATTERN_MEMBER' ||
+          typeof step.soleHelperPrompt !== 'string' ||
+          !step.soleHelperPrompt.trim())
+      ) {
+        errors.push(
+          `${route.stableId}/${step.stepId} needs a pattern-member task and a nonempty sole-helper prompt.`,
+        );
+      }
+      if (
         step.knowledgeComponentId !== null &&
         !KNOWLEDGE_COMPONENT_REFS.includes(step.knowledgeComponentId)
       ) {
@@ -577,6 +590,7 @@ export function validateLessonContent(
     'learning phase',
   );
   content.learningPath.forEach((phase, index) => {
+    unique(phase.scenarioIds, `${phase.phaseId} practice scenario`);
     if (phase.order !== index + 1)
       errors.push(`${phase.phaseId} is out of order (expected ${index + 1}).`);
     if (phase.routeIds.length === 0) errors.push(`${phase.phaseId} has no route.`);

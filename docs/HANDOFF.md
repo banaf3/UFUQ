@@ -5,10 +5,10 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-29.
 
 ## Current phase
 
-**Learning path (2026-11-29, owner request):** six phases with mastery rings in the
-explorer, from the turning sky (an orthographic globe that turns) to the Qibla
-(`LEARNING_PATH.md`, IMP-026). Texts are filled for the scenario's place. Pending
-educational and cultural review.
+**Phase 5 lesson content, 2026-11-29.** Six learner phases now use eleven Pekan nights.
+The two tracing lessons teach surrounding anwāʾ figures only when the complete figure
+is above the model horizon. Each assessment draws a server-validated sky and opens at
+a varied heading. The real content remains in review preview. [Learning path](LEARNING_PATH.md)
 
 **Phase 4 (2026-11-15) is implemented, pending review.** Later the same day the owner asked
 for pointing answers (no multiple choice, IMP-025), no "unreviewed" wording in the learner
@@ -87,7 +87,11 @@ validated (approvals pending); participant study NO; deployment NO.
 
 ## Last completed increment (2026-11-29)
 
-Branch `feat/learning-path`: the learning path (see "Current phase").
+Branch `codex/anwa-learning-path` extends the initial `feat/learning-path` increment.
+The real-sky regression covers every configured phase/night combination. The browser
+journey and the MySQL concurrency test exercise variation and persistence. The next
+content step is an Arabic/cultural and educational review of both routes across the
+different sky positions, including the nights where a companion is skipped.
 
 - **Local MySQL: two copies of the data folder (found and fixed the same day).** The
   Claude desktop app is a packaged Windows app, and Windows redirects `%LOCALAPPDATA%` for

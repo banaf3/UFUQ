@@ -66,6 +66,10 @@ export interface LearnerStore {
     attempt: StoredAttempt,
   ): Promise<CommitResult>;
   attempts(learnerId: string): Promise<readonly StoredAttempt[]>;
-  openSession(session: StoredLessonSession): Promise<void>;
+  /** Atomically use the alternative if the preferred sky was issued last for this learner/dataset. */
+  openSession(
+    session: StoredLessonSession,
+    alternative?: Pick<StoredLessonSession, 'scenarioId' | 'routeId'>,
+  ): Promise<string>;
   closeSession(lessonId: string, endedAt: string): Promise<void>;
 }
