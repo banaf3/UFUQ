@@ -34,6 +34,7 @@ import type {
   ScenarioPreset,
   SkyPattern,
 } from '@ufuq/catalogue-schema';
+import { instructionStarIds } from '@ufuq/catalogue-schema';
 import {
   LESSON_CONTRACT_VERSION,
   POINT_CIRCLE_RADIUS_SHARE,
@@ -840,6 +841,7 @@ export class LessonService {
       const focus = frame.focus;
       let built: Omit<WalkthroughFrameV2, 'frameId' | 'instruction'> | null = null;
       let starIds: string[] = [];
+      let frameText = frame.instruction;
       if (focus.kind === 'CULTURE_FIGURE' && culture) {
         const figure = culture.figures.find((f) => f.figureId === focus.figureId);
         if (figure && !figure.omittedMembersNotInField?.length) {
@@ -848,10 +850,7 @@ export class LessonService {
             title: { arabic: figure.arabic, text: figure.transliteration },
             about: figure.about,
             references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
-            layerNote:
-              figure.lineSource === 'UFUQ_TEACHING_AID'
-                ? 'Lines: a UFUQ teaching aid, not the compilation’s.'
-                : null,
+            layerNote: null,
             focusHandles: starIds.map(handle),
             focusEnu: [],
             compassRing: null,
@@ -912,8 +911,8 @@ export class LessonService {
               ? patterns.get(relationship.target.stableId)
               : undefined;
           const source = patterns.get(relationship.source.stableId);
-          starIds = guideStarIds(instruction, starIdOfHip);
-          const guide = guideOverlay(context, relationship, 'FULL', handle, starIdOfHip);
+          starIds = instructionStarIds(instruction);
+          const guide = guideOverlay(context, relationship, 'FULL', handle);
           const azimuth = target ? context.targetAzimuths.get(target.stableId) : undefined;
           const bearingText =
             target?.definition.kind === 'QIBLA_SPHERICAL_INITIAL_BEARING' &&
@@ -922,20 +921,22 @@ export class LessonService {
               ? ` From ${context.observerLabel}, the Qibla is ${degreesMinutes(azimuth)} clockwise from True North.`
               : '';
           built = {
+            // A guide between two star figures is titled by both ends; a direction by itself.
             title: target
               ? firstLabel(target.labels)
-              : targetPattern
-                ? firstLabel(targetPattern.labels)
+              : targetPattern && source
+                ? {
+                    arabic: null,
+                    text: `From ${firstLabel(source.labels).text} to ${firstLabel(targetPattern.labels).text}`,
+                  }
                 : { arabic: null, text: relationship.stableId },
-            about: `${relationship.explanation}${bearingText}${relationship.historicalContext ? ` ${relationship.historicalContext.text}` : ''}`,
-            references: citationReferences([
-              ...relationship.citations,
-              ...(relationship.historicalContext?.citations ?? []),
-            ]),
-            layerNote:
-              relationship.layer === 'MODERN_PEDAGOGICAL'
-                ? 'Guide line: a modern UFUQ teaching aid, not a historical figure.'
-                : null,
+            // The instruction already says how to follow the guide; the card adds only the
+            // bearing and any historical context, with that context's own references.
+            about:
+              `${bearingText.trim()}${relationship.historicalContext ? ` ${relationship.historicalContext.text}` : ''}`.trim() ||
+              null,
+            references: citationReferences(relationship.historicalContext?.citations ?? []),
+            layerNote: null,
             focusHandles: starIds.map(handle),
             focusEnu:
               azimuth === undefined
@@ -945,8 +946,107 @@ export class LessonService {
                   : [horizonEnu(0), horizonEnu(azimuth)],
             compassRing: target ? { qiblaAzimuthRadians: qiblaAzimuth } : null,
             motion: null,
-            overlays: [...(source ? [outlineOf(source, handle)] : []), ...(guide ? [guide] : [])],
+            // The figure was named in its own frame; its name here would cover the guide.
+            overlays: [
+              ...(source ? [outlineOf(source, handle, false)] : []),
+              ...(guide ? [guide] : []),
+            ],
           };
+        }
+      } else if (focus.kind === 'FIGURE_TURNING' && culture) {
+        // The helper turns around the pole through the night; its guide turns with it and
+        // keeps leading to al-Jady.
+        const figure = culture.figures.find((f) => f.figureId === focus.figureId);
+        const jadyHip = culture.guidanceTarget?.hip;
+        const jady =
+          jadyHip === undefined ? undefined : culture.stars.find((s) => s.hip === jadyHip);
+        const relationship = focus.relationshipId
+          ? context.content.relationships.find((r) => r.stableId === focus.relationshipId)
+          : undefined;
+        if (figure && jady && !figure.omittedMembersNotInField?.length) {
+          starIds = [...figure.members.map(starIdOfHip), starIdOfHip(jady.hip)];
+          const guide = relationship ? guideOverlay(context, relationship, 'FULL', handle) : null;
+          built = {
+            title: { arabic: null, text: focus.title },
+            about: null,
+            references: [],
+            layerNote: null,
+            // Frame the whole circle the figure travels above the horizon around al-Jady,
+            // not the figure where it starts (it soon leaves that view).
+            focusHandles: [handle(starIdOfHip(jady.hip))],
+            focusEnu: [altAzEnu(2, -45), altAzEnu(2, 45), altAzEnu(45, 0)],
+            compassRing: null,
+            motion: { kind: 'POLE_TURNING', radiansPerSecond: SKY_MOTIONS.POLE_TURNING },
+            overlays: [
+              { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
+              figureNames(context, handles, culture, [figure], [jady]),
+              ...(guide ? [guide] : []),
+            ],
+          };
+        }
+      } else if (focus.kind === 'BACKUP_DIRECTION' && culture) {
+        // Bright stars that recover a direction when the learner faces away from the north.
+        // Walkthrough only: display positions, never scored.
+        const figure = culture.figures.find((f) => f.figureId === focus.figureId);
+        const guide = focus.guide;
+        if (figure && !figure.omittedMembersNotInField?.length) {
+          let overlay: SkyOverlayV2 | null = null;
+          let side = '';
+          let guideAzimuth = Math.PI;
+          if (guide.kind === 'VERTICAL_FROM_EQUATOR_STAR') {
+            const id = starIdOfHip(guide.hip);
+            const enu = enuOf.get(id);
+            const altitude = enu ? (Math.asin(enu[2] as number) * 180) / Math.PI : -90;
+            if (enu && altitude > 0 && altitude <= guide.maximumAltitudeDegrees) {
+              side = (enu[0] as number) >= 0 ? 'east' : 'west';
+              guideAzimuth = Math.atan2(enu[0] as number, enu[1] as number);
+              overlay = {
+                kind: 'VERTICAL_TO_HORIZON',
+                relationshipId: frame.frameId,
+                fromHandle: handle(id),
+                layer: 'MODERN_PEDAGOGICAL',
+                explanation: '',
+                historicalContext: null,
+              };
+            }
+          } else {
+            overlay = {
+              kind: 'GUIDE_RAY',
+              relationshipId: frame.frameId,
+              fromHandle: handle(starIdOfHip(guide.fromHip)),
+              throughHandle: handle(starIdOfHip(guide.throughHip)),
+              extensionRatio: guide.extensionRatio,
+              stepMarks: 0,
+              layer: 'MODERN_PEDAGOGICAL',
+              explanation: '',
+            };
+          }
+          if (overlay) {
+            // Only the guide's own stars must be up; the rest of the figure may be cut by the horizon.
+            starIds =
+              guide.kind === 'VERTICAL_FROM_EQUATOR_STAR'
+                ? [starIdOfHip(guide.hip)]
+                : [starIdOfHip(guide.fromHip), starIdOfHip(guide.throughHip)];
+            frameText = frame.instruction
+              .replaceAll('{equatorStarSide}', side)
+              .replaceAll('{equatorStarTurn}', side === 'east' ? 'left' : 'right');
+            built = {
+              title: { arabic: figure.arabic, text: figure.transliteration },
+              about: figure.about,
+              references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
+              layerNote: null,
+              focusHandles: starIds.map(handle),
+              // Frame the stars together with the horizon point the guide reaches.
+              focusEnu: [horizonEnu(guideAzimuth)],
+              compassRing: { qiblaAzimuthRadians: null },
+              motion: null,
+              overlays: [
+                { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
+                figureNames(context, handles, culture, [figure], []),
+                overlay,
+              ],
+            };
+          }
         }
       } else if (focus.kind === 'SKY_MOTION') {
         const pole = poleEnu(context.observerLatitudeDegrees);
@@ -1027,7 +1127,7 @@ export class LessonService {
       const predict = resolvePredictPrompt(frame.predict, context, fill);
       frames.push({
         frameId: frame.frameId,
-        instruction: fill(frame.instruction),
+        instruction: fill(frameText),
         ...built,
         ...(predict ? { predict } : {}),
       });
@@ -1454,13 +1554,11 @@ export class LessonService {
         overlays.push(outlineOf(source, handle));
         applied = true;
       } else if ((cue === 'GUIDE_LINE_FULL' || cue === 'GUIDE_LINE_PARTIAL') && relationship) {
-        const starIdOfHip = (hip: number) => context.routeStarByHip.get(hip) ?? `hip-${hip}`;
         const guide = guideOverlay(
           context,
           relationship,
           cue === 'GUIDE_LINE_FULL' ? 'FULL' : 'PARTIAL',
           handle,
-          starIdOfHip,
         );
         if (guide) {
           overlays.push(guide);
@@ -1469,7 +1567,8 @@ export class LessonService {
       } else if (cue === 'SOURCE_STAR_LABEL' && relationship && source) {
         overlays.push({
           kind: 'STAR_LABEL',
-          handle: handle(relationship.instruction.fromStarId),
+          // The first star the guide starts from (the first stroke's for converging strokes).
+          handle: handle(instructionStarIds(relationship.instruction)[0] as string),
           labels: labelsOf(source.labels),
         });
         applied = true;
@@ -1535,9 +1634,8 @@ export class LessonService {
           : content.patterns.find((p) => p.stableId === step.patternId);
       if (pattern) overlays.push(outlineOf(pattern, handle));
       const relationship = this.relationship(session, step.guidanceRelationshipId);
-      const starIdOfHip = (hip: number) => session.context.routeStarByHip.get(hip) ?? `hip-${hip}`;
       const guide = relationship
-        ? guideOverlay(session.context, relationship, 'FULL', handle, starIdOfHip)
+        ? guideOverlay(session.context, relationship, 'FULL', handle)
         : null;
       // The Qibla is shown by its green line (QIBLA_MARK), not the orange arc.
       if (guide && guide.kind !== 'HORIZON_ARC') overlays.push(guide);
@@ -1567,32 +1665,20 @@ const DEG_RADIANS = Math.PI / 180;
 const MINIMUM_POINT_FOV = 2 * DEG_RADIANS;
 const MAXIMUM_POINT_FOV = 120 * DEG_RADIANS;
 
-function outlineOf(pattern: SkyPattern, handle: (starId: string) => string): SkyOverlayV2 {
+/** The pattern outline; named = false leaves out its name (already given in an earlier frame). */
+function outlineOf(
+  pattern: SkyPattern,
+  handle: (starId: string) => string,
+  named = true,
+): SkyOverlayV2 {
   return {
     kind: 'PATTERN_OUTLINE',
     patternId: pattern.stableId,
     segments: pattern.lineSegments.map((s) => [handle(s.fromStarId), handle(s.toStarId)] as const),
     memberHandles: pattern.memberStarIds.map(handle),
-    labels: labelsOf(pattern.labels),
+    labels: named ? labelsOf(pattern.labels) : [],
     lineLayer: pattern.lineSegmentLayer,
   };
-}
-
-function guideStarIds(
-  instruction: GuidanceRelationship['instruction'],
-  starIdOfHip: (hip: number) => string = (hip) => `hip-${hip}`,
-): string[] {
-  if (instruction.kind === 'GREAT_CIRCLE_ARC')
-    return [instruction.fromStarId, instruction.toStarId];
-  if (instruction.kind === 'POINTER_EXTENSION')
-    return [instruction.fromStarId, instruction.throughStarId, instruction.toStarId];
-  if (instruction.kind === 'STRAIGHT_RATIO_EXTENSION') {
-    const through =
-      instruction.throughStarId ??
-      (instruction.throughHip === undefined ? undefined : starIdOfHip(instruction.throughHip));
-    return [instruction.fromStarId, ...(through ? [through] : []), instruction.toStarId];
-  }
-  return [instruction.fromStarId];
 }
 
 function guideOverlay(
@@ -1600,7 +1686,6 @@ function guideOverlay(
   relationship: GuidanceRelationship,
   extent: 'FULL' | 'PARTIAL',
   handle: (starId: string) => string,
-  starIdOfHip: (hip: number) => string = (hip) => context.routeStarByHip.get(hip) ?? `hip-${hip}`,
 ): SkyOverlayV2 | null {
   const instruction = relationship.instruction;
   if (instruction.kind === 'HORIZON_TURN_FROM_NORTH') {
@@ -1631,21 +1716,34 @@ function guideOverlay(
       historicalContext: relationship.historicalContext?.text ?? null,
     };
   }
-  if (instruction.kind === 'STRAIGHT_RATIO_EXTENSION') {
-    const throughId =
-      instruction.throughStarId ??
-      (instruction.throughHip === undefined ? undefined : starIdOfHip(instruction.throughHip));
-    const fromHandle = handle(instruction.fromStarId);
-    const throughHandle = throughId ? handle(throughId) : undefined;
-    if (!fromHandle || !throughHandle) return null;
+  if (
+    instruction.kind === 'STRAIGHT_RATIO_EXTENSION' ||
+    instruction.kind === 'CONVERGING_STROKES_EXTENSION'
+  ) {
+    // The fading cue draws the same unbent line half as far, without its step marks.
+    const extensionRatio =
+      extent === 'PARTIAL' ? instruction.extensionRatio * 0.5 : instruction.extensionRatio;
+    const stepMarks = extent === 'PARTIAL' ? 0 : (instruction.stepMarks ?? 0);
+    if (instruction.kind === 'STRAIGHT_RATIO_EXTENSION')
+      return {
+        kind: 'GUIDE_RAY',
+        relationshipId: relationship.stableId,
+        fromHandle: handle(instruction.fromStarId),
+        throughHandle: handle(instruction.throughStarId),
+        extensionRatio,
+        stepMarks,
+        layer: relationship.layer,
+        explanation: relationship.explanation,
+      };
     return {
-      kind: 'GUIDE_RAY',
+      kind: 'GUIDE_CONVERGENCE',
       relationshipId: relationship.stableId,
-      fromHandle,
-      throughHandle,
-      extensionRatio:
-        extent === 'PARTIAL' ? instruction.extensionRatio * 0.5 : instruction.extensionRatio,
-      stepMarks: extent === 'PARTIAL' ? 0 : (instruction.stepMarks ?? 0),
+      strokes: instruction.strokes.map(
+        ([from, through]) => [handle(from), handle(through)] as const,
+      ),
+      throughHandle: handle(instruction.throughStarId),
+      extensionRatio,
+      stepMarks,
       layer: relationship.layer,
       explanation: relationship.explanation,
     };
@@ -1670,7 +1768,7 @@ function guideOverlay(
   return {
     kind: 'GUIDE_ARC',
     relationshipId: relationship.stableId,
-    handles: guideStarIds(instruction, starIdOfHip).map(handle),
+    handles: instructionStarIds(instruction).map(handle),
     layer: relationship.layer,
     explanation: relationship.explanation,
   };

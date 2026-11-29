@@ -29,6 +29,7 @@ const DRAW_MS = 1400;
 const isGuideOverlay = (overlay: SkyOverlayV2) =>
   overlay.kind === 'GUIDE_ARC' ||
   overlay.kind === 'GUIDE_RAY' ||
+  overlay.kind === 'GUIDE_CONVERGENCE' ||
   overlay.kind === 'GUIDE_ARC_PARTIAL' ||
   overlay.kind === 'VERTICAL_TO_HORIZON' ||
   overlay.kind === 'HORIZON_ARC';
@@ -45,6 +46,7 @@ export function WalkthroughView({
   comparing,
   onStartAssessment,
   onCompleteOrientation,
+  nextPhaseTitle = null,
   onCompareScenario,
   onExit,
 }: {
@@ -53,6 +55,8 @@ export function WalkthroughView({
   comparing?: boolean;
   onStartAssessment: () => void;
   onCompleteOrientation?: () => void;
+  /** The phase after this one, offered when an orientation walkthrough ends. */
+  nextPhaseTitle?: string | null;
   onCompareScenario?: (scenarioId: string) => void;
   onExit: () => void;
 }) {
@@ -399,7 +403,7 @@ export function WalkthroughView({
               disabled={starting}
               onClick={onCompleteOrientation ?? onExit}
             >
-              Finish orientation
+              {nextPhaseTitle ? `Next phase: ${nextPhaseTitle} →` : 'Back to the sky'}
             </button>
           )}
         </div>
@@ -411,7 +415,7 @@ export function WalkthroughView({
         <p className="hint">
           {hasAssessment
             ? 'In the assessment, look for the same shapes. The date, time of night and your starting direction will vary.'
-            : 'Orientation is unscored: take your time exploring how the sky turns before starting Phase 2.'}
+            : 'Nothing here is scored: take your time watching how the sky turns.'}
         </p>
       </aside>
     </div>

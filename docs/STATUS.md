@@ -2,7 +2,23 @@
 
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
-**2026-11-29 (Stage A Pekan learning-path upgrade, IMP-026).** Keeping constellation figure lines unmodified and location scoped to UMPSA Pekan (Malaysia), the six-phase learning path was upgraded from two independent geometric/curation audits:
+**2026-11-29 (accurate guides and a phase list without scores, IMP-026, owner request).**
+- **Guides:** Banāt Naʿsh Merak → Dubhe 5.3 gaps (1.9° from al-Jady). Dhāt al-Kursī: the outer
+  strokes β→α and ε→δ Cas meet, then one ray through γ Cas, ending 0.7° from al-Jady
+  (`CONVERGING_STROKES_EXTENSION` / `GUIDE_CONVERGENCE`). The γ Cephei ray and twelve faint or
+  unneeded companion frames were removed from the walkthroughs.
+- **Rotation and backups:** each helper phase has a `FIGURE_TURNING` frame (figure and guide
+  turning around al-Jady). Phase 4 has walkthrough-only `BACKUP_DIRECTION` frames: al-Naẓm
+  (Mintaka) straight down to due east or west, within 1.2–4.2° on the Pekan nights; the
+  cross of al-Shamārīkh to the south horizon, within 1.4–7.6°; and Suhayl.
+- **Phase list:** no rings or percentages. It is shown beside walkthroughs and lessons,
+  can be hidden, marks the current phase and offers the next one. Phase 1 ends by opening
+  phase 2.
+- **Verification (2026-11-29, this revision):** `npm run check` passed; `npm run test`
+  335/335; `npm run build` and `exports:check` passed; `npm run test:e2e` 10/10 Chromium (on
+  ports 4183/4184); `npm run test:integration` 9/9 on the shared local MySQL 8.4.
+
+**Earlier on 2026-11-29 (Stage A Pekan learning-path upgrade, IMP-026; revised above).** Keeping constellation figure lines unmodified and location scoped to UMPSA Pekan (Malaysia), the six-phase learning path was upgraded from two independent geometric/curation audits:
 - **Unbent horizon-clipped 3D tracing (`GUIDE_RAY`):** `Banāt Naʿsh` now projects one straight great-circle ray (5 angular gaps, eliminating the `3.98°` kink), and `Dhāt al-Kursī` uses the robust 2-star `β Cas → γ Cep` (+ ⅔ gap) ray clipped at `0°` altitude (`al-Rāʿī` held pending cultural review); walkthroughs lead with bright anchors first, show one guide at a time, and frame endpoints honestly around Pekan's low pole (`2.9–4.2°`).
 - **LST-spaced Pekan date/time banks & paired comparisons:** Both helper banks now use 5 genuinely rotated dark skies (`1.58–2.22 h` LST apart; 10 active skies total, eliminating near-duplicates like 15 Apr / 15 May), with **Compare another time**, **Pause/Resume**, and **Replay trace** controls in `WalkthroughView`.
 - **Three-state progress & Phase 1 orientation:** Phase 1 is completion-only orientation (`phase_completion` MySQL migration 2, unscored predict-and-reveal + helper-choice check, never polluting `KC-03`); Phases 2–5 show descriptive sky-position counts alongside BKT rings; Phase 6 requires unaided (`INDEPENDENT`) capstone passes across both helper families in addition to `KC-01..KC-05` mastery. `LessonView` completion copy now matches the practised skills.

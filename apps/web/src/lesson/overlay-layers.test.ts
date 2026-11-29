@@ -122,4 +122,66 @@ describe('issued overlays on the lesson sky', () => {
       ]),
     ).toEqual([{ key: 'guide-banat-to-jady', text: 'Straight unbent ray.' }]);
   });
+
+  it('extends two strokes to where they cross, then runs one straight ray through the middle star', () => {
+    // On the northern meridian plane: two strokes that meet at altitude 60° on that plane,
+    // and the middle star at 50°. Stroke 1 runs down the meridian; stroke 2 comes in from
+    // the east toward the same point.
+    const at = (altitude: number, azimuth: number): Vec3 => [
+      Math.cos(altitude * DEG) * Math.sin(azimuth * DEG),
+      Math.cos(altitude * DEG) * Math.cos(azimuth * DEG),
+      Math.sin(altitude * DEG),
+    ];
+    const w: Record<string, Vec3> = {
+      s1a: at(40, 0),
+      s1b: at(50, 0),
+      s2a: at(60, 40),
+      s2b: at(60, 20),
+      mid: at(50, 0),
+    };
+    const layers = overlayLayers(
+      [
+        {
+          kind: 'GUIDE_CONVERGENCE',
+          relationshipId: 'guide-kaff-to-jady',
+          strokes: [
+            ['s1a', 's1b'],
+            ['s2a', 's2b'],
+          ],
+          throughHandle: 'mid',
+          extensionRatio: 2,
+          stepMarks: 2,
+          layer: 'MODERN_PEDAGOGICAL',
+          explanation: 'Extend the strokes until they meet.',
+        },
+      ],
+      (h) => w[h],
+    );
+    // Two stroke extensions, the crossing ring, the ray and its two step marks.
+    expect(layers.lines).toHaveLength(2 + 1 + 1 + 2);
+    const ray = layers.lines[3]!;
+    // The ray starts at the crossing (on the meridian, ahead of both strokes) and stays on the
+    // meridian plane through the middle star: one unbent great circle.
+    const start = ray.points[0]!;
+    expect(Math.abs(start[0])).toBeLessThan(1e-9);
+    expect(altAz(start).altitude).toBeGreaterThan(50 * DEG);
+    for (const [e] of ray.points) expect(Math.abs(e)).toBeLessThan(1e-9);
+    // The crossing to the middle star is one gap; two more gaps continue past it.
+    expect(altAz(ray.points.at(-1)!).altitude).toBeLessThan(altAz(w.mid!).altitude);
+  });
+
+  it('leaves out guides without an explanation from the side panel', () => {
+    expect(
+      guideTexts([
+        {
+          kind: 'VERTICAL_TO_HORIZON',
+          relationshipId: 'frame-nazm-east-west',
+          fromHandle: 'a',
+          layer: 'MODERN_PEDAGOGICAL',
+          explanation: '',
+          historicalContext: null,
+        },
+      ]),
+    ).toEqual([]);
+  });
 });

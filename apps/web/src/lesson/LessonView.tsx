@@ -62,7 +62,7 @@ function completionSummary(routeSkillIds: readonly string[] | undefined): string
     return 'You completed the full navigation sequence: northern helper, al-Jady, True North and the Qibla. Your progress is saved and shapes the support of your next lesson.';
   }
   if (hasHelper && hasJady) {
-    return 'You found the northern helper and traced to al-Jady in this rotated sky. Your progress for these skills is saved and shapes your next lesson.';
+    return 'You found the northern helper and traced it to al-Jady. Your progress is saved and shapes the support of your next lesson.';
   }
   if (hasNorth && hasQibla) {
     return 'You estimated True North and turned to face the Qibla for this site. Your progress is saved and shapes your next lesson.';
@@ -73,7 +73,18 @@ function completionSummary(routeSkillIds: readonly string[] | undefined): string
   return 'You completed this practice sky. Your progress for each practised skill is saved and shapes the support of your next lesson.';
 }
 
-export function LessonView({ lesson, onExit }: { lesson: LessonSessionV2; onExit: () => void }) {
+export function LessonView({
+  lesson,
+  onExit,
+  nextPhaseTitle = null,
+  onNextPhase,
+}: {
+  lesson: LessonSessionV2;
+  onExit: () => void;
+  /** The phase after this lesson's phase, offered when the lesson is complete. */
+  nextPhaseTitle?: string | null;
+  onNextPhase?: () => void;
+}) {
   const [openingView] = useState<ViewState>(() => ({
     ...INITIAL_VIEW,
     azimuth: Math.floor(Math.random() * 360) * DEG,
@@ -359,6 +370,13 @@ export function LessonView({ lesson, onExit }: { lesson: LessonSessionV2; onExit
           <section>
             <h2>Lesson complete</h2>
             <p>{completionSummary(lesson.routeSkillIds)}</p>
+            {nextPhaseTitle && onNextPhase && (
+              <div className="lesson-next">
+                <button type="button" className="primary" onClick={onNextPhase}>
+                  Next phase: {nextPhaseTitle} →
+                </button>
+              </div>
+            )}
           </section>
         )}
 

@@ -146,6 +146,21 @@ export type SkyOverlayV2 =
     }
   | {
       /**
+       * Two strokes of a figure extended forward until they cross, then one unbent ray from
+       * the crossing straight through throughHandle, extended by extensionRatio times the
+       * crossing-to-star gap and clipped at the geometric horizon.
+       */
+      readonly kind: 'GUIDE_CONVERGENCE';
+      readonly relationshipId: string;
+      readonly strokes: readonly (readonly [fromHandle: string, throughHandle: string])[];
+      readonly throughHandle: string;
+      readonly extensionRatio: number;
+      readonly stepMarks: number;
+      readonly layer: string;
+      readonly explanation: string;
+    }
+  | {
+      /**
        * Fading cue: the first half of the guide, from its start star to a server-computed
        * direction. The target handle is never sent, so the client cannot reveal it.
        */

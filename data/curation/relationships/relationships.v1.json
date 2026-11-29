@@ -107,7 +107,7 @@
   "relationships": [
     {
       "stableId": "guide-kaff-to-jady",
-      "relationshipVersion": "3",
+      "relationshipVersion": "4",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-al-kaff-al-khadib"
@@ -118,21 +118,24 @@
       },
       "relationshipType": "LEADS_TO_TARGET_STAR",
       "instruction": {
-        "kind": "STRAIGHT_RATIO_EXTENSION",
-        "fromStarId": "ufuq-star-001",
-        "throughHip": 116727,
-        "extensionRatio": 0.667,
-        "stepMarks": 1,
+        "kind": "CONVERGING_STROKES_EXTENSION",
+        "strokes": [
+          ["ufuq-star-001", "ufuq-star-002"],
+          ["ufuq-star-005", "ufuq-star-004"]
+        ],
+        "throughStarId": "ufuq-star-003",
+        "extensionRatio": 5,
+        "stepMarks": 5,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "From the bright star at the end of the zigzag, look across to the lone star γ Cephei, then continue about two-thirds as far again down to the sky just above the north horizon.",
+      "explanation": "Extend the two outer strokes of the zigzag inward until they meet. From that meeting point, draw a straight line through the middle star and keep going about five times that distance.",
       "historicalContext": null,
       "citations": [
         {
           "sourceId": "UFUQ-ROUTE-SCOPE-2D1C",
           "locator": "section 7, decision D-4",
-          "supports": "the helper-to-al-Jady line is accepted only as MODERN_PEDAGOGICAL content; γ Cephei's Arabic label (al-Rāʿī) is held pending cultural review"
+          "supports": "the helper-to-al-Jady line is accepted only as MODERN_PEDAGOGICAL content"
         }
       ],
       "review": {
@@ -146,7 +149,7 @@
     },
     {
       "stableId": "guide-banat-to-jady",
-      "relationshipVersion": "3",
+      "relationshipVersion": "4",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-banat-nash-al-kubra"
@@ -160,18 +163,18 @@
         "kind": "STRAIGHT_RATIO_EXTENSION",
         "fromStarId": "ufuq-star-007",
         "throughStarId": "ufuq-star-008",
-        "extensionRatio": 5,
+        "extensionRatio": 5.3,
         "stepMarks": 5,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "Take the two outer bier stars of Banāt Naʿsh away from the daughters. Follow a straight line through them for about five gaps (about three fists) down to the sky just above the north horizon.",
+      "explanation": "The two front stars of the bier, at the end away from the daughters, point to al-Jady. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap.",
       "historicalContext": null,
       "citations": [
         {
           "sourceId": "UFUQ-ROUTE-SCOPE-2D1C",
           "locator": "section 7, decisions D-2 and D-4",
-          "supports": "greater Banat Nash as the alternative route; the unbent five-gap ray is MODERN_PEDAGOGICAL"
+          "supports": "greater Banat Nash as the alternative route; the straight pointer line is MODERN_PEDAGOGICAL"
         }
       ],
       "review": {

@@ -13,6 +13,7 @@ import {
   greatCircle,
   greatCircleRay,
   meanDirection,
+  strokeCrossing,
   type Vec3,
 } from '../sky/projection.js';
 import type { SkyLabel, SkyLine } from '../sky/sky-types.js';
@@ -54,6 +55,36 @@ function horizonArc(start: number, end: number): Vec3[] {
   return Array.from({ length: steps + 1 }, (_, i) =>
     directionFromAltAz(0.002, from + (span * i) / steps),
   );
+}
+
+/** A closed ring of directions at an angular radius around a centre (a crossing mark). */
+function smallCircle(centre: Vec3, radius: number): Vec3[] {
+  const helper: Vec3 = Math.abs(centre[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const u = normalised([
+    centre[1] * helper[2] - centre[2] * helper[1],
+    centre[2] * helper[0] - centre[0] * helper[2],
+    centre[0] * helper[1] - centre[1] * helper[0],
+  ]);
+  const v: Vec3 = [
+    centre[1] * u[2] - centre[2] * u[1],
+    centre[2] * u[0] - centre[0] * u[2],
+    centre[0] * u[1] - centre[1] * u[0],
+  ];
+  return Array.from({ length: 25 }, (_, i) => {
+    const t = (2 * Math.PI * i) / 24;
+    return normalised(
+      [0, 1, 2].map(
+        (k) =>
+          Math.cos(radius) * (centre[k] as number) +
+          Math.sin(radius) * (Math.cos(t) * (u[k] as number) + Math.sin(t) * (v[k] as number)),
+      ) as unknown as Vec3,
+    );
+  });
+}
+
+function normalised(v: Vec3): Vec3 {
+  const l = Math.hypot(...v);
+  return [v[0] / l, v[1] / l, v[2] / l];
 }
 
 export function overlayLayers(
@@ -159,6 +190,26 @@ export function overlayLayers(
           });
         }
       }
+    } else if (overlay.kind === 'GUIDE_CONVERGENCE') {
+      const [first, second] = overlay.strokes.map(([a, b]) => [enuOf(a), enuOf(b)] as const);
+      const through = enuOf(overlay.throughHandle);
+      if (first?.[0] && first[1] && second?.[0] && second[1] && through) {
+        const meet = strokeCrossing([first[0], first[1]], [second[0], second[1]]);
+        if (meet) {
+          // Each stroke continues from its second star to the crossing, thinner than the guide.
+          for (const stroke of [first, second])
+            line(greatCircle(stroke[1] as Vec3, meet), {
+              color: LESSON_COLOURS.guide,
+              width: 1.2,
+              dash: [4, 5],
+            });
+          line(smallCircle(meet, 0.7 * DEG), { color: LESSON_COLOURS.guide, width: 1.4 });
+          const ray = greatCircleRay(meet, through, overlay.extensionRatio, overlay.stepMarks);
+          if (ray.points.length >= 2)
+            line(ray.points, { color: LESSON_COLOURS.guide, width: 1.8, dash: [8, 6] });
+          for (const [a, b] of ray.ticks) line([a, b], { color: LESSON_COLOURS.guide, width: 1.4 });
+        }
+      }
     } else if (overlay.kind === 'GUIDE_ARC_PARTIAL') {
       arc(enuOf(overlay.fromHandle), overlay.endEnu, {
         color: LESSON_COLOURS.guide,
@@ -214,10 +265,11 @@ export function overlayLayers(
 
 /** The guide and history texts of the issued overlays, for the side panel. */
 export function guideTexts(overlays: readonly SkyOverlayV2[]): { key: string; text: string }[] {
-  return overlays.flatMap((overlay) => {
+  const texts = overlays.flatMap((overlay) => {
     if (
       overlay.kind === 'GUIDE_ARC' ||
       overlay.kind === 'GUIDE_RAY' ||
+      overlay.kind === 'GUIDE_CONVERGENCE' ||
       overlay.kind === 'GUIDE_ARC_PARTIAL' ||
       overlay.kind === 'HORIZON_ARC'
     )
@@ -228,4 +280,5 @@ export function guideTexts(overlays: readonly SkyOverlayV2[]): { key: string; te
     }
     return [];
   });
+  return texts.filter((entry) => entry.text.trim().length > 0);
 }

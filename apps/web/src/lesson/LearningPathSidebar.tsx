@@ -1,91 +1,82 @@
 import { useState } from 'react';
 
-import type { LearningPhaseV2, ProgressV1 } from '@ufuq/contracts';
+import type { LearningPhaseV2 } from '@ufuq/contracts';
 
-import { nextPhaseId, phaseProgress, ringDash, type SkillMastery } from './learning-path.js';
+import { nextPhase } from './learning-path.js';
 
-const RADIUS = 15;
+const HIDDEN_KEY = 'ufuq.phases.hidden';
+
+function initiallyOpen(): boolean {
+  try {
+    return window.localStorage.getItem(HIDDEN_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
 
 /**
- * The learning path beside the sky (docs/LEARNING_PATH.md): one ring per phase, clearly
- * separating orientation completion (Phase 1), BKT skill mastery (Phases 2-5), descriptive
- * sky-position coverage, and unaided capstone passes per helper family (Phase 6).
+ * The phases of the learning path (docs/LEARNING_PATH.md), shown beside the sky in the
+ * explorer and while learning. It names the phases in order and marks the current one; it
+ * shows no scores. It can be hidden (remembered on this device), and it offers the next
+ * phase. Any phase can be opened; it starts with its taught walkthrough.
  */
 export function LearningPathSidebar({
   phases,
-  skills,
-  threshold,
-  completedPhaseIds,
-  sessions,
-  signedIn,
+  currentPhaseId = null,
+  compact = false,
   busy,
   onStartPhase,
 }: {
   readonly phases: readonly LearningPhaseV2[];
-  readonly skills: readonly SkillMastery[];
-  readonly threshold: number | null;
-  readonly completedPhaseIds?: readonly string[] | undefined;
-  readonly sessions?: ProgressV1['sessions'] | undefined;
-  readonly signedIn: boolean;
+  /** The phase being learned now, if any. */
+  readonly currentPhaseId?: string | null;
+  /** While learning: titles only, beside the lesson. */
+  readonly compact?: boolean;
   readonly busy: boolean;
   readonly onStartPhase: (phase: LearningPhaseV2) => void;
 }) {
-  const [open, setOpen] = useState(true);
-  const progress = phaseProgress(phases, skills, threshold, {
-    ...(completedPhaseIds ? { completedPhaseIds } : {}),
-    ...(sessions ? { sessions } : {}),
-  });
-  const next = nextPhaseId(progress);
+  const [open, setOpen] = useState(initiallyOpen);
   if (phases.length === 0) return null;
+  const ordered = [...phases].sort((a, b) => a.order - b.order);
+  const next = nextPhase(ordered, currentPhaseId);
+  const toggle = () =>
+    setOpen((was) => {
+      try {
+        window.localStorage.setItem(HIDDEN_KEY, was ? '1' : '0');
+      } catch {
+        // Storage may be unavailable (private mode); the toggle still works for this page.
+      }
+      return !was;
+    });
   return (
-    <nav className={`learning-path${open ? '' : ' collapsed'}`} aria-label="Learning path">
-      <button
-        type="button"
-        className="learning-path-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {open ? 'Learning path ‹' : '›'}
+    <nav
+      className={`learning-path${open ? '' : ' collapsed'}${compact ? ' compact' : ''}`}
+      aria-label="Learning path"
+    >
+      <button type="button" className="learning-path-toggle" aria-expanded={open} onClick={toggle}>
+        {open ? 'Phases ‹' : 'Phases ›'}
       </button>
       {open && (
         <ol>
-          {progress.map(({ phase, fill, complete, untouched, mastery, statusNote }) => {
-            const dash = ringDash(RADIUS, fill);
-            const state = complete
-              ? 'complete'
-              : untouched
-                ? 'not started'
-                : (statusNote ?? `${Math.round(fill * 100)}% of the way to mastery`);
+          {ordered.map((phase) => {
+            const current = phase.phaseId === currentPhaseId;
             return (
               <li key={phase.phaseId}>
                 <button
                   type="button"
-                  className={`phase${phase.phaseId === next ? ' next' : ''}${complete ? ' complete' : ''}`}
+                  className={`phase${current ? ' current' : ''}`}
                   disabled={busy}
                   title={phase.goal}
-                  aria-label={`Phase ${phase.order}: ${phase.title}, ${state}.${phase.phaseId === next ? ' Recommended next.' : ''}`}
-                  data-mastery={mastery.toFixed(3)}
+                  aria-current={current ? 'step' : undefined}
+                  aria-label={`Phase ${phase.order}: ${phase.title}${current ? ' (current)' : ''}`}
                   onClick={() => onStartPhase(phase)}
                 >
-                  <svg className="phase-ring" viewBox="0 0 40 40" aria-hidden="true">
-                    <circle className="ring-track" cx="20" cy="20" r={RADIUS} />
-                    <circle
-                      className="ring-fill"
-                      cx="20"
-                      cy="20"
-                      r={RADIUS}
-                      strokeDasharray={dash.dashArray}
-                      strokeDashoffset={dash.dashOffset}
-                      transform="rotate(-90 20 20)"
-                    />
-                    <text x="20" y="21" textAnchor="middle" dominantBaseline="middle">
-                      {complete ? '✓' : phase.order}
-                    </text>
-                  </svg>
+                  <span className="phase-number" aria-hidden="true">
+                    {phase.order}
+                  </span>
                   <span className="phase-text">
                     <span className="phase-title">{phase.title}</span>
-                    <span className="phase-goal">{phase.goal}</span>
-                    {statusNote && <span className="phase-note">{statusNote}</span>}
+                    {!compact && <span className="phase-goal">{phase.goal}</span>}
                   </span>
                 </button>
               </li>
@@ -93,7 +84,16 @@ export function LearningPathSidebar({
           })}
         </ol>
       )}
-      {open && !signedIn && <p className="hint">Sign in to keep your progress on the rings.</p>}
+      {open && next && (
+        <button
+          type="button"
+          className="primary next-phase"
+          disabled={busy}
+          onClick={() => onStartPhase(next)}
+        >
+          {currentPhaseId ? 'Next phase' : 'Start'}: {next.title} →
+        </button>
+      )}
     </nav>
   );
 }

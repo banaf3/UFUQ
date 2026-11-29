@@ -17,7 +17,6 @@ import type {
   DatasetSummaryV2,
   LearningPhaseV2,
   LessonExecutionScope,
-  ProgressV1,
   SkyFigureV2,
   SkyReferenceV2,
   SkyViewV2,
@@ -33,7 +32,6 @@ import {
   type ViewState,
 } from '../sky/projection.js';
 import { LearningPathSidebar } from '../lesson/LearningPathSidebar.js';
-import type { SkillMastery } from '../lesson/learning-path.js';
 import { SkyCanvas, type SkyCanvasHandle } from '../sky/SkyCanvas.js';
 import {
   FIGURE_LABEL_ID,
@@ -133,13 +131,9 @@ export function ExplorerPage({
   readonly accountSlot?: ReactNode;
   /** Called when a signed-out visitor presses Start lesson (opens the sign-in dialog). */
   readonly onRequireSignIn?: () => void;
-  /** The learner's mastery for the learning-path rings, and how a phase is started. */
+  /** The phase list beside the sky: the phase last opened, and how a phase is started. */
   readonly learningPath?: {
-    readonly skills: readonly SkillMastery[];
-    readonly threshold: number | null;
-    readonly completedPhaseIds?: readonly string[];
-    readonly sessions?: ProgressV1['sessions'];
-    readonly signedIn: boolean;
+    readonly currentPhaseId: string | null;
     readonly busy: boolean;
     readonly onStartPhase: (choice: {
       readonly datasetId: string;
@@ -537,11 +531,7 @@ export function ExplorerPage({
       {learningPath && dataset && selection && (
         <LearningPathSidebar
           phases={dataset.learningPath}
-          skills={learningPath.skills}
-          threshold={learningPath.threshold}
-          completedPhaseIds={learningPath.completedPhaseIds}
-          sessions={learningPath.sessions}
-          signedIn={learningPath.signedIn}
+          currentPhaseId={learningPath.currentPhaseId}
           busy={learningPath.busy || starting}
           onStartPhase={(phase) =>
             learnerId

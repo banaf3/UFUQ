@@ -3,6 +3,17 @@
 **Status:** `STAGE_A_IMPLEMENTED_PENDING_REVIEW` (Stage A Malaysia/Pekan upgrade implemented and verified 2026-11-29; Stage B deferred per owner scope).  
 **Prepared:** 2026-11-29 (Revision 3 — reconciled against two independent audits and updated after Stage A implementation).
 
+> **Revision 4 (2026-11-29, owner request) supersedes the tracing and progress parts below.**
+> The owner found some lines off and the progress display unwanted. Now every guide is one straight
+> line from bright stars of this sky culture. Banāt Naʿsh runs Merak → Dubhe for 5.3 gaps, passing
+> 1.9° from al-Jady. Dhāt al-Kursī uses its two outer strokes, which meet behind γ Cas; one line
+> then runs through γ Cas and ends 0.7° from al-Jady. The γ Cephei ray and the faint companion
+> landmarks are removed. Each helper is shown turning around al-Jady. Phase 4 adds backups for a
+> learner facing the wrong way: al-Naẓm → east or west, the al-Shamārīkh cross → south, and
+> Suhayl. These Southern Cross and Mintaka checks are therefore in Stage A, drawn from the
+> culture's own figures. The phase list shows no rings, scores or capstone states. It is shown
+> while learning, can be hidden, and offers the next phase. See docs/LEARNING_PATH.md and IMP-026.
+
 ---
 
 ## Purpose and user-visible outcome

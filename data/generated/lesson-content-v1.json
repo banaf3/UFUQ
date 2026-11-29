@@ -121,7 +121,7 @@
     ],
     "learningPath": [
       {
-        "goal": "Watch the sky turn, predict its centre, and spot which northern helper is up tonight.",
+        "goal": "Watch stars rise in the east, set in the west and circle one still point near al-Jady.",
         "order": 1,
         "phaseId": "phase-1-turning-sky",
         "phaseKind": "ORIENTATION",
@@ -144,7 +144,7 @@
         "title": "The turning sky"
       },
       {
-        "goal": "Recognise the four bier stars and three daughters, then extend the two outer bier stars five gaps toward north.",
+        "goal": "Recognise Banāt Naʿsh and follow its two front stars to al-Jady.",
         "order": 2,
         "phaseId": "phase-2-banat-nash",
         "phaseKind": "SKILL",
@@ -164,7 +164,7 @@
         "title": "Banāt Naʿsh"
       },
       {
-        "goal": "Recognise the five-star zigzag, then extend from its bright end star across γ Cephei toward north.",
+        "goal": "Recognise the zigzag of Dhāt al-Kursī and follow its strokes to al-Jady.",
         "order": 3,
         "phaseId": "phase-3-dhat-al-kursi",
         "phaseKind": "SKILL",
@@ -184,7 +184,7 @@
         "title": "Dhāt al-Kursī"
       },
       {
-        "goal": "Lower your gaze from al-Jady to estimate north on the horizon and orient yourself.",
+        "goal": "Turn al-Jady into True North, and recover north when facing east, west or south.",
         "order": 4,
         "phaseId": "phase-4-true-north",
         "phaseKind": "SKILL",
@@ -209,7 +209,7 @@
         "title": "True North"
       },
       {
-        "goal": "Turn from True North toward the Kaaba using the bearing for this site in Malaysia.",
+        "goal": "Turn from True North to the Qibla for this place.",
         "order": 5,
         "phaseId": "phase-5-qibla",
         "phaseKind": "SKILL",
@@ -234,7 +234,7 @@
         "title": "The Qibla"
       },
       {
-        "goal": "Spot whichever northern helper is up in an unfamiliar sky, trace to al-Jady, estimate north, and face the Qibla.",
+        "goal": "In an unfamiliar sky, find the helper that is up, reach al-Jady, face north, then the Qibla.",
         "order": 6,
         "phaseId": "phase-6-whole-way",
         "phaseKind": "CAPSTONE",
@@ -520,22 +520,31 @@
           {
             "locator": "section 7, decision D-4",
             "sourceId": "UFUQ-ROUTE-SCOPE-2D1C",
-            "supports": "the helper-to-al-Jady line is accepted only as MODERN_PEDAGOGICAL content; γ Cephei's Arabic label (al-Rāʿī) is held pending cultural review"
+            "supports": "the helper-to-al-Jady line is accepted only as MODERN_PEDAGOGICAL content"
           }
         ],
-        "explanation": "From the bright star at the end of the zigzag, look across to the lone star γ Cephei, then continue about two-thirds as far again down to the sky just above the north horizon.",
+        "explanation": "Extend the two outer strokes of the zigzag inward until they meet. From that meeting point, draw a straight line through the middle star and keep going about five times that distance.",
         "historicalContext": null,
         "instruction": {
-          "extensionRatio": 0.667,
-          "fromStarId": "ufuq-star-001",
-          "kind": "STRAIGHT_RATIO_EXTENSION",
-          "stepMarks": 1,
-          "throughHip": 116727,
+          "extensionRatio": 5,
+          "kind": "CONVERGING_STROKES_EXTENSION",
+          "stepMarks": 5,
+          "strokes": [
+            [
+              "ufuq-star-001",
+              "ufuq-star-002"
+            ],
+            [
+              "ufuq-star-005",
+              "ufuq-star-004"
+            ]
+          ],
+          "throughStarId": "ufuq-star-003",
           "toStarId": "ufuq-star-006"
         },
         "layer": "MODERN_PEDAGOGICAL",
         "relationshipType": "LEADS_TO_TARGET_STAR",
-        "relationshipVersion": "3",
+        "relationshipVersion": "4",
         "review": {
           "decisionDate": null,
           "decisionReference": null,
@@ -561,13 +570,13 @@
           {
             "locator": "section 7, decisions D-2 and D-4",
             "sourceId": "UFUQ-ROUTE-SCOPE-2D1C",
-            "supports": "greater Banat Nash as the alternative route; the unbent five-gap ray is MODERN_PEDAGOGICAL"
+            "supports": "greater Banat Nash as the alternative route; the straight pointer line is MODERN_PEDAGOGICAL"
           }
         ],
-        "explanation": "Take the two outer bier stars of Banāt Naʿsh away from the daughters. Follow a straight line through them for about five gaps (about three fists) down to the sky just above the north horizon.",
+        "explanation": "The two front stars of the bier, at the end away from the daughters, point to al-Jady. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap.",
         "historicalContext": null,
         "instruction": {
-          "extensionRatio": 5,
+          "extensionRatio": 5.3,
           "fromStarId": "ufuq-star-007",
           "kind": "STRAIGHT_RATIO_EXTENSION",
           "stepMarks": 5,
@@ -576,7 +585,7 @@
         },
         "layer": "MODERN_PEDAGOGICAL",
         "relationshipType": "LEADS_TO_TARGET_STAR",
-        "relationshipVersion": "3",
+        "relationshipVersion": "4",
         "review": {
           "decisionDate": null,
           "decisionReference": null,
@@ -740,7 +749,7 @@
             "knowledgeComponentId": "KC-03",
             "patternId": "pattern-al-jady",
             "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-            "retryFeedback": "The circle is not on al-Jady. From the bright end of the zigzag, look across γ Cephei and go two-thirds farther toward the north horizon.",
+            "retryFeedback": "The circle is not on al-Jady. Extend the two outer strokes of the zigzag until they meet, then go through the middle star about five times that distance.",
             "stepId": "step-2-find-jady",
             "successFeedback": "The circle is on al-Jady, the polar star.",
             "taskKind": "IDENTIFY_TARGET_STAR"
@@ -776,7 +785,7 @@
               "kind": "CULTURE_FIGURE"
             },
             "frameId": "frame-dhat-al-kursi",
-            "instruction": "Start with the five-star zigzag of Dhāt al-Kursī (the Hennaed Hand region). Notice how its W or M shape tilts in this night’s sky."
+            "instruction": "Find Dhāt al-Kursī: five bright stars in a zigzag, shaped like a W or an M depending on the time of night."
           },
           {
             "focus": {
@@ -784,7 +793,7 @@
               "relationshipId": "guide-kaff-to-jady"
             },
             "frameId": "frame-guide-to-jady",
-            "instruction": "Find the bright star at the end of the zigzag. Look across to the lone star γ Cephei, then continue about two-thirds as far again down to the sky just above the north horizon. That point is north; al-Jady sits there when the sky is clear."
+            "instruction": "Extend the two outer strokes of the zigzag inward, past their inner stars, until they meet. From that meeting point draw a straight line through the middle star and keep going about five times that distance. The line reaches al-Jady, just above the north horizon."
           },
           {
             "focus": {
@@ -792,7 +801,7 @@
               "kind": "CULTURE_STAR"
             },
             "frameId": "frame-al-jady",
-            "instruction": "Centre al-Jady near the pole point low in the north. Look back at the zigzag you traced from."
+            "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Every helper ends here."
           },
           {
             "focus": {
@@ -800,7 +809,7 @@
               "relationshipId": "guide-jady-to-true-north"
             },
             "frameId": "frame-true-north",
-            "instruction": "Find al-Jady and lower your gaze to the horizon to estimate north. The sky turns around a point close to the star."
+            "instruction": "Lower your gaze straight down from al-Jady to the horizon. That point is True North."
           },
           {
             "focus": {
@@ -808,23 +817,7 @@
               "relationshipId": "guide-north-to-qibla"
             },
             "frameId": "frame-qibla",
-            "instruction": "From {place}, the Qibla bearing is {qiblaBearing} measured clockwise from True North. {qiblaTurn} This bearing stays the same on every date at this site."
-          },
-          {
-            "focus": {
-              "hip": 105199,
-              "kind": "CULTURE_STAR"
-            },
-            "frameId": "frame-al-abyad",
-            "instruction": "Optional neighbourhood landmark: Ibn Qutayba (§178) describes al-Abyaḍ facing al-Jady about a spear’s length away near the edge of the Milky Way."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-hut",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-hut",
-            "instruction": "Optional neighbourhood landmark: al-Ḥūt, the fish, lies across from the Hennaed Hand in Ibn Qutayba’s account."
+            "instruction": "From {place}, the Qibla is {qiblaBearing} clockwise from True North. {qiblaTurn} The bearing is the same on every date at this place."
           }
         ]
       },
@@ -875,7 +868,7 @@
             "knowledgeComponentId": "KC-03",
             "patternId": "pattern-al-jady",
             "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-            "retryFeedback": "The circle is not on al-Jady. Follow the two outer bier stars straight for about five gaps toward the north horizon.",
+            "retryFeedback": "The circle is not on al-Jady. Follow the two front stars of the bier, from the fainter through the brighter, about five gaps toward the north horizon.",
             "stepId": "step-2-find-jady",
             "successFeedback": "The circle is on al-Jady, the polar star.",
             "taskKind": "IDENTIFY_TARGET_STAR"
@@ -911,7 +904,7 @@
               "kind": "CULTURE_FIGURE"
             },
             "frameId": "frame-banat-nash-al-kubra",
-            "instruction": "Start with Greater Banāt Naʿsh: four bright bier stars and three daughters trailing in a curve, whatever way the figure tilts tonight."
+            "instruction": "Find Banāt Naʿsh: four bright stars make the bier, and three daughters trail from one corner in a gentle curve."
           },
           {
             "focus": {
@@ -919,7 +912,7 @@
               "relationshipId": "guide-banat-to-jady"
             },
             "frameId": "frame-guide-to-jady",
-            "instruction": "Take the two outer bier stars away from the daughters. Follow a straight line through them for about five gaps (about three fists) down to the sky just above the north horizon. That point is north; al-Jady sits there when the sky is clear."
+            "instruction": "Take the two front stars of the bier, at the end away from the daughters. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap. The line reaches al-Jady, just above the north horizon."
           },
           {
             "focus": {
@@ -927,15 +920,7 @@
               "kind": "CULTURE_STAR"
             },
             "frameId": "frame-al-jady",
-            "instruction": "Centre al-Jady near the pole point low in the north. Look back at the outer bier stars you followed."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-farqadan",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-farqadan",
-            "instruction": "Cultural cross-check: al-Farqadān, the two leading bier stars of Lesser Banāt Naʿsh, stand above al-Jady’s corner of the sky (Ibn Qutayba §170)."
+            "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Every helper ends here."
           },
           {
             "focus": {
@@ -943,7 +928,7 @@
               "relationshipId": "guide-jady-to-true-north"
             },
             "frameId": "frame-true-north",
-            "instruction": "Find al-Jady and lower your gaze to the horizon to estimate north. The sky turns around a point close to the star."
+            "instruction": "Lower your gaze straight down from al-Jady to the horizon. That point is True North."
           },
           {
             "focus": {
@@ -951,23 +936,7 @@
               "relationshipId": "guide-north-to-qibla"
             },
             "frameId": "frame-qibla",
-            "instruction": "From {place}, the Qibla bearing is {qiblaBearing} measured clockwise from True North. {qiblaTurn} This bearing stays the same on every date at this site."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-awaidh",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-awaidh",
-            "instruction": "Optional neighbourhood landmark: the four stars of al-ʿAwāʾidh mark the sky near Banāt Naʿsh and al-Farqadān."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-dhiban",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-dhiban",
-            "instruction": "Optional neighbourhood landmark: Ibn Qutayba places the pair al-Dhiʾbān between al-ʿAwāʾidh and al-Farqadān."
+            "instruction": "From {place}, the Qibla is {qiblaBearing} clockwise from True North. {qiblaTurn} The bearing is the same on every date at this place."
           }
         ]
       },
@@ -1103,7 +1072,7 @@
             "knowledgeComponentId": "KC-03",
             "patternId": "pattern-al-jady",
             "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-            "retryFeedback": "The circle is not on al-Jady. Extend the two outer bier stars straight for about five gaps toward the north horizon.",
+            "retryFeedback": "The circle is not on al-Jady. Follow the two front stars of the bier, from the fainter through the brighter, about five gaps toward the north horizon.",
             "stepId": "step-2-find-jady",
             "successFeedback": "The circle is on al-Jady, the polar star.",
             "taskKind": "IDENTIFY_TARGET_STAR"
@@ -1117,7 +1086,17 @@
               "kind": "CULTURE_FIGURE"
             },
             "frameId": "frame-banat-nash-al-kubra",
-            "instruction": "Find the four bier stars of Greater Banāt Naʿsh and the three daughters trailing in a curve. Notice how the figure tilts in this sky—try Compare another time to see it rotate."
+            "instruction": "Find Banāt Naʿsh: four bright stars make the bier, and three daughters trail from one corner in a gentle curve."
+          },
+          {
+            "focus": {
+              "figureId": "anwa-banat-nash-al-kubra",
+              "kind": "FIGURE_TURNING",
+              "relationshipId": "guide-banat-to-jady",
+              "title": "Banāt Naʿsh turns around al-Jady"
+            },
+            "frameId": "frame-banat-turning",
+            "instruction": "Watch the night pass. Banāt Naʿsh circles al-Jady, standing up, lying on its side or sinking below the horizon, yet its two front stars keep pointing to al-Jady."
           },
           {
             "focus": {
@@ -1125,7 +1104,7 @@
               "relationshipId": "guide-banat-to-jady"
             },
             "frameId": "frame-guide-to-jady",
-            "instruction": "Take the two outer bier stars away from the daughters. Follow that straight line from the lower-curve star through the top star, about five gaps (about three fists), down to the sky just above the north horizon. That point is north. Al-Jady sits there if the sky is clear enough to see it."
+            "instruction": "Take the two front stars of the bier, at the end away from the daughters. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap. The line reaches al-Jady, just above the north horizon."
           },
           {
             "focus": {
@@ -1133,31 +1112,7 @@
               "kind": "CULTURE_STAR"
             },
             "frameId": "frame-al-jady",
-            "instruction": "Here is al-Jady near the end of that five-gap line. Look back at the two outer bier stars so you can judge five gaps without the guide."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-farqadan",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-farqadan",
-            "instruction": "Cultural cross-check: al-Farqadān, the two leading bier stars of Lesser Banāt Naʿsh, stand above al-Jady’s corner of the sky (Ibn Qutayba §170)."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-hawd",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-hawd",
-            "instruction": "Optional neighbourhood landmark: al-Ḥawḍ, the gazelles’ water basin, curves beside the bier."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-qafza-al-ula",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-qafza-al-ula",
-            "instruction": "Optional neighbourhood landmark: the close pair of the first gazelle leap sits beneath Banāt Naʿsh when it is high."
+            "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Look back along the line to the two front stars, so you can judge five gaps without it."
           }
         ]
       },
@@ -1203,7 +1158,7 @@
             "knowledgeComponentId": "KC-03",
             "patternId": "pattern-al-jady",
             "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-            "retryFeedback": "The circle is not on al-Jady. From the bright end star of the zigzag, look across γ Cephei and continue two-thirds farther toward the north horizon.",
+            "retryFeedback": "The circle is not on al-Jady. Extend the two outer strokes of the zigzag until they meet, then go through the middle star about five times that distance.",
             "stepId": "step-2-find-jady",
             "successFeedback": "The circle is on al-Jady, the polar star.",
             "taskKind": "IDENTIFY_TARGET_STAR"
@@ -1217,7 +1172,17 @@
               "kind": "CULTURE_FIGURE"
             },
             "frameId": "frame-dhat-al-kursi",
-            "instruction": "Find the five bright stars of the zigzag—here called Dhāt al-Kursī (the anwāʾ Hennaed Hand lies in this same part of the sky). Try Compare another time to see the zigzag tilt like a W or an M."
+            "instruction": "Find Dhāt al-Kursī: five bright stars in a zigzag, shaped like a W or an M depending on the time of night."
+          },
+          {
+            "focus": {
+              "figureId": "anwa-al-kaff-al-khadib",
+              "kind": "FIGURE_TURNING",
+              "relationshipId": "guide-kaff-to-jady",
+              "title": "Dhāt al-Kursī turns around al-Jady"
+            },
+            "frameId": "frame-kursi-turning",
+            "instruction": "Watch the night pass. The zigzag circles al-Jady and turns from a W into an M and back, yet the same construction keeps leading to al-Jady."
           },
           {
             "focus": {
@@ -1225,7 +1190,7 @@
               "relationshipId": "guide-kaff-to-jady"
             },
             "frameId": "frame-guide-to-jady",
-            "instruction": "Find the bright star at the end of the zigzag. Look across to the lone star γ Cephei, then continue about two-thirds as far again down to the sky just above the north horizon. That point is north. Al-Jady sits there if the sky is clear enough to see it."
+            "instruction": "Extend the two outer strokes of the zigzag inward, past their inner stars, until they meet. From that meeting point draw a straight line through the middle star and keep going about five times that distance. The line reaches al-Jady, just above the north horizon."
           },
           {
             "focus": {
@@ -1233,47 +1198,7 @@
               "kind": "CULTURE_STAR"
             },
             "frameId": "frame-al-jady",
-            "instruction": "Here is al-Jady near the pole point. Look back across γ Cephei to the bright end star of the zigzag so you can judge that line by eye."
-          },
-          {
-            "focus": {
-              "hip": 105199,
-              "kind": "CULTURE_STAR"
-            },
-            "frameId": "frame-al-abyad",
-            "instruction": "Optional cultural landmark (described, not traced): Ibn Qutayba (§178) writes that al-Abyaḍ faces al-Jady about a spear’s length away at the edge of the Milky Way."
-          },
-          {
-            "focus": {
-              "hip": 108917,
-              "kind": "CULTURE_STAR"
-            },
-            "frameId": "frame-al-qurha",
-            "instruction": "Optional cultural landmark (described, not traced): Ibn Qutayba (§174) places al-Qarn with al-Qurḥa below it beside al-Jady on its eastern side."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-kawkaba-al-firq",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-kawkaba-al-firq",
-            "instruction": "Optional neighbourhood landmark: Kawkabā al-Firq is a pair of stars in the northern neighbourhood beside the zigzag."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-thurayya",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-thurayya",
-            "instruction": "Optional neighbourhood landmark: in the anwāʾ sky, the Hennaed Hand belongs to the larger outstretched arm of al-Thurayyā."
-          },
-          {
-            "focus": {
-              "figureId": "anwa-al-said",
-              "kind": "CULTURE_FIGURE"
-            },
-            "frameId": "frame-al-said",
-            "instruction": "Optional neighbourhood landmark: al-Sāʿid is the forearm leading out from al-Thurayyā toward the Hennaed Hand."
+            "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Look back along the line to the middle star of the zigzag, so you can find it again by eye."
           }
         ]
       },
@@ -1317,7 +1242,7 @@
               "kind": "CULTURE_STAR"
             },
             "frameId": "frame-jady-again",
-            "instruction": "Locate al-Jady low in the north. {helpersTonight}"
+            "instruction": "Find al-Jady low in the north, using whichever helper is up tonight. {helpersTonight}"
           },
           {
             "focus": {
@@ -1325,7 +1250,7 @@
               "relationshipId": "guide-jady-to-true-north"
             },
             "frameId": "frame-true-north",
-            "instruction": "Find al-Jady and lower your gaze to the horizon to estimate north. The sky turns around a point close to the star, and the horizon directly below that pole marks True North."
+            "instruction": "Lower your gaze straight down from al-Jady to the horizon. That point is True North."
           },
           {
             "focus": {
@@ -1333,7 +1258,34 @@
               "title": "The four directions"
             },
             "frameId": "frame-four-directions",
-            "instruction": "Face True North. East is on your right, west is on your left, and south is behind you."
+            "instruction": "Face True North. East is on your right, west on your left and south behind you."
+          },
+          {
+            "focus": {
+              "figureId": "anwa-al-nazm",
+              "guide": {
+                "hip": 25930,
+                "kind": "VERTICAL_FROM_EQUATOR_STAR",
+                "maximumAltitudeDegrees": 60
+              },
+              "kind": "BACKUP_DIRECTION"
+            },
+            "frameId": "frame-nazm-east-west",
+            "instruction": "Facing the wrong way? Al-Naẓm, three bright stars in a short straight row, rises due east and sets due west. Tonight it is in the {equatorStarSide}. Look straight down from the end star that leads the row: that horizon point is due {equatorStarSide}. Turn a quarter circle to your {equatorStarTurn} to face north."
+          },
+          {
+            "focus": {
+              "figureId": "anwa-al-shamarikh",
+              "guide": {
+                "extensionRatio": 4.5,
+                "fromHip": 61084,
+                "kind": "RAY_TO_SOUTH_HORIZON",
+                "throughHip": 60718
+              },
+              "kind": "BACKUP_DIRECTION"
+            },
+            "frameId": "frame-shamarikh-south",
+            "instruction": "Facing south? Look for the bright cross of four stars, part of al-Shamārīkh, low in the south. Follow its long bar from the orange star at its head through the brightest star at its foot, and keep going about four and a half bar lengths, down to the horizon. That point is south, so al-Jady and True North are straight behind you."
           },
           {
             "focus": {
@@ -1341,7 +1293,7 @@
               "kind": "CULTURE_STAR"
             },
             "frameId": "frame-suhayl",
-            "instruction": "Turn toward the southern sky to see Suhayl, the attested southern landmark (Ibn Qutayba §216). Note that Suhayl shifts across the south during the night and is not exact south."
+            "instruction": "Suhayl, the brightest star low in the south, always stays in the southern part of the sky here. If you can see it, turn around: al-Jady and the north are behind you."
           }
         ]
       },
@@ -1396,7 +1348,7 @@
               "relationshipId": "guide-jady-to-true-north"
             },
             "frameId": "frame-true-north",
-            "instruction": "Begin by estimating True North on the horizon below the northern pole point."
+            "instruction": "Start from True North, below al-Jady on the horizon."
           },
           {
             "focus": {
@@ -1404,7 +1356,7 @@
               "relationshipId": "guide-north-to-qibla"
             },
             "frameId": "frame-qibla",
-            "instruction": "From {place}, the Qibla bearing is {qiblaBearing} measured clockwise from True North. {qiblaTurn} That bearing stays the same on every date at this site—and notice how facing it puts al-Jady roughly to your right, echoing how historical travellers used al-Jady relative to their own lands."
+            "instruction": "From {place}, the Qibla is {qiblaBearing} clockwise from True North. {qiblaTurn} The bearing is the same on every date at this place. Facing the Qibla here, al-Jady is on your right, a little ahead of you."
           }
         ]
       }
@@ -1682,6 +1634,6 @@
       "payloadSha256": "52c9bf424e30334c89ca082d87a22b34aae9f1640772e1f8ef33edc83b36231c"
     }
   },
-  "payloadSha256": "623534128f9617aa05f13ad05f7205e8bd8f5222150afd78fe37f0df7ad8788a",
+  "payloadSha256": "49e6c39a1ebcbcccfdf11ab67e1e74cfadaeaa033bdef32dc58d96c957457306",
   "schemaVersion": 1
 }

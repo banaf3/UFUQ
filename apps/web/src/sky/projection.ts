@@ -297,6 +297,32 @@ export function greatCircleRay(
   return { points, ticks, clippedAtHorizon };
 }
 
+/**
+ * Where two strokes cross when each is extended forward, from its first star through its
+ * second. Of the two antipodal crossings, the one ahead of both second stars is returned;
+ * null when the strokes lie on one great circle.
+ */
+export function strokeCrossing(
+  first: readonly [Vec3, Vec3],
+  second: readonly [Vec3, Vec3],
+): Vec3 | null {
+  const cross = (a: Vec3, b: Vec3): Vec3 => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const x = cross(cross(first[0], first[1]), cross(second[0], second[1]));
+  const length = Math.hypot(...x);
+  if (length < 1e-12) return null;
+  const point: Vec3 = [x[0] / length, x[1] / length, x[2] / length];
+  const ahead = first[1].map((v, i) => v + (second[1][i] as number));
+  const sign =
+    point[0] * (ahead[0] as number) +
+    point[1] * (ahead[1] as number) +
+    point[2] * (ahead[2] as number);
+  return sign >= 0 ? point : [-point[0], -point[1], -point[2]];
+}
+
 /** The normalised mean of directions (a label anchor for a figure). */
 export function meanDirection(directions: readonly Vec3[]): Vec3 | null {
   let e = 0;
