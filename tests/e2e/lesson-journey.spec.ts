@@ -66,13 +66,26 @@ async function moveCircleTo(page: Page, from: View, to: View): Promise<View> {
   await sky.focus();
   const turn = (((to.az - from.az + 540) % 360) - 180) / 2;
   const tilt = (to.alt - from.alt) / 2;
-  for (let i = 0; i < Math.abs(Math.round(turn)); i += 1)
-    await sky.press(turn < 0 ? 'ArrowLeft' : 'ArrowRight');
-  for (let i = 0; i < Math.abs(Math.round(tilt)); i += 1)
-    await sky.press(tilt < 0 ? 'ArrowDown' : 'ArrowUp');
+  const azimuthSteps = Math.round(turn);
+  const altitudeSteps = Math.round(tilt);
+  // Deliver long turns in one browser call so repeated arrow inputs can share a render frame.
+  await sky.evaluate(
+    (stage, { azimuthSteps, altitudeSteps }) => {
+      for (const [key, steps] of [
+        [azimuthSteps < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(azimuthSteps)],
+        [altitudeSteps < 0 ? 'ArrowDown' : 'ArrowUp', Math.abs(altitudeSteps)],
+      ] as const) {
+        for (let i = 0; i < steps; i += 1)
+          stage.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+          );
+      }
+    },
+    { azimuthSteps, altitudeSteps },
+  );
   return {
-    az: from.az + Math.round(turn) * 2,
-    alt: from.alt + Math.round(tilt) * 2,
+    az: from.az + azimuthSteps * 2,
+    alt: from.alt + altitudeSteps * 2,
   };
 }
 
