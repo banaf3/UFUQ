@@ -73,4 +73,115 @@ describe('issued overlays on the lesson sky', () => {
     const still = overlayLayers([{ kind: 'FIGURE_LINES', segments: [['a', 'b']] }], enuOf);
     expect(still.lines[0]?.drawFrom).toBeUndefined();
   });
+
+  it('draws GUIDE_RAY along one unbent great circle, clips cleanly at the horizon, and adds angular ticks', () => {
+    // Two stars along the northern meridian at 30° and 25° altitude -> extending 5 gaps (25°)
+    // reaches 0° altitude exactly; extending 6 gaps clips cleanly at u = 0 without going negative.
+    const rayStars: Record<string, Vec3> = {
+      p1: [0, Math.cos(30 * DEG), Math.sin(30 * DEG)],
+      p2: [0, Math.cos(25 * DEG), Math.sin(25 * DEG)],
+    };
+    const layers = overlayLayers(
+      [
+        {
+          kind: 'GUIDE_RAY',
+          relationshipId: 'guide-banat-to-jady',
+          fromHandle: 'p1',
+          throughHandle: 'p2',
+          extensionRatio: 6,
+          stepMarks: 5,
+          layer: 'MODERN_PEDAGOGICAL',
+          explanation: 'Straight unbent ray.',
+        },
+      ],
+      (h) => rayStars[h],
+    );
+    const rayLine = layers.lines[0]!;
+    expect(rayLine.points.length).toBeGreaterThan(5);
+    // Every point stays on the exact meridian plane (e === 0 -> 0.00° bend) and above/at horizon (u >= 0).
+    for (const [e, , u] of rayLine.points) {
+      expect(Math.abs(e)).toBeLessThan(1e-9);
+      expect(u).toBeGreaterThanOrEqual(-1e-12);
+    }
+    // Clipped cleanly at horizon: last point has u = 0.
+    expect(rayLine.points.at(-1)?.[2]).toBeCloseTo(0, 6);
+    // Five angular-gap tick marks drawn as separate 2-point segments.
+    expect(layers.lines.length).toBe(1 + 5);
+    expect(
+      guideTexts([
+        {
+          kind: 'GUIDE_RAY',
+          relationshipId: 'guide-banat-to-jady',
+          fromHandle: 'p1',
+          throughHandle: 'p2',
+          extensionRatio: 5,
+          stepMarks: 5,
+          layer: 'MODERN_PEDAGOGICAL',
+          explanation: 'Straight unbent ray.',
+        },
+      ]),
+    ).toEqual([{ key: 'guide-banat-to-jady', text: 'Straight unbent ray.' }]);
+  });
+
+  it('extends two strokes to where they cross, then runs one straight ray through the middle star', () => {
+    // On the northern meridian plane: two strokes that meet at altitude 60° on that plane,
+    // and the middle star at 50°. Stroke 1 runs down the meridian; stroke 2 comes in from
+    // the east toward the same point.
+    const at = (altitude: number, azimuth: number): Vec3 => [
+      Math.cos(altitude * DEG) * Math.sin(azimuth * DEG),
+      Math.cos(altitude * DEG) * Math.cos(azimuth * DEG),
+      Math.sin(altitude * DEG),
+    ];
+    const w: Record<string, Vec3> = {
+      s1a: at(40, 0),
+      s1b: at(50, 0),
+      s2a: at(60, 40),
+      s2b: at(60, 20),
+      mid: at(50, 0),
+    };
+    const layers = overlayLayers(
+      [
+        {
+          kind: 'GUIDE_CONVERGENCE',
+          relationshipId: 'guide-kaff-to-jady',
+          strokes: [
+            ['s1a', 's1b'],
+            ['s2a', 's2b'],
+          ],
+          throughHandle: 'mid',
+          extensionRatio: 2,
+          stepMarks: 2,
+          layer: 'MODERN_PEDAGOGICAL',
+          explanation: 'Extend the strokes until they meet.',
+        },
+      ],
+      (h) => w[h],
+    );
+    // Two stroke extensions, the crossing ring, the ray and its two step marks.
+    expect(layers.lines).toHaveLength(2 + 1 + 1 + 2);
+    const ray = layers.lines[3]!;
+    // The ray starts at the crossing (on the meridian, ahead of both strokes) and stays on the
+    // meridian plane through the middle star: one unbent great circle.
+    const start = ray.points[0]!;
+    expect(Math.abs(start[0])).toBeLessThan(1e-9);
+    expect(altAz(start).altitude).toBeGreaterThan(50 * DEG);
+    for (const [e] of ray.points) expect(Math.abs(e)).toBeLessThan(1e-9);
+    // The crossing to the middle star is one gap; two more gaps continue past it.
+    expect(altAz(ray.points.at(-1)!).altitude).toBeLessThan(altAz(w.mid!).altitude);
+  });
+
+  it('leaves out guides without an explanation from the side panel', () => {
+    expect(
+      guideTexts([
+        {
+          kind: 'VERTICAL_TO_HORIZON',
+          relationshipId: 'frame-nazm-east-west',
+          fromHandle: 'a',
+          layer: 'MODERN_PEDAGOGICAL',
+          explanation: '',
+          historicalContext: null,
+        },
+      ]),
+    ).toEqual([]);
+  });
 });

@@ -45,11 +45,16 @@ export class MySqlReportStore implements ReportStore {
       [user.userId, user.userId, user.userId, context.configurationSha256 ?? ''],
     );
     const [sessions] = await this.pool.query<RowDataPacket[]>(
-      `SELECT x.lesson_uuid, x.location_name, x.route_id, x.start_time, x.end_time,
-              COUNT(a.attempt_id) AS attempts, COALESCE(SUM(a.is_correct), 0) AS correct
+      `SELECT x.lesson_uuid, x.location_name, x.scenario_id, x.route_id, x.start_time, x.end_time,
+              COUNT(a.attempt_id) AS attempts, COALESCE(SUM(a.is_correct), 0) AS correct,
+              COALESCE(SUM(a.hints_shown), 0) AS hinted_attempts
          FROM assessment_session x LEFT JOIN assessment_attempt a ON a.session_id = x.session_id
         WHERE x.user_id = ?
-        GROUP BY x.session_id ORDER BY x.start_time DESC LIMIT 20`,
+        GROUP BY x.session_id ORDER BY x.start_time DESC LIMIT 50`,
+      [user.userId],
+    );
+    const [completedPhases] = await this.pool.query<RowDataPacket[]>(
+      `SELECT phase_id FROM phase_completion WHERE user_id = ? ORDER BY completed_at`,
       [user.userId],
     );
     const [attempts] = await this.pool.query<RowDataPacket[]>(
@@ -75,15 +80,27 @@ export class MySqlReportStore implements ReportStore {
         correct: Number(row.correct),
         lastUpdated: iso(row.last_updated),
       })),
-      sessions: sessions.map((row) => ({
-        lessonId: row.lesson_uuid,
-        locationName: row.location_name,
-        routeId: row.route_id,
-        startTime: iso(row.start_time) as string,
-        endTime: iso(row.end_time),
-        attempts: Number(row.attempts),
-        correct: Number(row.correct),
-      })),
+      sessions: sessions.map((row) => {
+        const attemptsCount = Number(row.attempts);
+        const correctCount = Number(row.correct);
+        const hintedCount = Number(row.hinted_attempts);
+        return {
+          lessonId: row.lesson_uuid,
+          locationName: row.location_name,
+          scenarioId: row.scenario_id,
+          routeId: row.route_id,
+          startTime: iso(row.start_time) as string,
+          endTime: iso(row.end_time),
+          attempts: attemptsCount,
+          correct: correctCount,
+          unaided:
+            row.end_time !== null &&
+            attemptsCount > 0 &&
+            attemptsCount === correctCount &&
+            hintedCount === 0,
+        };
+      }),
+      completedPhaseIds: completedPhases.map((row) => String(row.phase_id)),
       attempts: attempts.map((row) => ({
         time: iso(row.attempt_timestamp) as string,
         knowledgeComponentId: row.kc_code,

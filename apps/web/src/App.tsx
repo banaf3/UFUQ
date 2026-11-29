@@ -2,28 +2,29 @@ import { useEffect, useState } from 'react';
 
 import type {
   AccountUserV1,
+  DatasetSummaryV2,
   LearningPhaseV2,
   LessonExecutionScope,
   LessonSessionV2,
-  ProgressV1,
   WalkthroughV2,
 } from '@ufuq/contracts';
 
 import { AnalyticsPage, ProgressPage, SignInDialog } from './account/AccountPages.js';
 import {
   ApiError,
+  completePhase,
   createDevelopmentLearner,
   createLesson,
   createWalkthrough,
   currentUser,
-  getProgress,
   listDatasets,
   logout,
 } from './api.js';
 import { ExplorerPage } from './explorer/ExplorerPage.js';
+import { LearningPathSidebar } from './lesson/LearningPathSidebar.js';
 import { LessonView } from './lesson/LessonView.js';
 import { WalkthroughView } from './lesson/WalkthroughView.js';
-import { scenarioForPractice } from './lesson/learning-path.js';
+import { nextPhase, scenarioForPractice } from './lesson/learning-path.js';
 
 type Choice = {
   readonly datasetId: string;
@@ -35,7 +36,7 @@ type Choice = {
 type Screen =
   | { readonly kind: 'SKY' }
   | { readonly kind: 'WALKTHROUGH'; readonly walkthrough: WalkthroughV2; readonly choice: Choice }
-  | { readonly kind: 'LESSON'; readonly lesson: LessonSessionV2 }
+  | { readonly kind: 'LESSON'; readonly lesson: LessonSessionV2; readonly choice: Choice }
   | { readonly kind: 'PROGRESS' }
   | { readonly kind: 'ANALYTICS' };
 
@@ -54,7 +55,10 @@ export function App() {
   const [starting, setStarting] = useState(false);
   const [lastChoice, setLastChoice] = useState<Choice | null>(null);
   const [checked, setChecked] = useState(false);
-  const [progress, setProgress] = useState<ProgressV1 | null>(null);
+  const [datasets, setDatasets] = useState<readonly DatasetSummaryV2[]>([]);
+  const [comparing, setComparing] = useState(false);
+  // Each opened lesson gets a fresh walkthrough (step 1); comparing skies keeps the step.
+  const [opened, setOpened] = useState(0);
 
   useEffect(() => {
     void currentUser().then((me) => {
@@ -64,6 +68,7 @@ export function App() {
     });
     listDatasets()
       .then((response) => {
+        setDatasets(response.datasets);
         if (!response.developmentIdentityEnabled) return undefined;
         return createDevelopmentLearner().then((learner) =>
           setDevelopmentLearner(learner.learnerId),
@@ -75,18 +80,6 @@ export function App() {
   // With accounts, lessons belong to the signed-in account; the in-memory development
   // learner is only for servers without a database.
   const learnerId = user?.learnerId ?? (accountsAvailable ? null : developmentLearner);
-
-  // The rings follow the account's mastery; refreshed whenever the sky page is shown.
-  useEffect(() => {
-    if (!user || screen.kind !== 'SKY') return;
-    let active = true;
-    getProgress()
-      .then((next) => active && setProgress(next))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [user, screen.kind]);
 
   const startPhase = (choice: {
     readonly datasetId: string;
@@ -116,6 +109,7 @@ export function App() {
       choice.scope,
       choice.phaseId,
     );
+    setOpened((n) => n + 1);
     setScreen({ kind: 'WALKTHROUGH', walkthrough, choice });
   };
 
@@ -130,11 +124,56 @@ export function App() {
         learnerId,
         choice.phaseId,
       );
-      setScreen({ kind: 'LESSON', lesson });
+      setScreen({ kind: 'LESSON', lesson, choice });
     } catch (caught) {
       window.alert(caught instanceof ApiError ? caught.message : 'The lesson could not start.');
     } finally {
       setStarting(false);
+    }
+  };
+
+  /** The phases of the choice's dataset, and the one after the choice's phase. */
+  const phasesOf = (choice: Choice | null) =>
+    datasets.find((d) => d.datasetId === choice?.datasetId)?.learningPath ?? [];
+  const currentPhaseId = lastChoice?.phaseId ?? null;
+  const following = nextPhase(phasesOf(lastChoice), currentPhaseId);
+
+  /** Opens another phase from the phase list or the next-phase button. */
+  const openPhase = (choice: Choice, phase: LearningPhaseV2) =>
+    startPhase({ datasetId: choice.datasetId, scope: choice.scope, phase });
+
+  /** The orientation phase has no assessment: record it as done, then go on. */
+  const finishOrientation = async (choice: Choice) => {
+    if (choice.phaseId && learnerId) {
+      try {
+        await completePhase(choice.phaseId, user ? null : learnerId);
+      } catch {
+        // The record is optional; the learner goes on either way.
+      }
+    }
+    const next = nextPhase(phasesOf(choice), choice.phaseId ?? null);
+    if (next) openPhase(choice, next);
+    else setScreen({ kind: 'SKY' });
+  };
+
+  const compareWalkthroughSky = async (choice: Choice, nextScenarioId: string) => {
+    setComparing(true);
+    try {
+      const nextChoice: Choice = { ...choice, scenarioId: nextScenarioId };
+      const walkthrough = await createWalkthrough(
+        nextChoice.datasetId,
+        nextChoice.scenarioId,
+        nextChoice.scope,
+        nextChoice.phaseId,
+      );
+      setLastChoice(nextChoice);
+      setScreen({ kind: 'WALKTHROUGH', walkthrough, choice: nextChoice });
+    } catch (caught) {
+      window.alert(
+        caught instanceof ApiError ? caught.message : 'Could not switch to the paired sky.',
+      );
+    } finally {
+      setComparing(false);
     }
   };
 
@@ -192,9 +231,7 @@ export function App() {
           onRequireSignIn={() => setSigningIn(true)}
           accountSlot={accountSlot}
           learningPath={{
-            skills: (user && progress?.skills) || [],
-            threshold: progress?.masteryThreshold ?? null,
-            signedIn: user !== null,
+            currentPhaseId,
             busy: starting,
             onStartPhase: startPhase,
           }}
@@ -213,14 +250,33 @@ export function App() {
       </div>
       {screen.kind === 'WALKTHROUGH' && (
         <WalkthroughView
+          key={opened}
           walkthrough={screen.walkthrough}
           starting={starting || !learnerId}
+          comparing={comparing}
           onStartAssessment={() => void startAssessment(screen.choice)}
+          onCompleteOrientation={() => void finishOrientation(screen.choice)}
+          nextPhaseTitle={following?.title ?? null}
+          onCompareScenario={(scenarioId) => void compareWalkthroughSky(screen.choice, scenarioId)}
           onExit={() => setScreen({ kind: 'SKY' })}
         />
       )}
       {screen.kind === 'LESSON' && (
-        <LessonView lesson={screen.lesson} onExit={() => setScreen({ kind: 'SKY' })} />
+        <LessonView
+          lesson={screen.lesson}
+          onExit={() => setScreen({ kind: 'SKY' })}
+          nextPhaseTitle={following?.title ?? null}
+          onNextPhase={() => following && openPhase(screen.choice, following)}
+        />
+      )}
+      {(screen.kind === 'WALKTHROUGH' || screen.kind === 'LESSON') && screen.choice.phaseId && (
+        <LearningPathSidebar
+          phases={phasesOf(screen.choice)}
+          currentPhaseId={screen.choice.phaseId}
+          compact
+          busy={starting || comparing}
+          onStartPhase={(phase) => openPhase(screen.choice, phase)}
+        />
       )}
       {screen.kind === 'PROGRESS' && (
         <ProgressPage

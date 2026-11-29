@@ -28,6 +28,7 @@ interface DevelopmentLearner {
   readonly chains: Map<string, LearnerModelState>;
   readonly attempts: StoredAttempt[];
   readonly lastScenarioByDataset: Map<string, string>;
+  readonly completedPhases: Set<string>;
 }
 
 export class DevelopmentLearnerRegistry implements LearnerStore {
@@ -52,6 +53,7 @@ export class DevelopmentLearnerRegistry implements LearnerStore {
       chains: new Map(),
       attempts: [],
       lastScenarioByDataset: new Map(),
+      completedPhases: new Set(),
     };
     this.learners.set(id, learner);
     return learner;
@@ -115,5 +117,14 @@ export class DevelopmentLearnerRegistry implements LearnerStore {
     const session = this.sessions.get(lessonId);
     if (session) session.endedAt = endedAt;
     return Promise.resolve();
+  }
+
+  completePhase(learnerId: string, phaseId: string): Promise<void> {
+    this.learners.get(learnerId)?.completedPhases.add(phaseId);
+    return Promise.resolve();
+  }
+
+  completedPhases(learnerId: string): Promise<readonly string[]> {
+    return Promise.resolve([...(this.learners.get(learnerId)?.completedPhases ?? [])]);
   }
 }

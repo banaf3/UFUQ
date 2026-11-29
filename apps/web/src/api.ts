@@ -140,6 +140,17 @@ export function getProgress(): Promise<ProgressV1> {
   return call('/api/v2/progress');
 }
 
+/** Records completion of a completion-only orientation phase (no BKT update). */
+export function completePhase(
+  phaseId: string,
+  learnerId?: string | null,
+): Promise<{ completedPhaseIds: readonly string[] }> {
+  return call(`/api/v2/phases/${encodeURIComponent(phaseId)}/complete`, {
+    method: 'POST',
+    body: JSON.stringify(learnerId ? { learnerId } : {}),
+  });
+}
+
 export function getAnalytics(): Promise<AnalyticsV1> {
   return call('/api/v2/admin/analytics');
 }

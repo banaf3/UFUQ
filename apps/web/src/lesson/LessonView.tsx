@@ -51,7 +51,40 @@ function supportText(step: LessonStepPromptV2): string {
   return state ? SUPPORT_TEXT[state] : 'Support level: none.';
 }
 
-export function LessonView({ lesson, onExit }: { lesson: LessonSessionV2; onExit: () => void }) {
+/** Accurate phase-specific completion message (never claims Qibla on shorter phases). */
+function completionSummary(routeSkillIds: readonly string[] | undefined): string {
+  const skills = new Set(routeSkillIds ?? []);
+  const hasHelper = skills.has('KC-01') || skills.has('KC-02');
+  const hasJady = skills.has('KC-03');
+  const hasNorth = skills.has('KC-04');
+  const hasQibla = skills.has('KC-05');
+  if (hasHelper && hasJady && hasNorth && hasQibla) {
+    return 'You completed the full navigation sequence: northern helper, al-Jady, True North and the Qibla. Your progress is saved and shapes the support of your next lesson.';
+  }
+  if (hasHelper && hasJady) {
+    return 'You found the northern helper and traced it to al-Jady. Your progress is saved and shapes the support of your next lesson.';
+  }
+  if (hasNorth && hasQibla) {
+    return 'You estimated True North and turned to face the Qibla for this site. Your progress is saved and shapes your next lesson.';
+  }
+  if (hasNorth) {
+    return 'You used the northern pole region around al-Jady to estimate True North on the horizon. Your progress is saved and shapes your next lesson.';
+  }
+  return 'You completed this practice sky. Your progress for each practised skill is saved and shapes the support of your next lesson.';
+}
+
+export function LessonView({
+  lesson,
+  onExit,
+  nextPhaseTitle = null,
+  onNextPhase,
+}: {
+  lesson: LessonSessionV2;
+  onExit: () => void;
+  /** The phase after this lesson's phase, offered when the lesson is complete. */
+  nextPhaseTitle?: string | null;
+  onNextPhase?: () => void;
+}) {
   const [openingView] = useState<ViewState>(() => ({
     ...INITIAL_VIEW,
     azimuth: Math.floor(Math.random() * 360) * DEG,
@@ -336,10 +369,14 @@ export function LessonView({ lesson, onExit }: { lesson: LessonSessionV2; onExit
         ) : (
           <section>
             <h2>Lesson complete</h2>
-            <p>
-              You traced from the figure to al-Jady, then to True North and the Qibla. Your progress
-              for each skill is saved and shapes the support of your next lesson.
-            </p>
+            <p>{completionSummary(lesson.routeSkillIds)}</p>
+            {nextPhaseTitle && onNextPhase && (
+              <div className="lesson-next">
+                <button type="button" className="primary" onClick={onNextPhase}>
+                  Next phase: {nextPhaseTitle} →
+                </button>
+              </div>
+            )}
           </section>
         )}
 
@@ -406,7 +443,7 @@ export function LessonView({ lesson, onExit }: { lesson: LessonSessionV2; onExit
             <p className="hint">
               {step?.knowledgeComponentId === 'KC-05'
                 ? 'You found True North, so you know where east, south and west are. Turn to where the Qibla is from here, then confirm.'
-                : 'Turn the view until the centre marker is on the horizon below al-Jady.'}
+                : 'Lower your gaze from al-Jady and turn the view until the centre marker faces north on the horizon.'}
             </p>
             <button type="button" className="primary" disabled={busy} onClick={confirmDirection}>
               {step?.knowledgeComponentId === 'KC-05'

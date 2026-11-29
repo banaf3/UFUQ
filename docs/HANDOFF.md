@@ -5,10 +5,19 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-29.
 
 ## Current phase
 
-**Phase 5 lesson content, 2026-11-29.** Six learner phases now use eleven Pekan nights.
-The two tracing lessons teach surrounding anwāʾ figures only when the complete figure
-is above the model horizon. Each assessment draws a server-validated sky and opens at
-a varied heading. The real content remains in review preview. [Learning path](LEARNING_PATH.md)
+**Phase 5 learning path, accurate guides (2026-11-29, IMP-026), branch
+`feat/learning-path-clear-guides`.** Six phases at UMPSA Pekan keep the five report skills.
+[Learning path](LEARNING_PATH.md)
+- Every guide is one straight line from bright stars of this sky culture, checked on the
+  Hipparcos rows. Banāt Naʿsh: Merak → Dubhe, 5.3 gaps, 1.9° from al-Jady. Dhāt al-Kursī:
+  the two outer strokes meet, then one line runs through γ Cas, ending 0.7° from al-Jady.
+  The γ Cephei line and the faint companion landmarks are gone.
+- Each helper phase shows its figure turning around al-Jady with its guide.
+- Phase 4 adds backups for a learner facing the wrong way: al-Naẓm → due east or west
+  (1.2–4.2°), the cross of al-Shamārīkh → south (1.4–7.6°), and Suhayl.
+- The phase list shows no scores. It stays beside every walkthrough and lesson (it can be
+  hidden), marks the current phase and offers the next one.
+- All real content remains `REVIEW_REQUIRED` in review preview.
 
 **Phase 4 (2026-11-15) is implemented, pending review.** Later the same day the owner asked
 for pointing answers (no multiple choice, IMP-025), no "unreviewed" wording in the learner
@@ -87,11 +96,12 @@ validated (approvals pending); participant study NO; deployment NO.
 
 ## Last completed increment (2026-11-29)
 
-Branch `codex/anwa-learning-path` extends the initial `feat/learning-path` increment.
-The real-sky regression covers every configured phase/night combination. The browser
-journey and the MySQL concurrency test exercise variation and persistence. The next
-content step is an Arabic/cultural and educational review of both routes across the
-different sky positions, including the nights where a companion is skipped.
+Branch `feat/learning-path-clear-guides`: the previous session's uncommitted Stage A work
+(checkpoint commit), then the owner's revision: accurate guides from obvious stars only,
+the turning helpers, the Phase 4 backups and the phase list without scores. The real-sky
+regression checks every phase/night pair, including the frame order of the helper phases
+and the al-Naẓm and cross frames. The next content step is an Arabic/cultural and
+educational review of the walkthrough texts across the ten nights.
 
 - **Local MySQL: two copies of the data folder (found and fixed the same day).** The
   Claude desktop app is a packaged Windows app, and Windows redirects `%LOCALAPPDATA%` for
@@ -217,8 +227,8 @@ that, `feat/phase-03-assessment-bkt` added Phase 3.
 0. **Arabic sky and lessons (agent, no approval needed to start):**
    - turn `anwa-general-knowledge.md` (GK-01..GK-15) into proposed lesson-content
      records, introduction first (al-Jady stays north and why), for educational review;
-   - turn the cited Cassiopeia-to-al-Jady chain (§174–178, Ibn ʿĀṣim L4602-4612) into
-     proposed `GuidanceRelationship` steps for the Phase 2 route;
+   - (dropped 2026-11-29 by the owner: the faint Cassiopeia-to-al-Jady stepping stones of
+     §174–178 are not taught; the walkthroughs use obvious stars only);
    - look for sources for the 18 remaining `COMPILATION_ONLY` records (al-Bīrūnī,
      al-Ṣūfī, Ibn Mājid via Ferrand; see `ARABIC_SKY_CULTURE.md`, "Further sources");
    - optionally acquire HIP 102727 and 102775 into the display field so al-Qidr's ring

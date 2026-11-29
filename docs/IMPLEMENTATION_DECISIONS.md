@@ -797,7 +797,7 @@ Historical report/deviation/authority status remains in `governance/`.
 - **Trade-off:** the accessible star list is gone for these tasks. The arrow keys and the
   Enter key still work, but a screen-reader learner has no list of star positions.
 
-## IMP-026 — The learning path: six phases with mastery rings
+## IMP-026 — The learning path: six phases, accurate guides, a phase list without scores
 
 - **Decision:** How lessons are ordered for a new learner and how progress is shown.
 - **Current choice (2026-11-29, owner request):** six phases (`LEARNING_PATH.md`): the
@@ -806,9 +806,10 @@ Historical report/deviation/authority status remains in `governance/`.
   and the scenarios it is practised in (`data/curation/learning-path/learning-path.v1.json`,
   `LessonContentPayload.learningPath`). A request may name a `phaseId`; the server then
   chooses only among that phase's routes. Without one, the last phase decides (the whole
-  way), so earlier behaviour is kept. The explorer shows a ring per phase, filled by the
-  lowest BKT mastery of its ring skills over the threshold; the first phase not complete is
-  highlighted. A phase opens a randomly chosen worked example.
+  way), so earlier behaviour is kept. A phase opens a randomly chosen worked example. The
+  phase list (explorer and, compact, beside every walkthrough and lesson) shows the phases
+  in order and marks the current one, with no scores (owner request, 2026-11-29); it can be
+  hidden and offers the next phase. `ringSkillIds` remains the phase's skill list.
   - Phase 1 uses the new `SKY_MOTION` frames: an orthographic globe without ground turning
     about the pole, stars rising in the east and setting in the west, and the sky turning
     around al-Jady. The turning is a display rotation about the observer's pole axis
@@ -829,11 +830,36 @@ Historical report/deviation/authority status remains in `governance/`.
     or a member on/below the geometric horizon is skipped. Only the authored guides draw
     connections between figures. The capstone can ask for the sole complete helper
     without revealing its name. [Curriculum, citations and worked examples](LEARNING_PATH.md)
+  - **Accurate guides and obvious stars (2026-11-29, owner request).** Every guide is one
+    unbent great circle from bright stars of this sky culture, clipped at the horizon:
+    - Banāt Naʿsh: `STRAIGHT_RATIO_EXTENSION` Merak → Dubhe, 5.3 gaps (its closest approach
+      to al-Jady, 1.9°), five gap marks (`GUIDE_RAY`).
+    - Dhāt al-Kursī: `CONVERGING_STROKES_EXTENSION` (`GUIDE_CONVERGENCE`): β→α and ε→δ Cas
+      extended until they cross, then one ray through γ Cas for five crossing-to-γ gaps (ends
+      0.7° from al-Jady). It replaces the γ Cephei line, which used a faint star outside the
+      figures. No two-star line within the zigzag passes within 5° of al-Jady.
+    - Phase 4 adds walkthrough-only `BACKUP_DIRECTION` frames for a learner facing the wrong
+      way: al-Naẓm's leading star (Mintaka) straight down to due east or west (shown while
+      it is up and at most 60° high; the text names the side and the turn to north), and
+      the cross of al-Shamārīkh (γ → α Cru, 4.5 bar lengths) to the south horizon. They use
+      display positions and are never scored. Suhayl stays as the southern landmark.
+    - `FIGURE_TURNING` frames show each helper and its guide turning around al-Jady, so the
+      rotation of the sky is taught with each helper, not only in phase 1.
+    - Companion landmarks that are faint or not needed to find north were removed from the
+      walkthroughs (they remain in the explorer). Learner text no longer carries section
+      numbers or notes about where a line comes from; guide frames are titled "From
+      <figure> to al-Jady" and leave out the figure name already given.
+  - Phase 1 is `phaseKind: 'ORIENTATION'` (no steps; its end opens the next phase and records
+    completion through `POST /api/v2/phases/:phaseId/complete`, MySQL migration 2). It has
+    Pause/Resume, Compare another time and two unscored predict-and-reveal prompts.
+  - The ten active Pekan nights are 1.58–2.22 h of sidereal time apart per helper (5 + 5).
+    `helperRouteId` and `skyBucket` are recorded with each attempt for analysis.
 - **Status:** provisional (EDU-002; educational and cultural review of the phase texts).
 - **What code it affects:** `catalogue-schema` content model and validator, the content
   generator, `lesson-service.ts` (phase route choice, placeholders, `SKY_MOTION` and
-  `FOUR_DIRECTIONS` frames), `lesson.v2` (`phaseId`, `learningPath`, `motion`,
-  `observerLatitudeDegrees`), `SkyCanvas` (`turn`), `WalkthroughView`, the learning-path
-  sidebar.
+  `FOUR_DIRECTIONS`, `FIGURE_TURNING` and `BACKUP_DIRECTION` frames, guide overlays),
+  `lesson.v2` (`phaseId`, `learningPath`, `motion`, `observerLatitudeDegrees`,
+  `GUIDE_RAY`, `GUIDE_CONVERGENCE`), `SkyCanvas` (`turn`), `overlay-layers.ts`,
+  `WalkthroughView`, `LessonView`, the phase list (`LearningPathSidebar`).
 - **Validation required:** educational review of the order, texts and scenarios; a further
   observer needs its own sourced observer record before its scenarios exist.

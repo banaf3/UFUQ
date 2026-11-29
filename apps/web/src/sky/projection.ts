@@ -206,6 +206,123 @@ export function greatCircle(a: Vec3, b: Vec3, stepRadians = 1.5 * DEG): Vec3[] {
   });
 }
 
+/**
+ * Unbent great-circle ray starting at `from`, passing straight through `through`, and
+ * extending `extensionRatio` times their angular separation beyond `through`. Clipped
+ * cleanly at the geometric horizon (`u >= 0`) so it never bends or dangles below ground.
+ * Also returns subtle perpendicular tick segments at each whole-gap multiple along the ray.
+ */
+export function greatCircleRay(
+  from: Vec3,
+  through: Vec3,
+  extensionRatio: number,
+  stepMarks = 0,
+  stepRadians = 1.5 * DEG,
+): { readonly points: Vec3[]; readonly ticks: [Vec3, Vec3][]; readonly clippedAtHorizon: boolean } {
+  const d = Math.max(
+    -1,
+    Math.min(1, from[0] * through[0] + from[1] * through[1] + from[2] * through[2]),
+  );
+  const omega = Math.acos(d);
+  if (omega < 1e-9 || !(extensionRatio > 0)) {
+    return { points: from[2] >= 0 ? [from] : [], ticks: [], clippedAtHorizon: from[2] < 0 };
+  }
+  const tx = through[0] - d * from[0];
+  const ty = through[1] - d * from[1];
+  const tz = through[2] - d * from[2];
+  const tl = Math.hypot(tx, ty, tz);
+  if (tl < 1e-12) return { points: [from], ticks: [], clippedAtHorizon: false };
+  const t: Vec3 = [tx / tl, ty / tl, tz / tl];
+  const at = (theta: number): Vec3 => {
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    return [c * from[0] + s * t[0], c * from[1] + s * t[1], c * from[2] + s * t[2]];
+  };
+  if (from[2] < 0) return { points: [], ticks: [], clippedAtHorizon: true };
+  const total = Math.min(Math.PI - 1e-4, omega * (1 + extensionRatio));
+  const steps = Math.max(2, Math.ceil(total / stepRadians));
+  const points: Vec3[] = [];
+  let maxTheta = 0;
+  let clippedAtHorizon = false;
+  let prevTheta = 0;
+  for (let i = 0; i <= steps; i += 1) {
+    const theta = (total * i) / steps;
+    const p = at(theta);
+    if (p[2] < 0) {
+      // Exact horizon crossing: from[2] * cos(theta) + t[2] * sin(theta) = 0.
+      let cross = Math.atan2(-from[2], t[2]);
+      while (cross < prevTheta - 1e-9) cross += Math.PI;
+      while (cross > theta + 1e-9) cross -= Math.PI;
+      const clamped = Math.max(prevTheta, Math.min(theta, cross));
+      const h = at(clamped);
+      const hl = Math.hypot(h[0], h[1]);
+      if (hl > 1e-9) points.push([h[0] / hl, h[1] / hl, 0]);
+      maxTheta = clamped;
+      clippedAtHorizon = true;
+      break;
+    }
+    points.push(p);
+    maxTheta = theta;
+    prevTheta = theta;
+  }
+  const ticks: [Vec3, Vec3][] = [];
+  const halfTick = 0.55 * DEG;
+  for (let k = 1; k <= stepMarks; k += 1) {
+    const theta = omega * (1 + k);
+    if (theta > maxTheta + 1e-6) break;
+    const c = at(theta);
+    if (c[2] < 0) break;
+    // Unit tangent along the great circle at theta: dp/dtheta.
+    const dir: Vec3 = [
+      -Math.sin(theta) * from[0] + Math.cos(theta) * t[0],
+      -Math.sin(theta) * from[1] + Math.cos(theta) * t[1],
+      -Math.sin(theta) * from[2] + Math.cos(theta) * t[2],
+    ];
+    // Perpendicular unit vector on the sphere: c x dir.
+    const sx = c[1] * dir[2] - c[2] * dir[1];
+    const sy = c[2] * dir[0] - c[0] * dir[2];
+    const sz = c[0] * dir[1] - c[1] * dir[0];
+    const sl = Math.hypot(sx, sy, sz);
+    if (sl < 1e-9) continue;
+    const side: Vec3 = [sx / sl, sy / sl, sz / sl];
+    const end = (sign: number): Vec3 => {
+      const ex = c[0] + sign * halfTick * side[0];
+      const ey = c[1] + sign * halfTick * side[1];
+      const ez = Math.max(0, c[2] + sign * halfTick * side[2]);
+      const el = Math.hypot(ex, ey, ez);
+      return [ex / el, ey / el, ez / el];
+    };
+    ticks.push([end(-1), end(1)]);
+  }
+  return { points, ticks, clippedAtHorizon };
+}
+
+/**
+ * Where two strokes cross when each is extended forward, from its first star through its
+ * second. Of the two antipodal crossings, the one ahead of both second stars is returned;
+ * null when the strokes lie on one great circle.
+ */
+export function strokeCrossing(
+  first: readonly [Vec3, Vec3],
+  second: readonly [Vec3, Vec3],
+): Vec3 | null {
+  const cross = (a: Vec3, b: Vec3): Vec3 => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const x = cross(cross(first[0], first[1]), cross(second[0], second[1]));
+  const length = Math.hypot(...x);
+  if (length < 1e-12) return null;
+  const point: Vec3 = [x[0] / length, x[1] / length, x[2] / length];
+  const ahead = first[1].map((v, i) => v + (second[1][i] as number));
+  const sign =
+    point[0] * (ahead[0] as number) +
+    point[1] * (ahead[1] as number) +
+    point[2] * (ahead[2] as number);
+  return sign >= 0 ? point : [-point[0], -point[1], -point[2]];
+}
+
 /** The normalised mean of directions (a label anchor for a figure). */
 export function meanDirection(directions: readonly Vec3[]): Vec3 | null {
   let e = 0;

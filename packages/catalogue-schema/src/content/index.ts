@@ -133,6 +133,35 @@ export type GuidanceInstruction =
       readonly throughStarId: string;
       readonly toStarId: string;
     }
+  | {
+      /**
+       * One unbent great-circle ray from fromStarId straight through throughStarId, extended
+       * by extensionRatio times their angular gap and clipped at the geometric horizon.
+       * toStarId names the target the ray leads toward; the ray never bends to reach it.
+       */
+      readonly kind: 'STRAIGHT_RATIO_EXTENSION';
+      readonly fromStarId: string;
+      readonly throughStarId: string;
+      readonly extensionRatio: number;
+      readonly stepMarks?: number;
+      readonly toStarId: string;
+    }
+  | {
+      /**
+       * Two strokes of a figure, each extended forward (from its first star through its
+       * second) until they cross. One unbent ray then runs from that crossing straight through
+       * throughStarId, extended by extensionRatio times the crossing-to-star gap.
+       */
+      readonly kind: 'CONVERGING_STROKES_EXTENSION';
+      readonly strokes: readonly [
+        readonly [fromStarId: string, throughStarId: string],
+        readonly [fromStarId: string, throughStarId: string],
+      ];
+      readonly throughStarId: string;
+      readonly extensionRatio: number;
+      readonly stepMarks?: number;
+      readonly toStarId: string;
+    }
   | { readonly kind: 'VERTICAL_TO_HORIZON'; readonly fromStarId: string }
   /**
    * From the horizon point below the star (True North), turn along the horizon to the
@@ -224,7 +253,42 @@ export type WalkthroughFocus =
       readonly title: string;
     }
   /** The four directions from True North on the compass ring (phase 4). */
-  | { readonly kind: 'FOUR_DIRECTIONS'; readonly title: string };
+  | { readonly kind: 'FOUR_DIRECTIONS'; readonly title: string }
+  /**
+   * A sky-culture figure turning around the pole with al-Jady named, so the learner sees
+   * the figure tilt through the night while the guide still leads to the same place.
+   */
+  | {
+      readonly kind: 'FIGURE_TURNING';
+      readonly figureId: string;
+      readonly title: string;
+      /** The guide drawn from the figure, which turns with it. */
+      readonly relationshipId?: string;
+    }
+  /**
+   * A walkthrough-only way to recover a direction when facing away from the north: bright
+   * stars of a sky-culture figure, a guide drawn from them to the horizon, and the compass
+   * ring. Display only (SkyDisplayPolicyV1 positions); never scored.
+   */
+  | {
+      readonly kind: 'BACKUP_DIRECTION';
+      readonly figureId: string;
+      readonly guide:
+        | {
+            /** Straight down from the star: due east while it rises, due west as it sets. */
+            readonly kind: 'VERTICAL_FROM_EQUATOR_STAR';
+            readonly hip: number;
+            /** The guide is shown only while the star is no higher than this. */
+            readonly maximumAltitudeDegrees: number;
+          }
+        | {
+            /** A straight ray through two stars, clipped at the horizon near the south point. */
+            readonly kind: 'RAY_TO_SOUTH_HORIZON';
+            readonly fromHip: number;
+            readonly throughHip: number;
+            readonly extensionRatio: number;
+          };
+    };
 
 /**
  * Placeholders a walkthrough instruction may use. The server fills them for the scenario's
@@ -240,7 +304,11 @@ export const WALKTHROUGH_PLACEHOLDERS = [
   'qiblaBearing',
   'qiblaTurn',
   'qiblaWestOfNorth',
+  'equatorStarSide',
+  'equatorStarTurn',
 ] as const;
+
+export type LearningPhaseKind = 'ORIENTATION' | 'SKILL' | 'CAPSTONE';
 
 /**
  * A phase of the learning path (docs/LEARNING_PATH.md): what it teaches, which skills its
@@ -251,12 +319,25 @@ export interface LearningPhase {
   readonly order: number;
   readonly title: string;
   readonly goal: string;
-  /** The skills whose lowest mastery fills the phase's ring. */
+  /** ORIENTATION is completion-only (no scored BKT steps); SKILL and CAPSTONE are scored. */
+  readonly phaseKind?: LearningPhaseKind;
+  /** The skills whose lowest mastery fills the phase's ring (empty for ORIENTATION). */
   readonly ringSkillIds: readonly KnowledgeComponentRef[];
   /** Candidate routes, in preference order; the first eligible one is used. */
   readonly routeIds: readonly string[];
   /** Scenarios the phase is practised in, so the figure is seen in different positions. */
   readonly scenarioIds: readonly string[];
+}
+
+/** Optional unscored predict-and-reveal prompt shown inside a walkthrough frame. */
+export interface WalkthroughPredictPrompt {
+  readonly question: string;
+  readonly choices: readonly string[];
+  /** Zero-based index of the expected choice; null when determined dynamically from the sky. */
+  readonly answerIndex: number | null;
+  /** Dynamic answer resolver for skies where the active helper depends on date/time. */
+  readonly dynamicAnswer?: 'ACTIVE_NORTHERN_HELPER';
+  readonly reveal: string;
 }
 
 /**
@@ -270,6 +351,8 @@ export interface WalkthroughFrame {
   readonly focus: WalkthroughFocus;
   /** UFUQ's own teaching instruction (MODERN_PEDAGOGICAL), plain English. */
   readonly instruction: string;
+  /** Optional unscored predict-and-reveal activity (e.g. Phase 1 orientation). */
+  readonly predict?: WalkthroughPredictPrompt;
 }
 
 export interface LessonRoute {
@@ -293,6 +376,10 @@ export interface ScenarioPreset {
   readonly utc: string;
   readonly observerPresetId: string;
   readonly purpose: string;
+  /** Descriptive LST/tilt bucket for sky-variety tracking (never a separate BKT skill). */
+  readonly skyBucket?: string;
+  /** Optional prevalidated dark-sky companion preset for in-walkthrough time comparison. */
+  readonly compareScenarioId?: string;
   readonly review: ContentReview;
 }
 
@@ -317,6 +404,21 @@ const FORBIDDEN_CASSIOPEIA_LABELS = ['Kursī al-Jawzāʾ', 'Kursi al-Jawza'];
  * list of violations; an empty list means the content is structurally valid. Structural
  * validity is not cultural, Arabic, educational or scientific approval.
  */
+/** Every catalogue star an instruction draws from or leads to, in drawing order. */
+export function instructionStarIds(instruction: GuidanceInstruction): string[] {
+  switch (instruction.kind) {
+    case 'GREAT_CIRCLE_ARC':
+      return [instruction.fromStarId, instruction.toStarId];
+    case 'POINTER_EXTENSION':
+    case 'STRAIGHT_RATIO_EXTENSION':
+      return [instruction.fromStarId, instruction.throughStarId, instruction.toStarId];
+    case 'CONVERGING_STROKES_EXTENSION':
+      return [...instruction.strokes.flat(), instruction.throughStarId, instruction.toStarId];
+    default:
+      return [instruction.fromStarId];
+  }
+}
+
 export function validateLessonContent(
   content: LessonContentPayload,
   availableStarIds: ReadonlySet<string>,
@@ -437,12 +539,33 @@ export function validateLessonContent(
       errors.push(`${relationship.stableId} target direction is missing.`);
     }
     const instruction = relationship.instruction;
-    const starIds =
-      instruction.kind === 'GREAT_CIRCLE_ARC'
-        ? [instruction.fromStarId, instruction.toStarId]
-        : instruction.kind === 'POINTER_EXTENSION'
-          ? [instruction.fromStarId, instruction.throughStarId, instruction.toStarId]
-          : [instruction.fromStarId];
+    const starIds = instructionStarIds(instruction);
+    if (
+      instruction.kind === 'STRAIGHT_RATIO_EXTENSION' ||
+      instruction.kind === 'CONVERGING_STROKES_EXTENSION'
+    ) {
+      if (
+        !Number.isFinite(instruction.extensionRatio) ||
+        instruction.extensionRatio <= 0 ||
+        instruction.extensionRatio > 10
+      ) {
+        errors.push(`${relationship.stableId} extensionRatio must be in (0, 10].`);
+      }
+      if (
+        instruction.stepMarks !== undefined &&
+        (!Number.isInteger(instruction.stepMarks) ||
+          instruction.stepMarks < 0 ||
+          instruction.stepMarks > 10)
+      ) {
+        errors.push(`${relationship.stableId} stepMarks must be an integer in [0, 10].`);
+      }
+    }
+    if (
+      instruction.kind === 'CONVERGING_STROKES_EXTENSION' &&
+      new Set(instruction.strokes.flat()).size !== 4
+    ) {
+      errors.push(`${relationship.stableId} strokes need four different stars.`);
+    }
     if (
       instruction.kind === 'HORIZON_TURN_FROM_NORTH' &&
       relationship.target.kind !== 'direction'
@@ -457,8 +580,14 @@ export function validateLessonContent(
       errors.push(`${relationship.stableId} layer not allowed here.`);
   }
 
+  const orientationRouteIds = new Set(
+    content.learningPath
+      .filter((phase) => phase.phaseKind === 'ORIENTATION')
+      .flatMap((phase) => phase.routeIds),
+  );
   for (const route of content.routes) {
-    if (route.steps.length === 0) errors.push(`${route.stableId} has no steps.`);
+    if (route.steps.length === 0 && !orientationRouteIds.has(route.stableId))
+      errors.push(`${route.stableId} has no steps.`);
     unique(
       route.steps.map((s) => s.stepId),
       `${route.stableId} step`,
@@ -521,11 +650,50 @@ export function validateLessonContent(
         errors.push(`${label} names an unknown relationship.`);
       if (focus.kind === 'DIRECTION' && !directions.has(focus.directionId))
         errors.push(`${label} names an unknown direction.`);
-      if (focus.kind === 'CULTURE_FIGURE' && culture && !culture.figureIds.has(focus.figureId))
+      if (
+        (focus.kind === 'CULTURE_FIGURE' ||
+          focus.kind === 'FIGURE_TURNING' ||
+          focus.kind === 'BACKUP_DIRECTION') &&
+        culture &&
+        !culture.figureIds.has(focus.figureId)
+      )
         errors.push(`${label} names a figure missing from the sky culture.`);
+      if (focus.kind === 'BACKUP_DIRECTION') {
+        const guide = focus.guide;
+        if (
+          guide.kind === 'VERTICAL_FROM_EQUATOR_STAR' &&
+          !(guide.maximumAltitudeDegrees > 0 && guide.maximumAltitudeDegrees < 90)
+        )
+          errors.push(`${label} maximumAltitudeDegrees must be in (0, 90).`);
+        if (
+          guide.kind === 'RAY_TO_SOUTH_HORIZON' &&
+          (guide.fromHip === guide.throughHip ||
+            !(guide.extensionRatio > 0 && guide.extensionRatio <= 10))
+        )
+          errors.push(`${label} needs two different stars and an extensionRatio in (0, 10].`);
+      }
       if (focus.kind === 'CULTURE_STAR' && culture && !culture.starHips.has(focus.hip))
         errors.push(`${label} names a star missing from the sky culture.`);
       if (frame.instruction.trim().length === 0) errors.push(`${label} has no instruction.`);
+      if (frame.predict !== undefined) {
+        if (
+          frame.predict.question.trim().length === 0 ||
+          frame.predict.reveal.trim().length === 0
+        ) {
+          errors.push(`${label} predict prompt needs a non-empty question and reveal.`);
+        }
+        if (frame.predict.choices.length < 2) {
+          errors.push(`${label} predict prompt needs at least two choices.`);
+        }
+        if (
+          frame.predict.answerIndex !== null &&
+          (!Number.isInteger(frame.predict.answerIndex) ||
+            frame.predict.answerIndex < 0 ||
+            frame.predict.answerIndex >= frame.predict.choices.length)
+        ) {
+          errors.push(`${label} predict answerIndex is out of range.`);
+        }
+      }
       for (const match of frame.instruction.matchAll(/\{(\w+)\}/g)) {
         if (!(WALKTHROUGH_PLACEHOLDERS as readonly string[]).includes(match[1] as string))
           errors.push(`${label} uses an unknown placeholder {${match[1]}}.`);
@@ -595,7 +763,10 @@ export function validateLessonContent(
       errors.push(`${phase.phaseId} is out of order (expected ${index + 1}).`);
     if (phase.routeIds.length === 0) errors.push(`${phase.phaseId} has no route.`);
     if (phase.scenarioIds.length === 0) errors.push(`${phase.phaseId} has no scenario.`);
-    if (phase.ringSkillIds.length === 0) errors.push(`${phase.phaseId} has no ring skill.`);
+    if (phase.phaseKind !== 'ORIENTATION' && phase.ringSkillIds.length === 0)
+      errors.push(`${phase.phaseId} has no ring skill.`);
+    if (phase.phaseKind === 'ORIENTATION' && phase.ringSkillIds.length > 0)
+      errors.push(`${phase.phaseId} is ORIENTATION and must not carry scored ring skills.`);
     for (const id of phase.routeIds)
       if (!routes.has(id)) errors.push(`${phase.phaseId} names an unknown route ${id}.`);
     for (const id of phase.scenarioIds)
@@ -608,6 +779,15 @@ export function validateLessonContent(
   for (const scenario of content.scenarios) {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(scenario.utc)) {
       errors.push(`${scenario.scenarioId} UTC text is not canonical.`);
+    }
+    if (
+      scenario.compareScenarioId !== undefined &&
+      (!scenarioIds.has(scenario.compareScenarioId) ||
+        scenario.compareScenarioId === scenario.scenarioId)
+    ) {
+      errors.push(
+        `${scenario.scenarioId} compareScenarioId ${scenario.compareScenarioId} is not another known scenario.`,
+      );
     }
   }
   return errors;

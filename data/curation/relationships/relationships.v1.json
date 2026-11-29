@@ -107,7 +107,7 @@
   "relationships": [
     {
       "stableId": "guide-kaff-to-jady",
-      "relationshipVersion": "2",
+      "relationshipVersion": "4",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-al-kaff-al-khadib"
@@ -118,12 +118,18 @@
       },
       "relationshipType": "LEADS_TO_TARGET_STAR",
       "instruction": {
-        "kind": "GREAT_CIRCLE_ARC",
-        "fromStarId": "ufuq-star-003",
+        "kind": "CONVERGING_STROKES_EXTENSION",
+        "strokes": [
+          ["ufuq-star-001", "ufuq-star-002"],
+          ["ufuq-star-005", "ufuq-star-004"]
+        ],
+        "throughStarId": "ufuq-star-003",
+        "extensionRatio": 5,
+        "stepMarks": 5,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "The simulator draws a guide from the middle bend of the zigzag to al-Jady.",
+      "explanation": "Extend the two outer strokes of the zigzag inward until they meet. From that meeting point, draw a straight line through the middle star and keep going about five times that distance.",
       "historicalContext": null,
       "citations": [
         {
@@ -143,7 +149,7 @@
     },
     {
       "stableId": "guide-banat-to-jady",
-      "relationshipVersion": "2",
+      "relationshipVersion": "4",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-banat-nash-al-kubra"
@@ -154,19 +160,21 @@
       },
       "relationshipType": "LEADS_TO_TARGET_STAR",
       "instruction": {
-        "kind": "POINTER_EXTENSION",
+        "kind": "STRAIGHT_RATIO_EXTENSION",
         "fromStarId": "ufuq-star-007",
         "throughStarId": "ufuq-star-008",
+        "extensionRatio": 5.3,
+        "stepMarks": 5,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "The two outer stars of the box point roughly toward al-Jady. The guide shows the modern pointer method.",
+      "explanation": "The two front stars of the bier, at the end away from the daughters, point to al-Jady. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap.",
       "historicalContext": null,
       "citations": [
         {
           "sourceId": "UFUQ-ROUTE-SCOPE-2D1C",
           "locator": "section 7, decisions D-2 and D-4",
-          "supports": "greater Banat Nash as the alternative route; the guide line is MODERN_PEDAGOGICAL"
+          "supports": "greater Banat Nash as the alternative route; the straight pointer line is MODERN_PEDAGOGICAL"
         }
       ],
       "review": {

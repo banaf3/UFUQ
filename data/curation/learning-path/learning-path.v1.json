@@ -1,121 +1,122 @@
 {
   "curationType": "UFUQ_LEARNING_PATH_CURATION",
   "schemaVersion": 1,
-  "note": "Six phases at UMPSA Pekan. An unscored worked example introduces the skill. The API draws an eligible assessment night. All real content awaits cultural and educational review.",
+  "note": "Six phases at UMPSA Pekan (Malaysia) keeping the five report KCs (KC-01..KC-05). Phase 1 watches the sky turn (unscored); phases 2 and 3 each teach one northern helper and one straight guide to al-Jady; phase 4 turns al-Jady into True North and adds bright backups for a learner facing the wrong way; phase 5 adds the Qibla; phase 6 combines everything in an unfamiliar sky.",
   "phases": [
     {
       "phaseId": "phase-1-turning-sky",
       "order": 1,
       "title": "The turning sky",
-      "goal": "Watch the sky turn and find al-Jady near the centre of the turn.",
-      "ringSkillIds": ["KC-03"],
+      "goal": "Watch stars rise in the east, set in the west and circle one still point near al-Jady.",
+      "phaseKind": "ORIENTATION",
+      "ringSkillIds": [],
       "routeIds": ["route-phase1-turning-sky"],
       "scenarioIds": [
-        "scenario-2025-09-10-late",
+        "scenario-2025-09-10-evening",
         "scenario-2025-10-15-night",
-        "scenario-2025-11-15-evening",
-        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
+        "scenario-2026-02-05-evening",
         "scenario-2026-03-15-night",
-        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
-        "scenario-2026-04-23-before-dawn",
-        "scenario-2026-05-15-evening"
+        "scenario-2026-04-04-after-midnight",
+        "scenario-2026-04-18-before-dawn",
+        "scenario-2026-04-23-before-dawn"
       ]
     },
     {
       "phaseId": "phase-2-banat-nash",
       "order": 2,
       "title": "Banāt Naʿsh",
-      "goal": "Find the seven stars of Greater Banāt Naʿsh among the gazelles’ landmarks. Trace a way to al-Jady.",
+      "goal": "Recognise Banāt Naʿsh and follow its two front stars to al-Jady.",
+      "phaseKind": "SKILL",
       "ringSkillIds": ["KC-01"],
       "routeIds": ["route-phase2-banat"],
       "scenarioIds": [
         "scenario-2026-03-15-night",
-        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
-        "scenario-2026-04-23-before-dawn",
-        "scenario-2026-05-15-evening"
+        "scenario-2026-04-04-after-midnight",
+        "scenario-2026-04-18-before-dawn",
+        "scenario-2026-04-23-before-dawn"
       ]
     },
     {
       "phaseId": "phase-3-dhat-al-kursi",
       "order": 3,
       "title": "Dhāt al-Kursī",
-      "goal": "Trace the forearm toward the five-star zigzag, then use the zigzag to find al-Jady.",
+      "goal": "Recognise the zigzag of Dhāt al-Kursī and follow its strokes to al-Jady.",
+      "phaseKind": "SKILL",
       "ringSkillIds": ["KC-02"],
       "routeIds": ["route-phase3-dhat-al-kursi"],
       "scenarioIds": [
-        "scenario-2025-09-10-late",
+        "scenario-2025-09-10-evening",
         "scenario-2025-10-15-night",
-        "scenario-2025-11-15-evening",
-        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
-        "scenario-2026-01-10-evening"
+        "scenario-2026-01-10-evening",
+        "scenario-2026-02-05-evening"
       ]
     },
     {
       "phaseId": "phase-4-true-north",
       "order": 4,
       "title": "True North",
-      "goal": "Use al-Jady to estimate north on the horizon, then orient yourself.",
+      "goal": "Turn al-Jady into True North, and recover north when facing east, west or south.",
+      "phaseKind": "SKILL",
       "ringSkillIds": ["KC-04"],
       "routeIds": ["route-phase4-true-north"],
       "scenarioIds": [
-        "scenario-2025-09-10-late",
+        "scenario-2025-09-10-evening",
         "scenario-2025-10-15-night",
-        "scenario-2025-11-15-evening",
-        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
+        "scenario-2026-02-05-evening",
         "scenario-2026-03-15-night",
-        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
-        "scenario-2026-04-23-before-dawn",
-        "scenario-2026-05-15-evening"
+        "scenario-2026-04-04-after-midnight",
+        "scenario-2026-04-18-before-dawn",
+        "scenario-2026-04-23-before-dawn"
       ]
     },
     {
       "phaseId": "phase-5-qibla",
       "order": 5,
       "title": "The Qibla",
-      "goal": "Turn from True North toward the Kaaba using the bearing for this place.",
+      "goal": "Turn from True North to the Qibla for this place.",
+      "phaseKind": "SKILL",
       "ringSkillIds": ["KC-05"],
       "routeIds": ["route-phase5-qibla"],
       "scenarioIds": [
-        "scenario-2025-09-10-late",
+        "scenario-2025-09-10-evening",
         "scenario-2025-10-15-night",
-        "scenario-2025-11-15-evening",
-        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
+        "scenario-2026-02-05-evening",
         "scenario-2026-03-15-night",
-        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
-        "scenario-2026-04-23-before-dawn",
-        "scenario-2026-05-15-evening"
+        "scenario-2026-04-04-after-midnight",
+        "scenario-2026-04-18-before-dawn",
+        "scenario-2026-04-23-before-dawn"
       ]
     },
     {
       "phaseId": "phase-6-whole-way",
       "order": 6,
       "title": "The whole way",
-      "goal": "Recognise the complete northern helper. Find al-Jady, estimate north, then face the Qibla.",
+      "goal": "In an unfamiliar sky, find the helper that is up, reach al-Jady, face north, then the Qibla.",
+      "phaseKind": "CAPSTONE",
       "ringSkillIds": ["KC-01", "KC-02", "KC-03", "KC-04", "KC-05"],
       "routeIds": ["route-kaff-to-jady-to-north", "route-banat-to-jady-to-north"],
       "scenarioIds": [
-        "scenario-2025-09-10-late",
+        "scenario-2025-09-10-evening",
         "scenario-2025-10-15-night",
-        "scenario-2025-11-15-evening",
-        "scenario-2025-11-25-late",
         "scenario-2025-12-15-evening",
         "scenario-2026-01-10-evening",
+        "scenario-2026-02-05-evening",
         "scenario-2026-03-15-night",
-        "scenario-2026-04-04-after-midnight",
         "scenario-2026-04-15-night",
-        "scenario-2026-04-23-before-dawn",
-        "scenario-2026-05-15-evening"
+        "scenario-2026-04-04-after-midnight",
+        "scenario-2026-04-18-before-dawn",
+        "scenario-2026-04-23-before-dawn"
       ]
     }
   ]

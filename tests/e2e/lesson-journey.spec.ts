@@ -250,18 +250,33 @@ test('the taught walkthrough traces the route frame by frame before the assessme
   await expect(page.getByTestId('support-level')).toContainText('Guided');
 });
 
-test('the learning path shows a ring per phase and opens a phase walkthrough', async ({ page }) => {
+test('the phase list opens a phase, stays beside the lesson and offers the next phase', async ({
+  page,
+}) => {
   await page.goto('/');
   await expect(page.getByLabel('Data')).toHaveValue(/synthetic/, { timeout: 20_000 });
   const path = page.getByRole('navigation', { name: 'Learning path' });
   await expect(path.getByRole('button', { name: /^Phase 1: Synthetic phase 1/ })).toBeVisible();
   await expect(path.getByRole('button', { name: /^Phase 2: Synthetic phase 2/ })).toBeVisible();
-  // A new learner: every ring is empty and the first phase is the recommended one.
-  await expect(path.locator('.phase.next')).toHaveCount(1);
-  await expect(path.locator('.phase.next')).toContainText('Synthetic phase 1');
-  await expect(path.locator('.phase-ring')).toHaveCount(2);
+  // The list shows the phases in order and no scores.
+  await expect(path.locator('.phase-number')).toHaveText(['1', '2']);
+  await expect(path.getByText(/%|mastery/)).toHaveCount(0);
   await path.getByRole('button', { name: /^Phase 1:/ }).click();
   await expect(page.getByText('Learn the route')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Synthetic route A' })).toBeVisible();
   await expect(page.locator('.lesson-bar .chip')).toHaveText('Synthetic scenario A (route A)');
+
+  // While learning, the list marks the current phase, can be hidden, and offers the next one.
+  const beside = page.getByRole('navigation', { name: 'Learning path' });
+  await expect(
+    beside.getByRole('button', { name: 'Phase 1: Synthetic phase 1 (current)' }),
+  ).toBeVisible();
+  await beside.getByRole('button', { name: 'Phases ‹' }).click();
+  await expect(beside.locator('.phase')).toHaveCount(0);
+  await beside.getByRole('button', { name: 'Phases ›' }).click();
+  await beside.getByRole('button', { name: /^Next phase: Synthetic phase 2/ }).click();
+  await expect(
+    beside.getByRole('button', { name: 'Phase 2: Synthetic phase 2 (current)' }),
+  ).toBeVisible();
+  await expect(page.getByText('Step 1 of', { exact: false })).toBeVisible();
 });

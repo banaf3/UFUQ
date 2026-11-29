@@ -27,6 +27,9 @@ export interface StoredAttempt extends TutoringTraceV2 {
   readonly timeTakenSeconds: number;
   /** Whether any visual support was shown (report Table 3-11, HINTSSHOWN). */
   readonly hintsShown: boolean;
+  /** Route helper family and descriptive sky-tilt bucket (for single-skill BKT analysis). */
+  readonly helperRouteId?: string;
+  readonly skyBucket?: string | null;
   readonly attemptedAt: string;
 }
 
@@ -72,4 +75,7 @@ export interface LearnerStore {
     alternative?: Pick<StoredLessonSession, 'scenarioId' | 'routeId'>,
   ): Promise<string>;
   closeSession(lessonId: string, endedAt: string): Promise<void>;
+  /** Records completion of a completion-only orientation phase (idempotent). */
+  completePhase?(learnerId: string, phaseId: string, completedAt: string): Promise<void>;
+  completedPhases?(learnerId: string): Promise<readonly string[]>;
 }

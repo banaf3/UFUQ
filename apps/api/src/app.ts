@@ -316,6 +316,27 @@ export function createApp(options: AppOptions = {}): express.Express {
     }
   });
 
+  // Records completion of an orientation-only phase (no BKT score update).
+  app.post('/api/v2/phases/:phaseId/complete', async (request, response) => {
+    try {
+      const phaseId = request.params.phaseId;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(phaseId))
+        return sendError(response, 400, { error: 'BAD_REQUEST', detail: 'Invalid phaseId.' });
+      const user = await signedIn(request);
+      const bodyLearner =
+        typeof request.body?.learnerId === 'string' ? (request.body.learnerId as string) : null;
+      const learnerId = user
+        ? publicUser(user).learnerId
+        : bodyLearner && bodyLearner.startsWith('dev-learner-')
+          ? bodyLearner
+          : null;
+      if (!learnerId) throw new AccountError(401, 'NOT_SIGNED_IN', 'Sign in to continue.');
+      response.status(200).json(await service.completePhase(learnerId, phaseId));
+    } catch (error) {
+      handle(error, response);
+    }
+  });
+
   app.post('/api/v2/lessons', async (request, response) => {
     const parsed = parseCreateLessonRequest(request.body);
     if (!parsed.ok)

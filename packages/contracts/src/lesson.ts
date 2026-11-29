@@ -50,13 +50,19 @@ export interface DatasetSummaryV2 {
   readonly learningPath: readonly LearningPhaseV2[];
 }
 
+export type LearningPhaseKindV2 = 'ORIENTATION' | 'SKILL' | 'CAPSTONE';
+
 export interface LearningPhaseV2 {
   readonly phaseId: string;
   readonly order: number;
   readonly title: string;
   readonly goal: string;
-  /** The skills whose lowest mastery fills the phase's ring. */
+  /** ORIENTATION is completion-only (no scored BKT steps); SKILL and CAPSTONE are scored. */
+  readonly phaseKind?: LearningPhaseKindV2;
+  /** The skills whose lowest mastery fills the phase's ring (empty for ORIENTATION). */
   readonly ringSkillIds: readonly KnowledgeComponentIdV2[];
+  /** Number of distinct helper families needed for an unaided CAPSTONE pass (route IDs stay server-side). */
+  readonly capstoneTargetCount?: number;
   /** Scenarios the phase is practised in. */
   readonly scenarioIds: readonly string[];
 }
@@ -120,6 +126,36 @@ export type SkyOverlayV2 =
       readonly kind: 'GUIDE_ARC';
       readonly relationshipId: string;
       readonly handles: readonly string[];
+      readonly layer: string;
+      readonly explanation: string;
+    }
+  | {
+      /**
+       * Unbent great-circle extension from fromHandle through throughHandle, extended by
+       * extensionRatio times their angular gap and clipped cleanly at the geometric horizon
+       * (u >= 0). Never bends toward the target star or dangles below the horizon.
+       */
+      readonly kind: 'GUIDE_RAY';
+      readonly relationshipId: string;
+      readonly fromHandle: string;
+      readonly throughHandle: string;
+      readonly extensionRatio: number;
+      readonly stepMarks: number;
+      readonly layer: string;
+      readonly explanation: string;
+    }
+  | {
+      /**
+       * Two strokes of a figure extended forward until they cross, then one unbent ray from
+       * the crossing straight through throughHandle, extended by extensionRatio times the
+       * crossing-to-star gap and clipped at the geometric horizon.
+       */
+      readonly kind: 'GUIDE_CONVERGENCE';
+      readonly relationshipId: string;
+      readonly strokes: readonly (readonly [fromHandle: string, throughHandle: string])[];
+      readonly throughHandle: string;
+      readonly extensionRatio: number;
+      readonly stepMarks: number;
       readonly layer: string;
       readonly explanation: string;
     }
@@ -255,9 +291,16 @@ export interface LessonSessionV2 {
   readonly learnerId: string;
   readonly sessionPurpose: SessionPurposeV2;
   readonly datasetId: string;
-  readonly scenario: { readonly scenarioId: string; readonly label: string; readonly utc: string };
+  readonly scenario: {
+    readonly scenarioId: string;
+    readonly label: string;
+    readonly utc: string;
+    readonly skyBucket?: string;
+  };
   readonly observerLabel: string;
   readonly routeTitle: string;
+  /** Knowledge components practised by this route's steps (for accurate completion text). */
+  readonly routeSkillIds?: readonly KnowledgeComponentIdV2[];
   readonly stars: readonly SkyStarV2[];
   readonly currentStep: LessonStepPromptV2 | null;
   readonly provenance: LessonProvenanceV2;
@@ -282,6 +325,13 @@ export interface SkyMotionV2 {
   readonly radiansPerSecond: number;
 }
 
+export interface WalkthroughPredictV2 {
+  readonly question: string;
+  readonly choices: readonly string[];
+  readonly answerIndex: number;
+  readonly reveal: string;
+}
+
 export interface WalkthroughFrameV2 {
   readonly frameId: string;
   /** The focus name: Arabic script (or null) and its plain transliteration or English name. */
@@ -301,13 +351,30 @@ export interface WalkthroughFrameV2 {
   readonly compassRing: { readonly qiblaAzimuthRadians: number | null } | null;
   /** The sky turning (phase 1), or null for a still sky. */
   readonly motion: SkyMotionV2 | null;
+  /** Optional unscored predict-and-reveal prompt (orientation / helper check). */
+  readonly predict?: WalkthroughPredictV2 | null;
 }
 
 export interface WalkthroughV2 {
   readonly contractVersion: LessonContractVersion;
   readonly walkthroughId: string;
   readonly datasetId: string;
-  readonly scenario: { readonly scenarioId: string; readonly label: string; readonly utc: string };
+  readonly phaseId?: string | null;
+  readonly phaseKind?: LearningPhaseKindV2;
+  /** False for orientation-only phases that complete without a scored assessment. */
+  readonly hasAssessment?: boolean;
+  readonly scenario: {
+    readonly scenarioId: string;
+    readonly label: string;
+    readonly utc: string;
+    readonly skyBucket?: string;
+  };
+  /** Prevalidated paired dark-sky scenario for in-walkthrough time/tilt comparison. */
+  readonly compareScenario?: {
+    readonly scenarioId: string;
+    readonly label: string;
+    readonly utc: string;
+  } | null;
   readonly observerLabel: string;
   /** Geodetic latitude of the observer: sets the axis the sky turns around. */
   readonly observerLatitudeDegrees: number;

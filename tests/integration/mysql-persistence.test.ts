@@ -32,6 +32,7 @@ if (!/\/[A-Za-z0-9_]+_test(\?|$)/.test(url))
   throw new Error('UFUQ_TEST_MYSQL_URL must name a dedicated *_test database.');
 
 const TABLES = [
+  'phase_completion',
   'assessment_attempt',
   'assessment_session',
   'bkt_mastery_state',
@@ -54,7 +55,7 @@ let pool: Pool;
 beforeAll(async () => {
   pool = createPool(url);
   for (const table of TABLES) await pool.query(`DROP TABLE IF EXISTS ${table}`);
-  expect(await migrate(pool)).toEqual([1]);
+  expect(await migrate(pool)).toEqual([1, 2]);
 });
 
 afterAll(async () => {
@@ -327,6 +328,15 @@ describe('HTTP: accounts, lessons, progress and analytics (UC-101, UC-103, UC-10
     expect(progress.body.skills).toHaveLength(5);
 
     expect((await agent.get('/api/v2/admin/analytics')).status).toBe(403);
+    const done = await agent.post('/api/v2/phases/phase-1-turning-sky/complete').send({});
+    expect(done.status).toBe(200);
+    expect(done.body.completedPhaseIds).toEqual(['phase-1-turning-sky']);
+    const afterOrientation = await agent.get('/api/v2/progress');
+    expect(afterOrientation.status).toBe(200);
+    expect(afterOrientation.body.completedPhaseIds).toEqual(['phase-1-turning-sky']);
+    expect(afterOrientation.body.sessions[0]?.scenarioId).toBeDefined();
+    expect(typeof afterOrientation.body.sessions[0]?.unaided).toBe('boolean');
+
     expect((await agent.post('/api/v2/auth/logout')).status).toBe(204);
     expect((await agent.get('/api/v2/progress')).status).toBe(401);
   });

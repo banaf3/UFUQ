@@ -237,6 +237,25 @@ export class MySqlLearnerStore implements LearnerStore {
       [mysqlTime(endedAt), lessonId],
     );
   }
+
+  async completePhase(learnerId: string, phaseId: string, completedAt: string): Promise<void> {
+    const userId = userIdOf(learnerId);
+    if (userId === null) throw new Error('Not an account learner.');
+    await this.pool.query(
+      `INSERT IGNORE INTO phase_completion (user_id, phase_id, completed_at) VALUES (?, ?, ?)`,
+      [userId, phaseId.slice(0, 64), mysqlTime(completedAt)],
+    );
+  }
+
+  async completedPhases(learnerId: string): Promise<readonly string[]> {
+    const userId = userIdOf(learnerId);
+    if (userId === null) return [];
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT phase_id FROM phase_completion WHERE user_id = ? ORDER BY completed_at',
+      [userId],
+    );
+    return rows.map((row) => String(row.phase_id));
+  }
 }
 
 /** Routes development learners to memory and account learners to MySQL. */
@@ -293,5 +312,11 @@ export class CompositeLearnerStore implements LearnerStore {
       this.development?.closeSession(lessonId, endedAt),
       this.accounts?.closeSession(lessonId, endedAt),
     ]);
+  }
+  async completePhase(learnerId: string, phaseId: string, completedAt: string) {
+    await this.pick(learnerId)?.completePhase?.(learnerId, phaseId, completedAt);
+  }
+  async completedPhases(learnerId: string) {
+    return (await this.pick(learnerId)?.completedPhases?.(learnerId)) ?? [];
   }
 }
