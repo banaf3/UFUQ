@@ -71,13 +71,15 @@ async function moveCircleTo(page: Page, from: View, to: View): Promise<View> {
   // Deliver long turns in one browser call so repeated arrow inputs can share a render frame.
   await sky.evaluate(
     (stage, { azimuthSteps, altitudeSteps }) => {
+      const browser = stage.ownerDocument.defaultView;
+      if (!browser) throw new Error('The sky is outside the browser window.');
       for (const [key, steps] of [
         [azimuthSteps < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(azimuthSteps)],
         [altitudeSteps < 0 ? 'ArrowDown' : 'ArrowUp', Math.abs(altitudeSteps)],
       ] as const) {
         for (let i = 0; i < steps; i += 1)
           stage.dispatchEvent(
-            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+            new browser.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
           );
       }
     },
