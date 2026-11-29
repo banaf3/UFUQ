@@ -243,6 +243,366 @@
         "decisionDate": null,
         "decisionReference": null
       }
+    },
+    {
+      "stableId": "route-phase1-turning-sky",
+      "routeVersion": "1",
+      "title": "Phase 1: The turning sky",
+      "selectionPriority": 11,
+      "requiredStarIds": ["ufuq-star-006"],
+      "walkthrough": [
+        {
+          "frameId": "frame-globe",
+          "focus": {
+            "kind": "SKY_MOTION",
+            "motion": "GLOBE_TURNING",
+            "title": "The sky turns"
+          },
+          "instruction": "Picture yourself inside a great globe of stars. The Earth turns once a day, so the whole globe of stars seems to turn the other way, once a day, around one point. Watch every star sweep around that point."
+        },
+        {
+          "frameId": "frame-rising",
+          "focus": {
+            "kind": "SKY_MOTION",
+            "motion": "RISING_EAST",
+            "title": "Stars rise in the east"
+          },
+          "instruction": "Now stand on the ground and face east. As the sky turns, stars come up over the eastern horizon and climb, just as the sun does in the morning."
+        },
+        {
+          "frameId": "frame-setting",
+          "focus": {
+            "kind": "SKY_MOTION",
+            "motion": "SETTING_WEST",
+            "title": "and set in the west"
+          },
+          "instruction": "Face west: the same stars go down below the western horizon. At any moment you see only the half of the sky above your horizon; the other half is below the ground."
+        },
+        {
+          "frameId": "frame-still-star",
+          "focus": {
+            "kind": "SKY_MOTION",
+            "motion": "POLE_TURNING",
+            "title": "The star that does not move"
+          },
+          "instruction": "Face north. Every star circles one point, but al-Jady stays almost in place: it is only about {jadyPoleOffset} from that point. That is why the anwāʾ writers said the way is found by al-Jady."
+        },
+        {
+          "frameId": "frame-jady-here",
+          "focus": {
+            "kind": "CULTURE_STAR",
+            "hip": 11767
+          },
+          "instruction": "From {place}, at latitude {latitude}, al-Jady stands about {jadyAltitude} above the northern horizon. Its height above the horizon is always close to your latitude: the further north you are, the higher it stands. {jadyNote}"
+        }
+      ],
+      "steps": [
+        {
+          "stepId": "step-1-find-jady",
+          "taskKind": "IDENTIFY_TARGET_STAR",
+          "knowledgeComponentId": "KC-03",
+          "patternId": "pattern-al-jady",
+          "directionId": null,
+          "guidanceRelationshipId": null,
+          "prompt": "Find al-Jady, the star the sky turns around: drag the sky until the circle is on it, then confirm.",
+          "successFeedback": "The circle is on al-Jady, the star that hardly moves.",
+          "retryFeedback": "The circle is not on al-Jady. Look low in the north for the star the others circle."
+        }
+      ],
+      "allowedAlternativeRouteIds": [],
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["CULTURAL", "EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
+      "stableId": "route-phase2-banat",
+      "routeVersion": "1",
+      "title": "Phase 2: Banāt Naʿsh to al-Jady",
+      "selectionPriority": 12,
+      "requiredStarIds": [
+        "ufuq-star-006",
+        "ufuq-star-007",
+        "ufuq-star-008",
+        "ufuq-star-009",
+        "ufuq-star-010",
+        "ufuq-star-011",
+        "ufuq-star-012",
+        "ufuq-star-013"
+      ],
+      "walkthrough": [
+        {
+          "frameId": "frame-banat-nash-al-kubra",
+          "focus": {
+            "kind": "CULTURE_FIGURE",
+            "figureId": "anwa-banat-nash-al-kubra"
+          },
+          "instruction": "Start with Banāt Naʿsh al-Kubrā: four stars make the bier and three daughters walk behind it. Learn this shape first. {helpersTonight}"
+        },
+        {
+          "frameId": "frame-guide-to-jady",
+          "focus": {
+            "kind": "RELATIONSHIP",
+            "relationshipId": "guide-banat-to-jady"
+          },
+          "instruction": "Take the two stars at the end of the bier farthest from the daughters, and continue their line out of the box. Follow it to al-Jady. This pointer line is a modern UFUQ teaching aid; the anwāʾ texts do not state it."
+        },
+        {
+          "frameId": "frame-al-farqadan",
+          "focus": {
+            "kind": "CULTURE_FIGURE",
+            "figureId": "anwa-al-farqadan"
+          },
+          "instruction": "Around al-Jady wheel al-Farqadān, the two leading stars of the lesser Banāt Naʿsh. The group runs from this bright pair to al-Jady, its last daughter."
+        },
+        {
+          "frameId": "frame-al-jady",
+          "focus": {
+            "kind": "CULTURE_STAR",
+            "hip": 11767
+          },
+          "instruction": "This is al-Jady. Learn its place well: every route in UFUQ ends here, and from it you find True North."
+        }
+      ],
+      "steps": [
+        {
+          "stepId": "step-1-find-helper",
+          "taskKind": "IDENTIFY_PATTERN_MEMBER",
+          "knowledgeComponentId": "KC-01",
+          "patternId": "pattern-banat-nash-al-kubra",
+          "directionId": null,
+          "guidanceRelationshipId": null,
+          "prompt": "Find Banāt Naʿsh al-Kubrā: seven bright stars, four in a box and three trailing away, in the northern sky. Drag the sky until the circle is on one of its stars, then confirm.",
+          "successFeedback": "The circle is on Banāt Naʿsh.",
+          "retryFeedback": "The circle is not on Banāt Naʿsh. Look for a box of four stars with a curved tail of three."
+        },
+        {
+          "stepId": "step-2-find-jady",
+          "taskKind": "IDENTIFY_TARGET_STAR",
+          "knowledgeComponentId": "KC-03",
+          "patternId": "pattern-al-jady",
+          "directionId": null,
+          "guidanceRelationshipId": "guide-banat-to-jady",
+          "prompt": "Now find al-Jady: drag the sky until the circle is on it, then confirm.",
+          "successFeedback": "The circle is on al-Jady, the polar star.",
+          "retryFeedback": "The circle is not on al-Jady. Trace again from the figure you found towards the north."
+        }
+      ],
+      "allowedAlternativeRouteIds": [],
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["CULTURAL", "EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
+      "stableId": "route-phase3-dhat-al-kursi",
+      "routeVersion": "1",
+      "title": "Phase 3: Dhāt al-Kursī to al-Jady",
+      "selectionPriority": 13,
+      "requiredStarIds": [
+        "ufuq-star-001",
+        "ufuq-star-002",
+        "ufuq-star-003",
+        "ufuq-star-004",
+        "ufuq-star-005",
+        "ufuq-star-006"
+      ],
+      "walkthrough": [
+        {
+          "frameId": "frame-dhat-al-kursi",
+          "focus": {
+            "kind": "CULTURE_FIGURE",
+            "figureId": "anwa-al-kaff-al-khadib"
+          },
+          "instruction": "Start in the north with Dhāt al-Kursī: five bright stars in a W or M. Learn its shape first; it is your way in to al-Jady. {helpersTonight}"
+        },
+        {
+          "frameId": "frame-kawkaba-al-firq",
+          "focus": {
+            "kind": "CULTURE_FIGURE",
+            "figureId": "anwa-kawkaba-al-firq"
+          },
+          "instruction": "Next to it is Kawkabā al-Firq. Its bright star, al-Abyaḍ, is one of the stars the anwāʾ writers say lead the eye to al-Jady."
+        },
+        {
+          "frameId": "frame-guide-to-jady",
+          "focus": {
+            "kind": "RELATIONSHIP",
+            "relationshipId": "guide-kaff-to-jady"
+          },
+          "instruction": "Now trace from the middle star of Dhāt al-Kursī towards the pole. Follow the line until you reach al-Jady. The line is a UFUQ teaching aid, not a historical figure."
+        },
+        {
+          "frameId": "frame-al-jady",
+          "focus": {
+            "kind": "CULTURE_STAR",
+            "hip": 11767
+          },
+          "instruction": "This is al-Jady. Learn its place well: every route in UFUQ ends here, and from it you find True North."
+        }
+      ],
+      "steps": [
+        {
+          "stepId": "step-1-find-helper",
+          "taskKind": "IDENTIFY_PATTERN_MEMBER",
+          "knowledgeComponentId": "KC-02",
+          "patternId": "pattern-al-kaff-al-khadib",
+          "directionId": null,
+          "guidanceRelationshipId": null,
+          "prompt": "Find Dhāt al-Kursī (also called al-Kaff al-Khaḍīb, the henna-dyed hand): five bright stars in a zigzag like a W, in the northern sky. Drag the sky until the circle is on one of its stars, then confirm.",
+          "successFeedback": "The circle is on Dhāt al-Kursī.",
+          "retryFeedback": "The circle is not on Dhāt al-Kursī. Look for five bright stars in a W shape."
+        },
+        {
+          "stepId": "step-2-find-jady",
+          "taskKind": "IDENTIFY_TARGET_STAR",
+          "knowledgeComponentId": "KC-03",
+          "patternId": "pattern-al-jady",
+          "directionId": null,
+          "guidanceRelationshipId": "guide-kaff-to-jady",
+          "prompt": "Now find al-Jady: drag the sky until the circle is on it, then confirm.",
+          "successFeedback": "The circle is on al-Jady, the polar star.",
+          "retryFeedback": "The circle is not on al-Jady. Trace again from the figure you found towards the north."
+        }
+      ],
+      "allowedAlternativeRouteIds": [],
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["CULTURAL", "EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
+      "stableId": "route-phase4-true-north",
+      "routeVersion": "1",
+      "title": "Phase 4: True North and the four directions",
+      "selectionPriority": 14,
+      "requiredStarIds": ["ufuq-star-006"],
+      "walkthrough": [
+        {
+          "frameId": "frame-jady-again",
+          "focus": {
+            "kind": "CULTURE_STAR",
+            "hip": 11767
+          },
+          "instruction": "Start at al-Jady, found by whichever helper figure is up. {helpersTonight}"
+        },
+        {
+          "frameId": "frame-true-north",
+          "focus": {
+            "kind": "RELATIONSHIP",
+            "relationshipId": "guide-jady-to-true-north"
+          },
+          "instruction": "Drop straight down from al-Jady to the horizon. That point on the ground is True North. al-Jady is the star; True North is the direction below it."
+        },
+        {
+          "frameId": "frame-four-directions",
+          "focus": {
+            "kind": "FOUR_DIRECTIONS",
+            "title": "The four directions"
+          },
+          "instruction": "With True North in front of you, south is behind you, east is on your right and west is on your left. The anwāʾ writers taught the same: travelling with al-Jady ahead is going north, and with Suhayl ahead is going south."
+        },
+        {
+          "frameId": "frame-suhayl",
+          "focus": {
+            "kind": "CULTURE_STAR",
+            "hip": 30438
+          },
+          "instruction": "When Suhayl is up, look for it in the southern part of the sky, behind you as you face north."
+        }
+      ],
+      "steps": [
+        {
+          "stepId": "step-3-face-north",
+          "taskKind": "INDICATE_DIRECTION",
+          "knowledgeComponentId": "KC-04",
+          "patternId": null,
+          "directionId": "direction-true-north",
+          "guidanceRelationshipId": "guide-jady-to-true-north",
+          "prompt": "Now face True North: turn until the centre marker sits on the horizon directly below al-Jady, then confirm your direction.",
+          "successFeedback": "Your direction has been recorded and compared with True North.",
+          "retryFeedback": "Your direction has been recorded and compared with True North."
+        }
+      ],
+      "allowedAlternativeRouteIds": [],
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["CULTURAL", "EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
+    },
+    {
+      "stableId": "route-phase5-qibla",
+      "routeVersion": "1",
+      "title": "Phase 5: The Qibla",
+      "selectionPriority": 15,
+      "requiredStarIds": ["ufuq-star-006"],
+      "walkthrough": [
+        {
+          "frameId": "frame-true-north",
+          "focus": {
+            "kind": "RELATIONSHIP",
+            "relationshipId": "guide-jady-to-true-north"
+          },
+          "instruction": "First face True North, below al-Jady, as in phase 4."
+        },
+        {
+          "frameId": "frame-qibla",
+          "focus": {
+            "kind": "RELATIONSHIP",
+            "relationshipId": "guide-north-to-qibla"
+          },
+          "instruction": "The Qibla is the shortest way over the Earth to the Kaaba, so its angle from True North is different in every place. From {place}, it is {qiblaBearing} clockwise from True North, about {qiblaWestOfNorth} to the west of north. Old rules such as keeping al-Jady on the right shoulder were made for their writers’ own lands and do not hold everywhere."
+        }
+      ],
+      "steps": [
+        {
+          "stepId": "step-3-face-north",
+          "taskKind": "INDICATE_DIRECTION",
+          "knowledgeComponentId": "KC-04",
+          "patternId": null,
+          "directionId": "direction-true-north",
+          "guidanceRelationshipId": "guide-jady-to-true-north",
+          "prompt": "Now face True North: turn until the centre marker sits on the horizon directly below al-Jady, then confirm your direction.",
+          "successFeedback": "Your direction has been recorded and compared with True North.",
+          "retryFeedback": "Your direction has been recorded and compared with True North."
+        },
+        {
+          "stepId": "step-4-face-qibla",
+          "taskKind": "INDICATE_DIRECTION",
+          "knowledgeComponentId": "KC-05",
+          "patternId": null,
+          "directionId": "direction-qibla",
+          "guidanceRelationshipId": "guide-north-to-qibla",
+          "prompt": "Now face the Qibla: find True North, turn clockwise by the Qibla bearing of this place, then confirm your direction.",
+          "successFeedback": "Your direction has been recorded and compared with the Qibla.",
+          "retryFeedback": "Your direction has been recorded and compared with the Qibla."
+        }
+      ],
+      "allowedAlternativeRouteIds": [],
+      "review": {
+        "state": "REVIEW_REQUIRED",
+        "scope": "SCIENTIFIC_PROFILE_V1",
+        "requiredReviewKinds": ["CULTURAL", "EDUCATIONAL"],
+        "reviewer": null,
+        "decisionDate": null,
+        "decisionReference": null
+      }
     }
   ]
 }

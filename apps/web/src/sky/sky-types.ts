@@ -25,6 +25,8 @@ export interface SkyLine {
    */
   readonly drawFrom?: number;
   readonly drawMs?: number;
+  /** Stays put while the sky turns (horizon items such as the compass ring). */
+  readonly fixed?: boolean;
 }
 
 /** The part of a polyline drawn after a fraction of its time (by point count, then lerp). */
@@ -111,4 +113,6 @@ export interface SkyLabel {
    * alternatives; if every place is taken it is not drawn.
    */
   readonly offset?: number;
+  /** Stays put while the sky turns (horizon items such as the compass letters). */
+  readonly fixed?: boolean;
 }

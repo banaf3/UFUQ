@@ -796,3 +796,36 @@ Historical report/deviation/authority status remains in `governance/`.
 - **Validation required:** educational review of the circle size per task.
 - **Trade-off:** the accessible star list is gone for these tasks. The arrow keys and the
   Enter key still work, but a screen-reader learner has no list of star positions.
+
+## IMP-026 — The learning path: six phases with mastery rings
+
+- **Decision:** How lessons are ordered for a new learner and how progress is shown.
+- **Current choice (2026-11-29, owner request):** six phases (`LEARNING_PATH.md`): the
+  turning sky (KC-03), Banāt Naʿsh (KC-01), Dhāt al-Kursī (KC-02), True North (KC-04), the
+  Qibla (KC-05) and the whole way (all five). Each phase names its routes, its ring skills
+  and the scenarios it is practised in (`data/curation/learning-path/learning-path.v1.json`,
+  `LessonContentPayload.learningPath`). A request may name a `phaseId`; the server then
+  chooses only among that phase's routes. Without one, the last phase decides (the whole
+  way), so earlier behaviour is kept. The explorer shows a ring per phase, filled by the
+  lowest BKT mastery of its ring skills over the threshold; the first phase not complete is
+  highlighted. A phase starts in its scenarios in turn (per browser).
+  - Phase 1 uses the new `SKY_MOTION` frames: an orthographic globe without ground turning
+    about the pole, stars rising in the east and setting in the west, and the sky turning
+    around al-Jady. The turning is a display rotation about the observer's pole axis
+    (`apps/web/src/sky/sky-turn.ts`, one day in 24 or 40 seconds). Horizon items (the
+    compass ring, the Qibla line) stay fixed. No answer depends on it.
+  - Walkthrough texts may use placeholders (`{place}`, `{latitude}`, `{jadyAltitude}`,
+    `{jadyPoleOffset}`, `{jadyNote}`, `{helpersTonight}`, `{qiblaBearing}`,
+    `{qiblaWestOfNorth}`). The server fills them from the scenario's observer and computed
+    directions, so no text states a value of another place. Unknown placeholders fail
+    content validation.
+  - Four scenarios were added so each helper figure is assessed in its own season at
+    UMPSA Pekan (Banāt Naʿsh and Dhāt al-Kursī are never up together there).
+- **Status:** provisional (EDU-002; educational and cultural review of the phase texts).
+- **What code it affects:** `catalogue-schema` content model and validator, the content
+  generator, `lesson-service.ts` (phase route choice, placeholders, `SKY_MOTION` and
+  `FOUR_DIRECTIONS` frames), `lesson.v2` (`phaseId`, `learningPath`, `motion`,
+  `observerLatitudeDegrees`), `SkyCanvas` (`turn`), `WalkthroughView`, the learning-path
+  sidebar.
+- **Validation required:** educational review of the order, texts and scenarios; a further
+  observer needs its own sourced observer record before its scenarios exist.

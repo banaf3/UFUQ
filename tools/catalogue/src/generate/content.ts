@@ -53,6 +53,10 @@ export function generateLessonContent(
     relationships: guidance.relationships,
     routes: routes.routes,
     scenarios: scenarios.scenarios,
+    learningPath: readCuration<{ phases: LessonContentPayload['learningPath'] }>(
+      root,
+      'data/curation/learning-path/learning-path.v1.json',
+    ).phases,
   };
   const culture = readCuration<{
     figures: { figureId: string }[];
@@ -658,6 +662,27 @@ export function generateSyntheticTechnicalDataset(root: string): ArtifactEnvelop
         observerPresetId: 'synthetic-observer-tropical',
         purpose: 'technical test',
         review: review(),
+      },
+    ],
+    // Invented technical phases, one per synthetic route, to exercise the learning path.
+    learningPath: [
+      {
+        phaseId: 'synthetic-phase-1',
+        order: 1,
+        title: 'Synthetic phase 1',
+        goal: 'Synthetic technical goal.',
+        ringSkillIds: ['KC-02'],
+        routeIds: ['synthetic-route-a'],
+        scenarioIds: ['synthetic-scenario-a'],
+      },
+      {
+        phaseId: 'synthetic-phase-2',
+        order: 2,
+        title: 'Synthetic phase 2',
+        goal: 'Synthetic technical goal: every route.',
+        ringSkillIds: ['KC-01', 'KC-02', 'KC-03'],
+        routeIds: ['synthetic-route-a', 'synthetic-route-b'],
+        scenarioIds: ['synthetic-scenario-a', 'synthetic-scenario-b'],
       },
     ],
   };

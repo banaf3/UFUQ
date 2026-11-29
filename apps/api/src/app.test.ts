@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -493,6 +493,7 @@ describe('route eligibility (IMP-018)', () => {
       directions: [],
       relationships: [],
       scenarios: [],
+      learningPath: [],
       routes: [
         {
           stableId: 'r1',
@@ -807,4 +808,127 @@ describe('pointing the circle at the answer (owner request 2026-11-15)', () => {
     ).toBe(400);
     expect((await send({ kind: 'STAR_SELECTION', starHandle: 'x' })).status).toBe(400);
   });
+});
+
+describe('learning path (docs/LEARNING_PATH.md)', () => {
+  const app = createApp({ enableDevelopmentIdentity: true });
+  const walk = (change: Record<string, unknown> = {}) =>
+    request(app)
+      .post('/api/v2/walkthroughs')
+      .send({
+        contractVersion: V2,
+        datasetId: 'synthetic-technical',
+        executionScope: 'SYNTHETIC_TECHNICAL_FIXTURE',
+        scenarioId: 'synthetic-scenario-a',
+        ...change,
+      });
+
+  it('lists the phases with their ring skills and scenarios', async () => {
+    const response = await request(app).get('/api/v2/datasets');
+    const synthetic = response.body.datasets.find(
+      (d: { datasetId: string }) => d.datasetId === 'synthetic-technical',
+    );
+    expect(synthetic.learningPath.map((p: { phaseId: string }) => p.phaseId)).toEqual([
+      'synthetic-phase-1',
+      'synthetic-phase-2',
+    ]);
+    expect(synthetic.learningPath[0]).toMatchObject({
+      order: 1,
+      ringSkillIds: ['KC-02'],
+      scenarioIds: ['synthetic-scenario-a'],
+    });
+    // Route ids stay on the server.
+    expect(JSON.stringify(synthetic.learningPath)).not.toMatch(/routeIds|synthetic-route/);
+  });
+
+  it('uses only the phase routes, and refuses an unknown or malformed phase', async () => {
+    const phase = await walk({ phaseId: 'synthetic-phase-1' });
+    expect(phase.status).toBe(201);
+    expect((phase.body as WalkthroughV2).routeTitle).toBe('Synthetic route A');
+    expect((phase.body as WalkthroughV2).observerLatitudeDegrees).toEqual(expect.any(Number));
+    expect((await walk({ phaseId: 'phase-none' })).status).toBe(404);
+    expect((await walk({ phaseId: 'not an id!' })).status).toBe(400);
+    const learner = await newLearner(app);
+    const lesson = await createLesson(app, learner, 'synthetic-scenario-a', {
+      phaseId: 'synthetic-phase-1',
+    });
+    expect(lesson.status).toBe(201);
+    expect(
+      (await createLesson(app, learner, 'synthetic-scenario-a', { phaseId: 'x-y' })).status,
+    ).toBe(404);
+  });
+
+  it('gives every still frame motion null', async () => {
+    const walkthrough = (await walk()).body as WalkthroughV2;
+    expect(walkthrough.frames.every((f) => f.motion === null)).toBe(true);
+  });
+
+  // The real sky needs the local IERS Bulletin B extract (ignored, data/generated/local-only).
+  const realAvailable = existsSync(
+    join(defaultDataDirectory(), 'local-only', 'eop-bulletinb-453-461-v1.json'),
+  );
+  const preview = createApp({ enableDevelopmentIdentity: true, enableReviewPreview: true });
+  const realWalk = (scenarioId: string, phaseId: string) =>
+    request(preview).post('/api/v2/walkthroughs').send({
+      contractVersion: V2,
+      datasetId: 'profile-v1-umpsa-pekan',
+      executionScope: 'REVIEW_PREVIEW',
+      scenarioId,
+      phaseId,
+    });
+
+  it.skipIf(!realAvailable)(
+    'phase 1 turns the sky and fills every text for the scenario place',
+    async () => {
+      const response = await realWalk('scenario-2025-11-15-evening', 'phase-1-turning-sky');
+      expect(response.status).toBe(201);
+      const walkthrough = response.body as WalkthroughV2;
+      expect(walkthrough.frames.map((f) => f.motion?.kind ?? null)).toEqual([
+        'GLOBE_TURNING',
+        'RISING_EAST',
+        'SETTING_WEST',
+        'POLE_TURNING',
+        null,
+      ]);
+      expect(walkthrough.observerLatitudeDegrees).toBeCloseTo(3.5, 0);
+      // The globe looks at the celestial pole: altitude equal to the latitude.
+      const pole = walkthrough.frames[0]?.focusEnu[0] as readonly number[];
+      expect((Math.asin(pole[2] as number) * 180) / Math.PI).toBeCloseTo(
+        walkthrough.observerLatitudeDegrees,
+        3,
+      );
+      const text = walkthrough.frames.map((f) => f.instruction).join(' ');
+      expect(text).not.toMatch(/\{\w+\}/);
+      expect(text).toMatch(/at latitude 3\.\d° N, al-Jady stands about \d\.\d°/);
+      expect(text).toMatch(/only about 0\.\d° from that point/);
+    },
+  );
+
+  it.skipIf(!realAvailable)(
+    'phases 2 and 3 each run in their own season and say which helper is up',
+    async () => {
+      const banat = await realWalk('scenario-2026-04-15-night', 'phase-2-banat-nash');
+      expect(banat.status).toBe(201);
+      const first = (banat.body as WalkthroughV2).frames[0]?.instruction ?? '';
+      expect(first).toMatch(/is above the horizon and .* is below it/);
+      const kursi = await realWalk('scenario-2025-11-15-evening', 'phase-3-dhat-al-kursi');
+      expect(kursi.status).toBe(201);
+      expect((kursi.body as WalkthroughV2).routeTitle).toMatch(/Dhāt al-Kursī/);
+      // Banāt Naʿsh is below the horizon in November evenings: its phase cannot run then.
+      expect((await realWalk('scenario-2025-11-15-evening', 'phase-2-banat-nash')).status).toBe(
+        422,
+      );
+      const qibla = await realWalk('scenario-2025-11-15-evening', 'phase-5-qibla');
+      expect(qibla.status).toBe(201);
+      const qiblaText = (qibla.body as WalkthroughV2).frames.map((f) => f.instruction).join(' ');
+      expect(qiblaText).toMatch(
+        /it is \d+° \d\d′ clockwise from True North, about \d+° \d\d′ to the west/,
+      );
+      const four = await realWalk('scenario-2025-11-15-evening', 'phase-4-true-north');
+      const ring = (four.body as WalkthroughV2).frames.find(
+        (f) => f.frameId === 'frame-four-directions',
+      );
+      expect(ring?.compassRing).toEqual({ qiblaAzimuthRadians: null });
+    },
+  );
 });

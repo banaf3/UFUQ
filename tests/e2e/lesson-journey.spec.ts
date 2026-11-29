@@ -220,3 +220,19 @@ test('the taught walkthrough traces the route frame by frame before the assessme
   await expect(page.getByText('Step 1 of 4')).toBeVisible();
   await expect(page.getByTestId('support-level')).toContainText('Guided');
 });
+
+test('the learning path shows a ring per phase and opens a phase walkthrough', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('Data')).toHaveValue(/synthetic/, { timeout: 20_000 });
+  const path = page.getByRole('navigation', { name: 'Learning path' });
+  await expect(path.getByRole('button', { name: /^Phase 1: Synthetic phase 1/ })).toBeVisible();
+  await expect(path.getByRole('button', { name: /^Phase 2: Synthetic phase 2/ })).toBeVisible();
+  // A new learner: every ring is empty and the first phase is the recommended one.
+  await expect(path.locator('.phase.next')).toHaveCount(1);
+  await expect(path.locator('.phase.next')).toContainText('Synthetic phase 1');
+  await expect(path.locator('.phase-ring')).toHaveCount(2);
+  await path.getByRole('button', { name: /^Phase 1:/ }).click();
+  await expect(page.getByText('Learn the route')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Synthetic route A' })).toBeVisible();
+  await expect(page.locator('.lesson-bar .chip')).toHaveText('Synthetic scenario A (route A)');
+});

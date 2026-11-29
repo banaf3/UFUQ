@@ -90,7 +90,11 @@ export function compassRingLayers(options: CompassRingOptions): {
         offset: 0,
       });
   }
-  return { lines, labels };
+  // The ring belongs to the ground: it stays put while the sky turns.
+  return {
+    lines: lines.map((line) => ({ ...line, fixed: true })),
+    labels: labels.map((label) => ({ ...label, fixed: true })),
+  };
 }
 
 const BEAM_TOP = 24 * DEG;
@@ -132,7 +136,8 @@ export function qiblaBeamLayers(
       secondaryFont: `500 12px ${NAME_FONT}`,
       priority: -1,
       offset: 0,
+      fixed: true,
     },
   ];
-  return { lines, labels };
+  return { lines: lines.map((line) => ({ ...line, fixed: true })), labels };
 }

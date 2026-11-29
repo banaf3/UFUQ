@@ -232,3 +232,9 @@ compass ring in the Qibla step shows the facing bearing only.
 - Once the learner's Qibla skill is mastered (KC-05 INDEPENDENT), the compass ring is no
   longer drawn in the Qibla step; N, E, S and W remain. Mastery is tracked per skill, not
   per scenario, so the ring disappears in every scenario once the skill is mastered.
+
+## Update 2026-11-29 (owner request): the learning path
+
+Lessons are now ordered in six phases with a mastery ring each; see `LEARNING_PATH.md` and
+IMP-026. The original two routes remain as phase 6 (the whole way) and as the default
+when a request names no phase.
