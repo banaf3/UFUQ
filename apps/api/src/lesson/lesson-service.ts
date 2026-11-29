@@ -453,6 +453,8 @@ export class LessonService {
           order: phase.order,
           title: phase.title,
           goal: phase.goal,
+          ...(phase.phaseKind ? { phaseKind: phase.phaseKind } : {}),
+          ...(phase.phaseKind === 'CAPSTONE' ? { capstoneTargetCount: phase.routeIds.length } : {}),
           ringSkillIds: phase.ringSkillIds,
           scenarioIds: phase.scenarioIds,
         })),
@@ -679,6 +681,13 @@ export class LessonService {
       );
     }
     const example = this.prepare(datasetId, scenarioId, scope, request.phaseId ?? null);
+    if (example.route.steps.length === 0) {
+      throw new LessonError(
+        422,
+        'ORIENTATION_PHASE_NO_ASSESSMENT',
+        'This orientation phase finishes in the walkthrough and has no scored assessment.',
+      );
+    }
     const data = example.registration.dataset;
     if (!learningAccepted(data.learning, scope)) {
       throw new LessonError(
@@ -753,9 +762,13 @@ export class LessonService {
         scenarioId: context.scenario.scenarioId,
         label: context.scenario.label,
         utc: context.scenario.utc,
+        ...(context.scenario.skyBucket ? { skyBucket: context.scenario.skyBucket } : {}),
       },
       observerLabel: context.observerLabel,
       routeTitle: route.title,
+      routeSkillIds: route.steps
+        .map((s) => s.knowledgeComponentId)
+        .filter((kc): kc is NonNullable<typeof kc> => kc !== null),
       stars: skyStars(context, handles),
       currentStep: session.issued?.prompt ?? null,
       provenance: {
@@ -899,8 +912,8 @@ export class LessonService {
               ? patterns.get(relationship.target.stableId)
               : undefined;
           const source = patterns.get(relationship.source.stableId);
-          starIds = guideStarIds(instruction);
-          const guide = guideOverlay(context, relationship, 'FULL', handle);
+          starIds = guideStarIds(instruction, starIdOfHip);
+          const guide = guideOverlay(context, relationship, 'FULL', handle, starIdOfHip);
           const azimuth = target ? context.targetAzimuths.get(target.stableId) : undefined;
           const bearingText =
             target?.definition.kind === 'QIBLA_SPHERICAL_INITIAL_BEARING' &&
@@ -1011,18 +1024,41 @@ export class LessonService {
         skipped.push(frame.frameId);
         continue;
       }
-      frames.push({ frameId: frame.frameId, instruction: fill(frame.instruction), ...built });
+      const predict = resolvePredictPrompt(frame.predict, context, fill);
+      frames.push({
+        frameId: frame.frameId,
+        instruction: fill(frame.instruction),
+        ...built,
+        ...(predict ? { predict } : {}),
+      });
     }
     const registration = context.registration;
+    const activePhase = context.content.learningPath.find((p) => p.phaseId === context.phaseId);
+    const compareTarget = context.scenario.compareScenarioId
+      ? context.content.scenarios.find((s) => s.scenarioId === context.scenario.compareScenarioId)
+      : undefined;
+    const compareScenario =
+      compareTarget && (!activePhase || activePhase.scenarioIds.includes(compareTarget.scenarioId))
+        ? {
+            scenarioId: compareTarget.scenarioId,
+            label: compareTarget.label,
+            utc: compareTarget.utc,
+          }
+        : null;
     return {
       contractVersion: LESSON_CONTRACT_VERSION,
       walkthroughId: randomUUID(),
       datasetId: request.datasetId,
+      phaseId: context.phaseId,
+      ...(activePhase?.phaseKind ? { phaseKind: activePhase.phaseKind } : {}),
+      hasAssessment: context.route.steps.length > 0,
       scenario: {
         scenarioId: context.scenario.scenarioId,
         label: context.scenario.label,
         utc: context.scenario.utc,
+        ...(context.scenario.skyBucket ? { skyBucket: context.scenario.skyBucket } : {}),
       },
+      compareScenario,
       observerLabel: context.observerLabel,
       observerLatitudeDegrees: context.observerLatitudeDegrees,
       routeTitle: context.route.title,
@@ -1134,6 +1170,8 @@ export class LessonService {
           userAnswer: answerText(answer),
           timeTakenSeconds: Math.max(0, Math.round((Date.now() - issued.issuedAt) / 1000)),
           hintsShown: issued.cues.cueIds.length > 0,
+          helperRouteId: route.stableId,
+          skyBucket: session.context.scenario.skyBucket ?? null,
           attemptedAt: new Date().toISOString(),
         },
       );
@@ -1200,6 +1238,18 @@ export class LessonService {
       identityKind: 'DEVELOPMENT_FIXTURE' as const,
       attempts: await store.attempts(learnerId),
     };
+  }
+
+  /** Records completion of an orientation phase (no BKT score update). */
+  async completePhase(
+    learnerId: string,
+    phaseId: string,
+  ): Promise<{ completedPhaseIds: readonly string[] }> {
+    const store = this.store();
+    if (!(await store.learnerExists(learnerId)))
+      throw new LessonError(404, 'UNKNOWN_LEARNER', 'Unknown learner.');
+    await store.completePhase?.(learnerId, phaseId, new Date().toISOString());
+    return { completedPhaseIds: (await store.completedPhases?.(learnerId)) ?? [phaseId] };
   }
 
   private store(): LearnerStore {
@@ -1404,11 +1454,13 @@ export class LessonService {
         overlays.push(outlineOf(source, handle));
         applied = true;
       } else if ((cue === 'GUIDE_LINE_FULL' || cue === 'GUIDE_LINE_PARTIAL') && relationship) {
+        const starIdOfHip = (hip: number) => context.routeStarByHip.get(hip) ?? `hip-${hip}`;
         const guide = guideOverlay(
           context,
           relationship,
           cue === 'GUIDE_LINE_FULL' ? 'FULL' : 'PARTIAL',
           handle,
+          starIdOfHip,
         );
         if (guide) {
           overlays.push(guide);
@@ -1483,8 +1535,9 @@ export class LessonService {
           : content.patterns.find((p) => p.stableId === step.patternId);
       if (pattern) overlays.push(outlineOf(pattern, handle));
       const relationship = this.relationship(session, step.guidanceRelationshipId);
+      const starIdOfHip = (hip: number) => session.context.routeStarByHip.get(hip) ?? `hip-${hip}`;
       const guide = relationship
-        ? guideOverlay(session.context, relationship, 'FULL', handle)
+        ? guideOverlay(session.context, relationship, 'FULL', handle, starIdOfHip)
         : null;
       // The Qibla is shown by its green line (QIBLA_MARK), not the orange arc.
       if (guide && guide.kind !== 'HORIZON_ARC') overlays.push(guide);
@@ -1525,11 +1578,20 @@ function outlineOf(pattern: SkyPattern, handle: (starId: string) => string): Sky
   };
 }
 
-function guideStarIds(instruction: GuidanceRelationship['instruction']): string[] {
+function guideStarIds(
+  instruction: GuidanceRelationship['instruction'],
+  starIdOfHip: (hip: number) => string = (hip) => `hip-${hip}`,
+): string[] {
   if (instruction.kind === 'GREAT_CIRCLE_ARC')
     return [instruction.fromStarId, instruction.toStarId];
   if (instruction.kind === 'POINTER_EXTENSION')
     return [instruction.fromStarId, instruction.throughStarId, instruction.toStarId];
+  if (instruction.kind === 'STRAIGHT_RATIO_EXTENSION') {
+    const through =
+      instruction.throughStarId ??
+      (instruction.throughHip === undefined ? undefined : starIdOfHip(instruction.throughHip));
+    return [instruction.fromStarId, ...(through ? [through] : []), instruction.toStarId];
+  }
   return [instruction.fromStarId];
 }
 
@@ -1538,6 +1600,7 @@ function guideOverlay(
   relationship: GuidanceRelationship,
   extent: 'FULL' | 'PARTIAL',
   handle: (starId: string) => string,
+  starIdOfHip: (hip: number) => string = (hip) => context.routeStarByHip.get(hip) ?? `hip-${hip}`,
 ): SkyOverlayV2 | null {
   const instruction = relationship.instruction;
   if (instruction.kind === 'HORIZON_TURN_FROM_NORTH') {
@@ -1568,6 +1631,25 @@ function guideOverlay(
       historicalContext: relationship.historicalContext?.text ?? null,
     };
   }
+  if (instruction.kind === 'STRAIGHT_RATIO_EXTENSION') {
+    const throughId =
+      instruction.throughStarId ??
+      (instruction.throughHip === undefined ? undefined : starIdOfHip(instruction.throughHip));
+    const fromHandle = handle(instruction.fromStarId);
+    const throughHandle = throughId ? handle(throughId) : undefined;
+    if (!fromHandle || !throughHandle) return null;
+    return {
+      kind: 'GUIDE_RAY',
+      relationshipId: relationship.stableId,
+      fromHandle,
+      throughHandle,
+      extensionRatio:
+        extent === 'PARTIAL' ? instruction.extensionRatio * 0.5 : instruction.extensionRatio,
+      stepMarks: extent === 'PARTIAL' ? 0 : (instruction.stepMarks ?? 0),
+      layer: relationship.layer,
+      explanation: relationship.explanation,
+    };
+  }
   if (extent === 'PARTIAL') {
     const from = context.directions.get(instruction.fromStarId)?.enu;
     const to = context.directions.get(instruction.toStarId)?.enu;
@@ -1588,9 +1670,38 @@ function guideOverlay(
   return {
     kind: 'GUIDE_ARC',
     relationshipId: relationship.stableId,
-    handles: guideStarIds(instruction).map(handle),
+    handles: guideStarIds(instruction, starIdOfHip).map(handle),
     layer: relationship.layer,
     explanation: relationship.explanation,
+  };
+}
+
+function resolvePredictPrompt(
+  predict: import('@ufuq/catalogue-schema').WalkthroughPredictPrompt | undefined,
+  context: SkyContext,
+  fill: (text: string) => string,
+): import('@ufuq/contracts').WalkthroughPredictV2 | null {
+  if (!predict) return null;
+  let answerIndex = predict.answerIndex ?? 0;
+  if (predict.dynamicAnswer === 'ACTIVE_NORTHERN_HELPER') {
+    const banat = context.content.patterns.find(
+      (p) => p.stableId === 'pattern-banat-nash-al-kubra',
+    );
+    const kursi = context.content.patterns.find((p) => p.stableId === 'pattern-al-kaff-al-khadib');
+    const banatUp =
+      banat !== undefined &&
+      figureHorizon(banat.memberStarIds, (id) => context.directions.get(id)?.enu[2]) === 'ABOVE';
+    const kursiUp =
+      kursi !== undefined &&
+      figureHorizon(kursi.memberStarIds, (id) => context.directions.get(id)?.enu[2]) === 'ABOVE';
+    // Choices order: [Banat Na'sh, Dhat al-Kursi, Neither]
+    answerIndex = banatUp ? 0 : kursiUp ? 1 : Math.min(2, predict.choices.length - 1);
+  }
+  return {
+    question: fill(predict.question),
+    choices: predict.choices.map(fill),
+    answerIndex,
+    reveal: fill(predict.reveal),
   };
 }
 

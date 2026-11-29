@@ -5,10 +5,10 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-29.
 
 ## Current phase
 
-**Phase 5 lesson content, 2026-11-29.** Six learner phases now use eleven Pekan nights.
-The two tracing lessons teach surrounding anwāʾ figures only when the complete figure
-is above the model horizon. Each assessment draws a server-validated sky and opens at
-a varied heading. The real content remains in review preview. [Learning path](LEARNING_PATH.md)
+**Phase 5 Stage A Pekan learning-path upgrade, 2026-11-29 (IMP-026).** Keeping all constellation figure lines unmodified and location scoped to UMPSA Pekan (Malaysia):
+- Six phases preserve the five report KCs (`KC-01`–`KC-05`); Phase 1 is now completion-only orientation (MySQL migration 2 `phase_completion`, Pause/Resume, Compare another time, unscored predict-and-reveal + *"Which helper is up tonight?"*).
+- Both tracing guides emit unbent, horizon-clipped `GUIDE_RAY` extensions (`Banāt Naʿsh` outer bier stars × 5 gaps; `Dhāt al-Kursī` `β Cas → γ Cep` + ⅔ gap, holding `al-Rāʿī` for cultural review), leading with bright anchors first and honest low-pole wording.
+- Both helper banks use 5 LST-spaced dark Pekan nights (`1.58–2.22 h` apart; 10 active nights total) with prevalidated paired comparison skies; Phase 6 separates walkthroughs, BKT mastery, and unaided capstone passes across both helper families. All real content remains `REVIEW_REQUIRED` in review preview. [Learning path](LEARNING_PATH.md) · [ExecPlan](../.agent/execplans/phase-05-star-navigation-learning-path.md)
 
 **Phase 4 (2026-11-15) is implemented, pending review.** Later the same day the owner asked
 for pointing answers (no multiple choice, IMP-025), no "unreviewed" wording in the learner

@@ -898,11 +898,14 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
     });
 
   it.skipIf(!realAvailable)(
-    'phase 1 turns the sky and fills every text for the scenario place',
+    'phase 1 turns the sky, resolves predict-and-reveal, and completes without scoring KC-03',
     async () => {
-      const response = await realWalk('scenario-2025-11-15-evening', 'phase-1-turning-sky');
+      const response = await realWalk('scenario-2025-12-15-evening', 'phase-1-turning-sky');
       expect(response.status).toBe(201);
       const walkthrough = response.body as WalkthroughV2;
+      expect(walkthrough.hasAssessment).toBe(false);
+      expect(walkthrough.phaseKind).toBe('ORIENTATION');
+      expect(walkthrough.compareScenario?.scenarioId).toBe('scenario-2025-09-10-evening');
       expect(walkthrough.frames.map((f) => f.motion?.kind ?? null)).toEqual([
         'RISING_EAST',
         'SETTING_WEST',
@@ -910,6 +913,9 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
         'POLE_TURNING',
         null,
       ]);
+      expect(walkthrough.frames[3]?.predict?.answerIndex).toBe(0);
+      // In December evenings Dhāt al-Kursī (index 1) is the complete northern helper.
+      expect(walkthrough.frames[4]?.predict?.answerIndex).toBe(1);
       expect(walkthrough.observerLatitudeDegrees).toBeCloseTo(3.5, 0);
       // The globe looks at the celestial pole: altitude equal to the latitude.
       const pole = walkthrough.frames[2]?.focusEnu[0] as readonly number[];
@@ -919,31 +925,55 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       );
       const text = walkthrough.frames.map((f) => f.instruction).join(' ');
       expect(text).not.toMatch(/\{\w+\}/);
-      expect(text).toMatch(/at latitude 3\.\d° N, al-Jady stands about \d\.\d°/);
+      expect(text).toMatch(/latitude 3\.\d° N, al-Jady stands only about \d\.\d°/);
       expect(text).toMatch(/only about 0\.\d° from the pole/);
+
+      // Phase 1 has no scored assessment and records orientation completion idempotently.
+      const learner = await newLearner(preview);
+      const refused = await createLesson(preview, learner, 'scenario-2025-12-15-evening', {
+        datasetId: 'profile-v1-umpsa-pekan',
+        phaseId: 'phase-1-turning-sky',
+        executionScope: 'REVIEW_PREVIEW',
+      });
+      expect(refused.status).toBe(422);
+      expect(refused.body.error).toBe('ORIENTATION_PHASE_NO_ASSESSMENT');
+      const done = await request(preview)
+        .post('/api/v2/phases/phase-1-turning-sky/complete')
+        .send({ learnerId: learner });
+      expect(done.status).toBe(200);
+      expect(done.body.completedPhaseIds).toContain('phase-1-turning-sky');
     },
   );
 
   it.skipIf(!realAvailable)(
-    'phases 2 and 3 teach different landmarks and restrict their eligible nights',
+    'phases 2 and 3 lead with bright anchors, emit unbent GUIDE_RAY overlays and restrict eligible nights',
     async () => {
       const banat = await realWalk('scenario-2026-04-15-night', 'phase-2-banat-nash');
       expect(banat.status).toBe(201);
-      expect((banat.body as WalkthroughV2).frames.map((f) => f.frameId)).toContain('frame-al-hawd');
-      const kursi = await realWalk('scenario-2025-11-15-evening', 'phase-3-dhat-al-kursi');
+      const banatWalk = banat.body as WalkthroughV2;
+      expect(banatWalk.frames[0]?.frameId).toBe('frame-banat-nash-al-kubra');
+      expect(banatWalk.frames[1]?.overlays.some((o) => o.kind === 'GUIDE_RAY')).toBe(true);
+      expect(banatWalk.frames.map((f) => f.frameId)).toContain('frame-al-farqadan');
+
+      const kursi = await realWalk('scenario-2025-12-15-evening', 'phase-3-dhat-al-kursi');
       expect(kursi.status).toBe(201);
-      expect((kursi.body as WalkthroughV2).routeTitle).toMatch(/Dhāt al-Kursī/);
-      // Banāt Naʿsh is below the horizon in November evenings: its phase cannot run then.
-      expect((await realWalk('scenario-2025-11-15-evening', 'phase-2-banat-nash')).status).toBe(
+      const kursiWalk = kursi.body as WalkthroughV2;
+      expect(kursiWalk.routeTitle).toMatch(/Dhāt al-Kursī/);
+      expect(kursiWalk.frames[0]?.frameId).toBe('frame-dhat-al-kursi');
+      expect(kursiWalk.frames[1]?.overlays.some((o) => o.kind === 'GUIDE_RAY')).toBe(true);
+      expect(kursiWalk.frames.map((f) => f.frameId)).toContain('frame-al-abyad');
+
+      // Banāt Naʿsh is below the horizon in December evenings: its phase cannot run then.
+      expect((await realWalk('scenario-2025-12-15-evening', 'phase-2-banat-nash')).status).toBe(
         422,
       );
-      const qibla = await realWalk('scenario-2025-11-15-evening', 'phase-5-qibla');
+      const qibla = await realWalk('scenario-2025-12-15-evening', 'phase-5-qibla');
       expect(qibla.status).toBe(201);
       const qiblaText = (qibla.body as WalkthroughV2).frames.map((f) => f.instruction).join(' ');
       expect(qiblaText).toContain(
         '292° 07′ measured clockwise from True North. From north, turn 67° 53′ to your left.',
       );
-      const four = await realWalk('scenario-2025-11-15-evening', 'phase-4-true-north');
+      const four = await realWalk('scenario-2025-12-15-evening', 'phase-4-true-north');
       const ring = (four.body as WalkthroughV2).frames.find(
         (f) => f.frameId === 'frame-four-directions',
       );
@@ -952,14 +982,33 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
   );
 
   it.skipIf(!realAvailable)(
-    'checks the complete real phase/night matrix against each issued geometric sky',
+    'checks the complete LST-spaced real phase/night matrix against each issued geometric sky',
     async () => {
       const list = await request(preview).get('/api/v2/datasets');
       const dataset = (list.body as import('@ufuq/contracts').DatasetListResponseV2).datasets.find(
         (d) => d.datasetId === 'profile-v1-umpsa-pekan',
       )!;
-      expect(dataset.learningPath.map((p) => p.scenarioIds.length)).toEqual([11, 5, 6, 11, 11, 11]);
-      expect(new Set(dataset.scenarios.map((s) => s.utc)).size).toBe(11);
+      expect(dataset.learningPath.map((p) => p.scenarioIds.length)).toEqual([10, 5, 5, 10, 10, 10]);
+
+      // Verify every helper bank (Phase 2 and Phase 3) has >= 1.5 h LST separation between nights.
+      const utcById = new Map(dataset.scenarios.map((s) => [s.scenarioId, s.utc]));
+      const lstHours = (utc: string) => {
+        const jd = Date.parse(utc) / 86400000 + 2440587.5;
+        const gmst = (18.697374558 + 24.06570982441908 * (jd - 2451545.0)) % 24;
+        return (((gmst + 103.4273953 / 15) % 24) + 24) % 24;
+      };
+      for (const order of [2, 3]) {
+        const phase = dataset.learningPath.find((p) => p.order === order)!;
+        const lsts = phase.scenarioIds.map((id) => lstHours(utcById.get(id)!));
+        for (let i = 0; i < lsts.length; i += 1) {
+          for (let j = i + 1; j < lsts.length; j += 1) {
+            const raw = Math.abs(lsts[i]! - lsts[j]!);
+            const diff = Math.min(raw, 24 - raw);
+            expect(diff, `Phase ${order} nights ${i}/${j}`).toBeGreaterThanOrEqual(1.5);
+          }
+        }
+      }
+
       const learner = await newLearner(preview);
       for (const phase of dataset.learningPath) {
         for (const night of phase.scenarioIds) {
@@ -975,16 +1024,16 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
           }
           const frames = walk.frames.map((f) => f.frameId);
           if (phase.order === 2) {
-            expect(frames).toContain('frame-al-qafza-al-ula');
+            expect(frames[0]).toBe('frame-banat-nash-al-kubra');
+            expect(frames[1]).toBe('frame-guide-to-jady');
             if (night === 'scenario-2026-03-15-night')
               expect(walk.skippedFrameIds).toContain('frame-al-farqadan');
             if (night === 'scenario-2026-04-23-before-dawn')
               expect(walk.skippedFrameIds).toContain('frame-al-hawd');
           }
           if (phase.order === 3) {
-            expect(frames).toContain('frame-al-said');
-            if (night === 'scenario-2025-09-10-late')
-              expect(walk.skippedFrameIds).toContain('frame-al-thurayya');
+            expect(frames[0]).toBe('frame-dhat-al-kursi');
+            expect(frames[1]).toBe('frame-guide-to-jady');
           }
           if (phase.order === 6) {
             const assessed = await createLesson(preview, learner, night, {
@@ -995,10 +1044,10 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
             expect(assessed.status).toBe(201);
             expect(assessed.body.routeTitle).toBe('The whole way');
             expect(assessed.body.currentStep.prompt).toMatch(/Which northern helper/);
-            expect(frames).toContain(
+            expect(frames[0]).toBe(
               assessed.body.currentStep.knowledgeComponentId === 'KC-01'
                 ? 'frame-banat-nash-al-kubra'
-                : 'frame-al-hut',
+                : 'frame-dhat-al-kursi',
             );
           }
         }

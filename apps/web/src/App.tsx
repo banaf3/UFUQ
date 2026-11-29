@@ -12,6 +12,7 @@ import type {
 import { AnalyticsPage, ProgressPage, SignInDialog } from './account/AccountPages.js';
 import {
   ApiError,
+  completePhase,
   createDevelopmentLearner,
   createLesson,
   createWalkthrough,
@@ -55,6 +56,8 @@ export function App() {
   const [lastChoice, setLastChoice] = useState<Choice | null>(null);
   const [checked, setChecked] = useState(false);
   const [progress, setProgress] = useState<ProgressV1 | null>(null);
+  const [localCompletedPhases, setLocalCompletedPhases] = useState<readonly string[]>([]);
+  const [comparing, setComparing] = useState(false);
 
   useEffect(() => {
     void currentUser().then((me) => {
@@ -138,6 +141,43 @@ export function App() {
     }
   };
 
+  const finishOrientation = async (choice: Choice) => {
+    const phaseId = choice.phaseId;
+    if (phaseId) {
+      setLocalCompletedPhases((prev) => (prev.includes(phaseId) ? prev : [...prev, phaseId]));
+      if (learnerId) {
+        try {
+          const result = await completePhase(phaseId, user ? null : learnerId);
+          setLocalCompletedPhases(result.completedPhaseIds);
+        } catch {
+          // Keep local completion marker even if the optional persistence call fails.
+        }
+      }
+    }
+    setScreen({ kind: 'SKY' });
+  };
+
+  const compareWalkthroughSky = async (choice: Choice, nextScenarioId: string) => {
+    setComparing(true);
+    try {
+      const nextChoice: Choice = { ...choice, scenarioId: nextScenarioId };
+      const walkthrough = await createWalkthrough(
+        nextChoice.datasetId,
+        nextChoice.scenarioId,
+        nextChoice.scope,
+        nextChoice.phaseId,
+      );
+      setLastChoice(nextChoice);
+      setScreen({ kind: 'WALKTHROUGH', walkthrough, choice: nextChoice });
+    } catch (caught) {
+      window.alert(
+        caught instanceof ApiError ? caught.message : 'Could not switch to the paired sky.',
+      );
+    } finally {
+      setComparing(false);
+    }
+  };
+
   const accountSlot = !checked ? null : accountsAvailable ? (
     user ? (
       <div className="account-menu" role="group" aria-label="Account">
@@ -194,6 +234,13 @@ export function App() {
           learningPath={{
             skills: (user && progress?.skills) || [],
             threshold: progress?.masteryThreshold ?? null,
+            completedPhaseIds: [
+              ...new Set([
+                ...(user ? (progress?.completedPhaseIds ?? []) : []),
+                ...localCompletedPhases,
+              ]),
+            ],
+            sessions: (user && progress?.sessions) || [],
             signedIn: user !== null,
             busy: starting,
             onStartPhase: startPhase,
@@ -215,7 +262,10 @@ export function App() {
         <WalkthroughView
           walkthrough={screen.walkthrough}
           starting={starting || !learnerId}
+          comparing={comparing}
           onStartAssessment={() => void startAssessment(screen.choice)}
+          onCompleteOrientation={() => void finishOrientation(screen.choice)}
+          onCompareScenario={(scenarioId) => void compareWalkthroughSky(screen.choice, scenarioId)}
           onExit={() => setScreen({ kind: 'SKY' })}
         />
       )}

@@ -133,6 +133,21 @@ export type GuidanceInstruction =
       readonly throughStarId: string;
       readonly toStarId: string;
     }
+  | {
+      /**
+       * Unbent great-circle ray from fromStarId through a second anchor (either a route
+       * starId or a Hipparcos display-field HIP number), extended by extensionRatio times
+       * their angular gap and clipped cleanly at the geometric horizon. toStarId links the
+       * relationship to its target pattern without bending the ray.
+       */
+      readonly kind: 'STRAIGHT_RATIO_EXTENSION';
+      readonly fromStarId: string;
+      readonly throughStarId?: string;
+      readonly throughHip?: number;
+      readonly extensionRatio: number;
+      readonly stepMarks?: number;
+      readonly toStarId: string;
+    }
   | { readonly kind: 'VERTICAL_TO_HORIZON'; readonly fromStarId: string }
   /**
    * From the horizon point below the star (True North), turn along the horizon to the
@@ -242,6 +257,8 @@ export const WALKTHROUGH_PLACEHOLDERS = [
   'qiblaWestOfNorth',
 ] as const;
 
+export type LearningPhaseKind = 'ORIENTATION' | 'SKILL' | 'CAPSTONE';
+
 /**
  * A phase of the learning path (docs/LEARNING_PATH.md): what it teaches, which skills its
  * progress ring shows, which routes it may use and the scenarios it is practised in.
@@ -251,12 +268,25 @@ export interface LearningPhase {
   readonly order: number;
   readonly title: string;
   readonly goal: string;
-  /** The skills whose lowest mastery fills the phase's ring. */
+  /** ORIENTATION is completion-only (no scored BKT steps); SKILL and CAPSTONE are scored. */
+  readonly phaseKind?: LearningPhaseKind;
+  /** The skills whose lowest mastery fills the phase's ring (empty for ORIENTATION). */
   readonly ringSkillIds: readonly KnowledgeComponentRef[];
   /** Candidate routes, in preference order; the first eligible one is used. */
   readonly routeIds: readonly string[];
   /** Scenarios the phase is practised in, so the figure is seen in different positions. */
   readonly scenarioIds: readonly string[];
+}
+
+/** Optional unscored predict-and-reveal prompt shown inside a walkthrough frame. */
+export interface WalkthroughPredictPrompt {
+  readonly question: string;
+  readonly choices: readonly string[];
+  /** Zero-based index of the expected choice; null when determined dynamically from the sky. */
+  readonly answerIndex: number | null;
+  /** Dynamic answer resolver for skies where the active helper depends on date/time. */
+  readonly dynamicAnswer?: 'ACTIVE_NORTHERN_HELPER';
+  readonly reveal: string;
 }
 
 /**
@@ -270,6 +300,8 @@ export interface WalkthroughFrame {
   readonly focus: WalkthroughFocus;
   /** UFUQ's own teaching instruction (MODERN_PEDAGOGICAL), plain English. */
   readonly instruction: string;
+  /** Optional unscored predict-and-reveal activity (e.g. Phase 1 orientation). */
+  readonly predict?: WalkthroughPredictPrompt;
 }
 
 export interface LessonRoute {
@@ -293,6 +325,10 @@ export interface ScenarioPreset {
   readonly utc: string;
   readonly observerPresetId: string;
   readonly purpose: string;
+  /** Descriptive LST/tilt bucket for sky-variety tracking (never a separate BKT skill). */
+  readonly skyBucket?: string;
+  /** Optional prevalidated dark-sky companion preset for in-walkthrough time comparison. */
+  readonly compareScenarioId?: string;
   readonly review: ContentReview;
 }
 
@@ -442,7 +478,43 @@ export function validateLessonContent(
         ? [instruction.fromStarId, instruction.toStarId]
         : instruction.kind === 'POINTER_EXTENSION'
           ? [instruction.fromStarId, instruction.throughStarId, instruction.toStarId]
-          : [instruction.fromStarId];
+          : instruction.kind === 'STRAIGHT_RATIO_EXTENSION'
+            ? [
+                instruction.fromStarId,
+                ...(instruction.throughStarId ? [instruction.throughStarId] : []),
+                instruction.toStarId,
+              ]
+            : [instruction.fromStarId];
+    if (instruction.kind === 'STRAIGHT_RATIO_EXTENSION') {
+      const hasStar = instruction.throughStarId !== undefined;
+      const hasHip = instruction.throughHip !== undefined;
+      if (hasStar === hasHip) {
+        errors.push(
+          `${relationship.stableId} must supply exactly one of throughStarId or throughHip.`,
+        );
+      }
+      if (
+        hasHip &&
+        (!Number.isInteger(instruction.throughHip) || (instruction.throughHip as number) <= 0)
+      ) {
+        errors.push(`${relationship.stableId} throughHip must be a positive integer.`);
+      }
+      if (
+        !Number.isFinite(instruction.extensionRatio) ||
+        instruction.extensionRatio <= 0 ||
+        instruction.extensionRatio > 10
+      ) {
+        errors.push(`${relationship.stableId} extensionRatio must be in (0, 10].`);
+      }
+      if (
+        instruction.stepMarks !== undefined &&
+        (!Number.isInteger(instruction.stepMarks) ||
+          instruction.stepMarks < 0 ||
+          instruction.stepMarks > 10)
+      ) {
+        errors.push(`${relationship.stableId} stepMarks must be an integer in [0, 10].`);
+      }
+    }
     if (
       instruction.kind === 'HORIZON_TURN_FROM_NORTH' &&
       relationship.target.kind !== 'direction'
@@ -457,8 +529,14 @@ export function validateLessonContent(
       errors.push(`${relationship.stableId} layer not allowed here.`);
   }
 
+  const orientationRouteIds = new Set(
+    content.learningPath
+      .filter((phase) => phase.phaseKind === 'ORIENTATION')
+      .flatMap((phase) => phase.routeIds),
+  );
   for (const route of content.routes) {
-    if (route.steps.length === 0) errors.push(`${route.stableId} has no steps.`);
+    if (route.steps.length === 0 && !orientationRouteIds.has(route.stableId))
+      errors.push(`${route.stableId} has no steps.`);
     unique(
       route.steps.map((s) => s.stepId),
       `${route.stableId} step`,
@@ -526,6 +604,25 @@ export function validateLessonContent(
       if (focus.kind === 'CULTURE_STAR' && culture && !culture.starHips.has(focus.hip))
         errors.push(`${label} names a star missing from the sky culture.`);
       if (frame.instruction.trim().length === 0) errors.push(`${label} has no instruction.`);
+      if (frame.predict !== undefined) {
+        if (
+          frame.predict.question.trim().length === 0 ||
+          frame.predict.reveal.trim().length === 0
+        ) {
+          errors.push(`${label} predict prompt needs a non-empty question and reveal.`);
+        }
+        if (frame.predict.choices.length < 2) {
+          errors.push(`${label} predict prompt needs at least two choices.`);
+        }
+        if (
+          frame.predict.answerIndex !== null &&
+          (!Number.isInteger(frame.predict.answerIndex) ||
+            frame.predict.answerIndex < 0 ||
+            frame.predict.answerIndex >= frame.predict.choices.length)
+        ) {
+          errors.push(`${label} predict answerIndex is out of range.`);
+        }
+      }
       for (const match of frame.instruction.matchAll(/\{(\w+)\}/g)) {
         if (!(WALKTHROUGH_PLACEHOLDERS as readonly string[]).includes(match[1] as string))
           errors.push(`${label} uses an unknown placeholder {${match[1]}}.`);
@@ -595,7 +692,10 @@ export function validateLessonContent(
       errors.push(`${phase.phaseId} is out of order (expected ${index + 1}).`);
     if (phase.routeIds.length === 0) errors.push(`${phase.phaseId} has no route.`);
     if (phase.scenarioIds.length === 0) errors.push(`${phase.phaseId} has no scenario.`);
-    if (phase.ringSkillIds.length === 0) errors.push(`${phase.phaseId} has no ring skill.`);
+    if (phase.phaseKind !== 'ORIENTATION' && phase.ringSkillIds.length === 0)
+      errors.push(`${phase.phaseId} has no ring skill.`);
+    if (phase.phaseKind === 'ORIENTATION' && phase.ringSkillIds.length > 0)
+      errors.push(`${phase.phaseId} is ORIENTATION and must not carry scored ring skills.`);
     for (const id of phase.routeIds)
       if (!routes.has(id)) errors.push(`${phase.phaseId} names an unknown route ${id}.`);
     for (const id of phase.scenarioIds)
@@ -608,6 +708,15 @@ export function validateLessonContent(
   for (const scenario of content.scenarios) {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(scenario.utc)) {
       errors.push(`${scenario.scenarioId} UTC text is not canonical.`);
+    }
+    if (
+      scenario.compareScenarioId !== undefined &&
+      (!scenarioIds.has(scenario.compareScenarioId) ||
+        scenario.compareScenarioId === scenario.scenarioId)
+    ) {
+      errors.push(
+        `${scenario.scenarioId} compareScenarioId ${scenario.compareScenarioId} is not another known scenario.`,
+      );
     }
   }
   return errors;

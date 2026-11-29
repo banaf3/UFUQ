@@ -125,4 +125,18 @@ export const MIGRATIONS: readonly Migration[] = [
       ) ENGINE=InnoDB`,
     ],
   },
+  {
+    version: 2,
+    name: 'orientation phase completion tracking',
+    statements: [
+      `CREATE TABLE phase_completion (
+        user_id INT UNSIGNED NOT NULL,
+        phase_id VARCHAR(64) NOT NULL,
+        completed_at DATETIME(3) NOT NULL,
+        PRIMARY KEY (user_id, phase_id),
+        CONSTRAINT fk_phase_completion_user FOREIGN KEY (user_id) REFERENCES app_user (user_id)
+          ON DELETE CASCADE
+      ) ENGINE=InnoDB`,
+    ],
+  },
 ];

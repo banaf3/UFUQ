@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { WalkthroughV2 } from '@ufuq/contracts';
+import type { SkyOverlayV2, WalkthroughV2 } from '@ufuq/contracts';
 
 import { frameDirections } from '../explorer/sky-layers.js';
 import { altAz, greatCircle, type Vec3, type ViewState } from '../sky/projection.js';
@@ -26,29 +26,45 @@ const INITIAL_VIEW: ViewState = {
 const DRAW_DELAY_MS = 700;
 const DRAW_MS = 1400;
 
+const isGuideOverlay = (overlay: SkyOverlayV2) =>
+  overlay.kind === 'GUIDE_ARC' ||
+  overlay.kind === 'GUIDE_RAY' ||
+  overlay.kind === 'GUIDE_ARC_PARTIAL' ||
+  overlay.kind === 'VERTICAL_TO_HORIZON' ||
+  overlay.kind === 'HORIZON_ARC';
+
 /**
  * The taught walkthrough (report storyboard figure 3-5): the camera flies from figure to
- * figure (van Wijk and Nuij flights, fly-to.ts), each figure's lines and names are traced
- * as it arrives, earlier figures stay on the sky, and the panel shows the instruction with
- * the cited card text. Nothing here is scored; the assessment follows.
+ * figure (van Wijk and Nuij flights, fly-to.ts), shows one active guide ray at a time,
+ * lets learners pause/replay motion or compare another prevalidated time, and supports
+ * unscored predict-and-reveal prompts in orientation.
  */
 export function WalkthroughView({
   walkthrough,
   starting,
+  comparing,
   onStartAssessment,
+  onCompleteOrientation,
+  onCompareScenario,
   onExit,
 }: {
   walkthrough: WalkthroughV2;
   starting: boolean;
+  comparing?: boolean;
   onStartAssessment: () => void;
+  onCompleteOrientation?: () => void;
+  onCompareScenario?: (scenarioId: string) => void;
   onExit: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [drawFrom, setDrawFrom] = useState(() => performance.now() + DRAW_DELAY_MS);
   const [heading, setHeading] = useState(INITIAL_VIEW.azimuth);
+  const [paused, setPaused] = useState(false);
+  const [predictions, setPredictions] = useState<Record<string, number>>({});
   const canvas = useRef<SkyCanvasHandle>(null);
   const frames = walkthrough.frames;
-  const frame = frames[index];
+  const safeIndex = Math.min(index, Math.max(0, frames.length - 1));
+  const frame = frames[safeIndex];
   const enuByHandle = useMemo(
     () => new Map(walkthrough.stars.map((star) => [star.handle, star.enu as Vec3])),
     [walkthrough.stars],
@@ -76,13 +92,13 @@ export function WalkthroughView({
   const globe = motion?.kind === 'GLOBE_TURNING';
   const turn = useMemo<SkyTurn | null>(
     () =>
-      motion
+      motion && !paused
         ? {
             axis: poleAxis(walkthrough.observerLatitudeDegrees),
             radiansPerSecond: motion.radiansPerSecond,
           }
         : null,
-    [motion, walkthrough.observerLatitudeDegrees],
+    [motion, paused, walkthrough.observerLatitudeDegrees],
   );
 
   /** Points the camera at a frame (the turning globe, or the frame's stars or horizon). */
@@ -94,22 +110,21 @@ export function WalkthroughView({
       canvas.current?.flyTo({ azimuth, altitude, fov: 180 * DEG, projection: 'ORTHOGRAPHIC' });
       return;
     }
-    const index = i;
     if (canvas.current?.getTarget().projection !== INITIAL_VIEW.projection)
       canvas.current?.setView(
         { projection: INITIAL_VIEW.projection, fov: INITIAL_VIEW.fov },
         false,
       );
-    // Frame the named figure itself. A guide frame carries both endpoints of its hop.
-    const directions = focusOf(index);
+    // Frame the named figure itself. A guide frame carries its anchor stars and pole area.
+    const directions = focusOf(i);
     const target = frameDirections(directions, canvas.current?.getView().fov ?? INITIAL_VIEW.fov);
     if (!target) return;
     const { altitude, azimuth } = altAz(target.centre);
     // Directions on the horizon: look a little above it so the ground and sky both show.
-    const onHorizon = frames[index]?.focusHandles.length === 0;
+    const onHorizon = frames[i]?.focusHandles.length === 0;
     // The side panel covers the right of the sky: shift the view so the focus sits in the
     // middle of the open part (about a fifth of the field to the left).
-    const turning = frames[index]?.motion !== null && frames[index]?.motion !== undefined;
+    const turning = frames[i]?.motion !== null && frames[i]?.motion !== undefined;
     const fov = turning
       ? Math.max(target.fov, 80 * DEG)
       : onHorizon
@@ -126,20 +141,20 @@ export function WalkthroughView({
   /** Opens a frame; its lines are traced once the camera has mostly arrived. */
   const goTo = (i: number) => {
     setIndex(Math.max(0, Math.min(frames.length - 1, i)));
+    setPaused(false);
     setDrawFrom(performance.now() + DRAW_DELAY_MS);
   };
 
-  // Fly to each frame when it opens.
+  // Fly to each frame when it opens or when the learner switches to a paired comparison sky.
   useEffect(() => {
-    flyToFrame(index);
-    // flyToFrame reads the frame list, which does not change during a walkthrough.
+    flyToFrame(safeIndex);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index]);
+  }, [safeIndex, walkthrough.walkthroughId]);
 
   const layers = useMemo(() => {
     const lines: SkyLine[] = [];
     const labels = [];
-    // Faint context: every figure line of the sky culture.
+    // Faint context: every figure line of the sky culture (unmodified CC BY-ND segments).
     for (const [a, b] of walkthrough.figureLines) {
       const from = enuByHandle.get(a);
       const to = enuByHandle.get(b);
@@ -151,10 +166,15 @@ export function WalkthroughView({
           trim: 6,
         });
     }
-    for (let i = Math.max(0, index - 1); i <= index; i += 1) {
-      const current = i === index;
+    // Keep only the immediately preceding figure outline dim; show ONE active guide at a time.
+    for (let i = Math.max(0, safeIndex - 1); i <= safeIndex; i += 1) {
+      const current = i === safeIndex;
+      const rawOverlays = frames[i]?.overlays ?? [];
+      const activeOverlays = current
+        ? rawOverlays
+        : rawOverlays.filter((overlay) => !isGuideOverlay(overlay));
       const layer = overlayLayers(
-        frames[i]?.overlays ?? [],
+        activeOverlays,
         (handle) => enuByHandle.get(handle),
         current ? { drawFrom, drawMs: DRAW_MS } : { past: true },
       );
@@ -175,7 +195,7 @@ export function WalkthroughView({
       return true;
     });
     // The compass ring of the direction frames, with the Qibla marked and the facing bearing.
-    const ringSpec = frames[index]?.compassRing;
+    const ringSpec = frames[safeIndex]?.compassRing;
     if (ringSpec) {
       const ring = compassRingLayers({
         headingAzimuth: heading,
@@ -186,9 +206,18 @@ export function WalkthroughView({
       for (const label of ring.labels) if (!seen.has(label.text)) unique.push(label);
     }
     return { lines, labels: unique };
-  }, [index, drawFrom, frames, walkthrough.figureLines, enuByHandle, heading]);
+  }, [safeIndex, drawFrom, frames, walkthrough.figureLines, enuByHandle, heading]);
 
-  const last = index === frames.length - 1;
+  const last = safeIndex === frames.length - 1;
+  const hasAssessment = walkthrough.hasAssessment !== false;
+  const predict = frame?.predict ?? null;
+  const chosenPrediction = frame
+    ? predictions[`${walkthrough.walkthroughId}:${frame.frameId}`]
+    : undefined;
+  const hasTraceOverlay = (frame?.overlays ?? []).some(
+    (o) => o.kind === 'FIGURE_LINES' || o.kind === 'PATTERN_OUTLINE' || isGuideOverlay(o),
+  );
+
   return (
     <div className="lesson walkthrough">
       <div
@@ -217,6 +246,20 @@ export function WalkthroughView({
           <h1>{walkthrough.routeTitle}</h1>
         </div>
         <span className="chip">{walkthrough.scenario.label}</span>
+        {walkthrough.compareScenario && onCompareScenario && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={comparing}
+            title={`Switch to ${walkthrough.compareScenario.label} to see how the stars tilt at another time`}
+            onClick={() => {
+              setDrawFrom(performance.now() + DRAW_DELAY_MS);
+              onCompareScenario(walkthrough.compareScenario!.scenarioId);
+            }}
+          >
+            {comparing ? 'Switching sky…' : 'Compare another time'}
+          </button>
+        )}
         <span className="spacer" />
         <button type="button" className="secondary" onClick={onExit}>
           Back to the sky
@@ -232,7 +275,7 @@ export function WalkthroughView({
         {frame ? (
           <section aria-labelledby="frame-title">
             <p className="eyebrow">
-              Step {index + 1} of {frames.length}
+              Step {safeIndex + 1} of {frames.length}
             </p>
             <h2 id="frame-title" className="name-title">
               {frame.title.text}
@@ -244,11 +287,69 @@ export function WalkthroughView({
               )}
             </h2>
             <p className="instruction">{frame.instruction}</p>
+            <div className="walkthrough-tools">
+              {motion && (
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-pressed={paused}
+                  onClick={() => setPaused((v) => !v)}
+                >
+                  {paused ? 'Resume turning' : 'Pause turning'}
+                </button>
+              )}
+              {!motion && hasTraceOverlay && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setDrawFrom(performance.now() + 80)}
+                >
+                  Replay trace
+                </button>
+              )}
+            </div>
             {motion && (
               <p className="hint">
-                Time is sped up: a whole day of the sky's turning takes about{' '}
-                {Math.round((2 * Math.PI) / motion.radiansPerSecond)} seconds.
+                {paused
+                  ? 'Turning paused. Drag to look around, or resume turning.'
+                  : `Time is sped up: a whole day of the sky's turning takes about ${Math.round((2 * Math.PI) / motion.radiansPerSecond)} seconds.`}
               </p>
+            )}
+            {predict && (
+              <div className="predict-box" role="group" aria-label="Unscored prediction check">
+                <p className="predict-question">{predict.question}</p>
+                <div className="predict-choices">
+                  {predict.choices.map((choice, idx) => {
+                    const selected = chosenPrediction === idx;
+                    const revealed = chosenPrediction !== undefined;
+                    const isRight = idx === predict.answerIndex;
+                    return (
+                      <button
+                        key={choice}
+                        type="button"
+                        className={`secondary predict-choice${selected ? ' selected' : ''}${revealed && isRight ? ' right' : ''}`}
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setPredictions((prev) => ({
+                            ...prev,
+                            [`${walkthrough.walkthroughId}:${frame.frameId}`]: idx,
+                          }))
+                        }
+                      >
+                        {choice}
+                      </button>
+                    );
+                  })}
+                </div>
+                {chosenPrediction !== undefined && (
+                  <p className="predict-reveal">
+                    <strong>
+                      {chosenPrediction === predict.answerIndex ? 'Good eye. ' : 'Check the sky: '}
+                    </strong>
+                    {predict.reveal}
+                  </p>
+                )}
+              </div>
             )}
             {frame.about && <p className="about">{frame.about}</p>}
             {frame.layerNote && <p className="hint">{frame.layerNote}</p>}
@@ -273,16 +374,16 @@ export function WalkthroughView({
           <button
             type="button"
             className="secondary"
-            disabled={index === 0}
-            onClick={() => goTo(index - 1)}
+            disabled={safeIndex === 0}
+            onClick={() => goTo(safeIndex - 1)}
           >
             ← Previous
           </button>
           {!last && frames.length > 0 ? (
-            <button type="button" className="primary" onClick={() => goTo(index + 1)}>
+            <button type="button" className="primary" onClick={() => goTo(safeIndex + 1)}>
               Next →
             </button>
-          ) : (
+          ) : hasAssessment ? (
             <button
               type="button"
               className="primary"
@@ -291,16 +392,26 @@ export function WalkthroughView({
             >
               {starting ? 'Preparing…' : 'Start the assessment'}
             </button>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              disabled={starting}
+              onClick={onCompleteOrientation ?? onExit}
+            >
+              Finish orientation
+            </button>
           )}
         </div>
-        {!last && (
+        {!last && hasAssessment && (
           <button type="button" className="link" disabled={starting} onClick={onStartAssessment}>
             Skip to the assessment
           </button>
         )}
         <p className="hint">
-          In the assessment, look for the same shapes. The night and your starting direction can
-          change.
+          {hasAssessment
+            ? 'In the assessment, look for the same shapes. The date, time of night and your starting direction will vary.'
+            : 'Orientation is unscored: take your time exploring how the sky turns before starting Phase 2.'}
         </p>
       </aside>
     </div>

@@ -2,7 +2,13 @@
 
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
-**2026-11-29, revised anwāʾ learning path (IMP-026).** The two tracing lessons and
+**2026-11-29 (Stage A Pekan learning-path upgrade, IMP-026).** Keeping constellation figure lines unmodified and location scoped to UMPSA Pekan (Malaysia), the six-phase learning path was upgraded from two independent geometric/curation audits:
+- **Unbent horizon-clipped 3D tracing (`GUIDE_RAY`):** `Banāt Naʿsh` now projects one straight great-circle ray (5 angular gaps, eliminating the `3.98°` kink), and `Dhāt al-Kursī` uses the robust 2-star `β Cas → γ Cep` (+ ⅔ gap) ray clipped at `0°` altitude (`al-Rāʿī` held pending cultural review); walkthroughs lead with bright anchors first, show one guide at a time, and frame endpoints honestly around Pekan's low pole (`2.9–4.2°`).
+- **LST-spaced Pekan date/time banks & paired comparisons:** Both helper banks now use 5 genuinely rotated dark skies (`1.58–2.22 h` LST apart; 10 active skies total, eliminating near-duplicates like 15 Apr / 15 May), with **Compare another time**, **Pause/Resume**, and **Replay trace** controls in `WalkthroughView`.
+- **Three-state progress & Phase 1 orientation:** Phase 1 is completion-only orientation (`phase_completion` MySQL migration 2, unscored predict-and-reveal + helper-choice check, never polluting `KC-03`); Phases 2–5 show descriptive sky-position counts alongside BKT rings; Phase 6 requires unaided (`INDEPENDENT`) capstone passes across both helper families in addition to `KC-01..KC-05` mastery. `LessonView` completion copy now matches the practised skills.
+- **Verification (2026-11-29):** `npm run check` passed; `npm run test` 333/333 (31 files, including full 10-night real-sky matrix and `≥ 1.5 h` LST spacing assertion); `npm run test:reference` 157/157; `npm run evidence:bkt-sensitivity -- --check` passed; `npm run build` & `exports:check` passed; `npm run data:generate -- --check` byte-identical (21 artifacts); `npm run test:e2e` 10/10 Chromium; `npm run test:integration` 9/9 on real MySQL 8.4 (migrations `[1, 2]`).
+
+**Earlier on 2026-11-29, revised anwāʾ learning path (IMP-026).** The two tracing lessons and
 capstone use conditional companion figures. The server varies assessment nights and
 keeps each issued sky across retries. Eleven Pekan instants cover 55 phase/night
 pairs. The two April additions use after-midnight MYT with the preceding UTC date.

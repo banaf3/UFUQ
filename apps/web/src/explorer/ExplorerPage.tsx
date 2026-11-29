@@ -17,6 +17,7 @@ import type {
   DatasetSummaryV2,
   LearningPhaseV2,
   LessonExecutionScope,
+  ProgressV1,
   SkyFigureV2,
   SkyReferenceV2,
   SkyViewV2,
@@ -136,6 +137,8 @@ export function ExplorerPage({
   readonly learningPath?: {
     readonly skills: readonly SkillMastery[];
     readonly threshold: number | null;
+    readonly completedPhaseIds?: readonly string[];
+    readonly sessions?: ProgressV1['sessions'];
     readonly signedIn: boolean;
     readonly busy: boolean;
     readonly onStartPhase: (choice: {
@@ -536,6 +539,8 @@ export function ExplorerPage({
           phases={dataset.learningPath}
           skills={learningPath.skills}
           threshold={learningPath.threshold}
+          completedPhaseIds={learningPath.completedPhaseIds}
+          sessions={learningPath.sessions}
           signedIn={learningPath.signedIn}
           busy={learningPath.busy || starting}
           onStartPhase={(phase) =>

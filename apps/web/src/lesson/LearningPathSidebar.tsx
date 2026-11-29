@@ -1,20 +1,22 @@
 import { useState } from 'react';
 
-import type { LearningPhaseV2 } from '@ufuq/contracts';
+import type { LearningPhaseV2, ProgressV1 } from '@ufuq/contracts';
 
 import { nextPhaseId, phaseProgress, ringDash, type SkillMastery } from './learning-path.js';
 
 const RADIUS = 15;
 
 /**
- * The learning path beside the sky (docs/LEARNING_PATH.md): one ring per phase, filled by
- * the learner's mastery of the phase's skills (full at the threshold), the next phase
- * highlighted. Any phase can be opened; it starts with its taught walkthrough.
+ * The learning path beside the sky (docs/LEARNING_PATH.md): one ring per phase, clearly
+ * separating orientation completion (Phase 1), BKT skill mastery (Phases 2-5), descriptive
+ * sky-position coverage, and unaided capstone passes per helper family (Phase 6).
  */
 export function LearningPathSidebar({
   phases,
   skills,
   threshold,
+  completedPhaseIds,
+  sessions,
   signedIn,
   busy,
   onStartPhase,
@@ -22,12 +24,17 @@ export function LearningPathSidebar({
   readonly phases: readonly LearningPhaseV2[];
   readonly skills: readonly SkillMastery[];
   readonly threshold: number | null;
+  readonly completedPhaseIds?: readonly string[] | undefined;
+  readonly sessions?: ProgressV1['sessions'] | undefined;
   readonly signedIn: boolean;
   readonly busy: boolean;
   readonly onStartPhase: (phase: LearningPhaseV2) => void;
 }) {
   const [open, setOpen] = useState(true);
-  const progress = phaseProgress(phases, skills, threshold);
+  const progress = phaseProgress(phases, skills, threshold, {
+    ...(completedPhaseIds ? { completedPhaseIds } : {}),
+    ...(sessions ? { sessions } : {}),
+  });
   const next = nextPhaseId(progress);
   if (phases.length === 0) return null;
   return (
@@ -42,13 +49,13 @@ export function LearningPathSidebar({
       </button>
       {open && (
         <ol>
-          {progress.map(({ phase, fill, complete, untouched, mastery }) => {
+          {progress.map(({ phase, fill, complete, untouched, mastery, statusNote }) => {
             const dash = ringDash(RADIUS, fill);
             const state = complete
               ? 'complete'
               : untouched
                 ? 'not started'
-                : `${Math.round(fill * 100)}% of the way to mastery`;
+                : (statusNote ?? `${Math.round(fill * 100)}% of the way to mastery`);
             return (
               <li key={phase.phaseId}>
                 <button
@@ -78,6 +85,7 @@ export function LearningPathSidebar({
                   <span className="phase-text">
                     <span className="phase-title">{phase.title}</span>
                     <span className="phase-goal">{phase.goal}</span>
+                    {statusNote && <span className="phase-note">{statusNote}</span>}
                   </span>
                 </button>
               </li>

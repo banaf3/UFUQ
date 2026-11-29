@@ -8,7 +8,13 @@ import type { SkyOverlayV2 } from '@ufuq/contracts';
 import { NAME_FONT } from '../explorer/sky-layers.js';
 import { qiblaBeamLayers } from './compass-ring.js';
 import { horizonPointBelow } from '../scene/mapping.js';
-import { directionFromAltAz, greatCircle, meanDirection, type Vec3 } from '../sky/projection.js';
+import {
+  directionFromAltAz,
+  greatCircle,
+  greatCircleRay,
+  meanDirection,
+  type Vec3,
+} from '../sky/projection.js';
 import type { SkyLabel, SkyLine } from '../sky/sky-types.js';
 
 const DEG = Math.PI / 180;
@@ -134,6 +140,25 @@ export function overlayLayers(
           width: 1.8,
           dash: [8, 6],
         });
+    } else if (overlay.kind === 'GUIDE_RAY') {
+      const from = enuOf(overlay.fromHandle);
+      const through = enuOf(overlay.throughHandle);
+      if (from && through) {
+        const ray = greatCircleRay(from, through, overlay.extensionRatio, overlay.stepMarks);
+        if (ray.points.length >= 2) {
+          line(ray.points, {
+            color: LESSON_COLOURS.guide,
+            width: 1.8,
+            dash: [8, 6],
+          });
+        }
+        for (const [a, b] of ray.ticks) {
+          line([a, b], {
+            color: LESSON_COLOURS.guide,
+            width: 1.4,
+          });
+        }
+      }
     } else if (overlay.kind === 'GUIDE_ARC_PARTIAL') {
       arc(enuOf(overlay.fromHandle), overlay.endEnu, {
         color: LESSON_COLOURS.guide,
@@ -192,6 +217,7 @@ export function guideTexts(overlays: readonly SkyOverlayV2[]): { key: string; te
   return overlays.flatMap((overlay) => {
     if (
       overlay.kind === 'GUIDE_ARC' ||
+      overlay.kind === 'GUIDE_RAY' ||
       overlay.kind === 'GUIDE_ARC_PARTIAL' ||
       overlay.kind === 'HORIZON_ARC'
     )

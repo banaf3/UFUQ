@@ -49,12 +49,17 @@ export interface ProgressV1 {
   readonly sessions: readonly {
     readonly lessonId: string;
     readonly locationName: string;
+    readonly scenarioId?: string;
     readonly routeId: string;
     readonly startTime: string;
     readonly endTime: string | null;
     readonly attempts: number;
     readonly correct: number;
+    /** True when the session completed with zero visual hints shown (unaided / INDEPENDENT). */
+    readonly unaided?: boolean;
   }[];
+  /** Completion-only walkthrough/orientation phases completed by this learner. */
+  readonly completedPhaseIds?: readonly string[];
   readonly attempts: readonly {
     readonly time: string;
     readonly knowledgeComponentId: string;

@@ -107,7 +107,7 @@
   "relationships": [
     {
       "stableId": "guide-kaff-to-jady",
-      "relationshipVersion": "2",
+      "relationshipVersion": "3",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-al-kaff-al-khadib"
@@ -118,18 +118,21 @@
       },
       "relationshipType": "LEADS_TO_TARGET_STAR",
       "instruction": {
-        "kind": "GREAT_CIRCLE_ARC",
-        "fromStarId": "ufuq-star-003",
+        "kind": "STRAIGHT_RATIO_EXTENSION",
+        "fromStarId": "ufuq-star-001",
+        "throughHip": 116727,
+        "extensionRatio": 0.667,
+        "stepMarks": 1,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "The simulator draws a guide from the middle bend of the zigzag to al-Jady.",
+      "explanation": "From the bright star at the end of the zigzag, look across to the lone star γ Cephei, then continue about two-thirds as far again down to the sky just above the north horizon.",
       "historicalContext": null,
       "citations": [
         {
           "sourceId": "UFUQ-ROUTE-SCOPE-2D1C",
           "locator": "section 7, decision D-4",
-          "supports": "the helper-to-al-Jady line is accepted only as MODERN_PEDAGOGICAL content"
+          "supports": "the helper-to-al-Jady line is accepted only as MODERN_PEDAGOGICAL content; γ Cephei's Arabic label (al-Rāʿī) is held pending cultural review"
         }
       ],
       "review": {
@@ -143,7 +146,7 @@
     },
     {
       "stableId": "guide-banat-to-jady",
-      "relationshipVersion": "2",
+      "relationshipVersion": "3",
       "source": {
         "kind": "pattern",
         "stableId": "pattern-banat-nash-al-kubra"
@@ -154,19 +157,21 @@
       },
       "relationshipType": "LEADS_TO_TARGET_STAR",
       "instruction": {
-        "kind": "POINTER_EXTENSION",
+        "kind": "STRAIGHT_RATIO_EXTENSION",
         "fromStarId": "ufuq-star-007",
         "throughStarId": "ufuq-star-008",
+        "extensionRatio": 5,
+        "stepMarks": 5,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
-      "explanation": "The two outer stars of the box point roughly toward al-Jady. The guide shows the modern pointer method.",
+      "explanation": "Take the two outer bier stars of Banāt Naʿsh away from the daughters. Follow a straight line through them for about five gaps (about three fists) down to the sky just above the north horizon.",
       "historicalContext": null,
       "citations": [
         {
           "sourceId": "UFUQ-ROUTE-SCOPE-2D1C",
           "locator": "section 7, decisions D-2 and D-4",
-          "supports": "greater Banat Nash as the alternative route; the guide line is MODERN_PEDAGOGICAL"
+          "supports": "greater Banat Nash as the alternative route; the unbent five-gap ray is MODERN_PEDAGOGICAL"
         }
       ],
       "review": {

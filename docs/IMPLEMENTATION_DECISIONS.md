@@ -829,6 +829,11 @@ Historical report/deviation/authority status remains in `governance/`.
     or a member on/below the geometric horizon is skipped. Only the authored guides draw
     connections between figures. The capstone can ask for the sole complete helper
     without revealing its name. [Curriculum, citations and worked examples](LEARNING_PATH.md)
+  - **Stage A learning-path upgrade (2026-11-29, owner request: unchanged constellation lines, Malaysia only, better date/time variety and phasing):**
+    - `GuidanceInstruction` gains `STRAIGHT_RATIO_EXTENSION` (emitted as `SkyOverlayV2.GUIDE_RAY`), rendering ONE unbent great-circle ray clipped cleanly at `0°` altitude with spherical angular-gap marks (`Banāt Naʿsh`: outer bier stars × 5 gaps, fixing the prior `3.98°` bend; `Dhāt al-Kursī`: `β Cas → γ Cep` + ⅔ gap, holding the Arabic name `al-Rāʿī` for `γ Cep` pending cultural review). All constellation figure lines (`arabic-anwa.v1.json`) remain unmodified.
+    - Phase 1 (`phase-1-turning-sky`) is now `phaseKind: 'ORIENTATION'` (completion-only, `ringSkillIds: []`, `steps: []`, persisted via MySQL migration 2 `phase_completion` and `POST /api/v2/phases/:phaseId/complete`), with Pause/Resume, Replay trace, **Compare another time** (prevalidated paired dark skies), and two unscored predict-and-reveal prompts (pole stillness + *"Which helper is up tonight?"*).
+    - Both Pekan helper banks are rebuilt with `1.58–2.22 h` LST spacing (5 `Banāt Naʿsh` + 5 `Dhāt al-Kursī` = 10 active dark skies, removing near-duplicates while keeping legacy IDs for replay), recording `helperRouteId` and `skyBucket` per attempt.
+    - `LearningPathSidebar` and `learning-path.ts` separate orientation completion, BKT skill mastery (`KC-01`–`KC-05`), descriptive sky-position counts, and Phase 6 unaided capstone passes across both helper families (`capstoneTargetCount` stays numeric; `routeIds` stay server-side). `LessonView.tsx` shows phase-accurate completion summaries.
 - **Status:** provisional (EDU-002; educational and cultural review of the phase texts).
 - **What code it affects:** `catalogue-schema` content model and validator, the content
   generator, `lesson-service.ts` (phase route choice, placeholders, `SKY_MOTION` and
