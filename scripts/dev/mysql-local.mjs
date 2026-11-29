@@ -1,30 +1,41 @@
 // Local MySQL 8.4 development server for UFUQ (Phase 4, IMP-015). It runs as a user
 // process, not a Windows service, with its data OUTSIDE the repository so no Git command
-// can touch it: %LOCALAPPDATA%\UFUQ\mysql-8.4 (or $UFUQ_MYSQL_HOME). It listens only on
-// 127.0.0.1:3307. The connection URL for the application user is written to
-// <home>/ufuq-dev.json (never committed, never printed).
+// can touch it: %USERPROFILE%\.ufuq\mysql-8.4 (or $UFUQ_MYSQL_HOME; see mysql-home.mjs for
+// why not %LOCALAPPDATA%). It listens only on 127.0.0.1:3307. The connection URL for the
+// application user is written to <home>/ufuq-dev.json (never committed, never printed).
 //
-//   node scripts/dev/mysql-local.mjs init     # once: initialise, create the database and users
-//   node scripts/dev/mysql-local.mjs start    # start the server in the background
-//   node scripts/dev/mysql-local.mjs status
+//   node scripts/dev/mysql-local.mjs init       # once: initialise, create the database and users
+//   node scripts/dev/mysql-local.mjs start      # start the server in the background
+//   node scripts/dev/mysql-local.mjs status     # also prints the data folder in use
 //   node scripts/dev/mysql-local.mjs stop
-//   node scripts/dev/mysql-local.mjs url      # print the env assignment for UFUQ_MYSQL_URL
-//   node scripts/dev/mysql-local.mjs repair   # server stopped: reset the users to ufuq-dev.json
+//   node scripts/dev/mysql-local.mjs url        # print the env assignment for UFUQ_MYSQL_URL
+//   node scripts/dev/mysql-local.mjs repair     # server stopped: reset the users to ufuq-dev.json
+//   node scripts/dev/mysql-local.mjs move-home  # server stopped: move the old folder to the new
 //
 // `repair` is for a data folder whose users no longer match ufuq-dev.json (access denied).
 // It keeps every table: MySQL runs an --init-file once at start-up that sets the root, app
 // and test passwords from ufuq-dev.json and recreates missing databases, users and grants.
+// `move-home` moves %LOCALAPPDATA%\UFUQ\mysql-8.4 to %USERPROFILE%\.ufuq\mysql-8.4. Run it
+// from your own terminal, not through a packaged app, which would move its private copy.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createConnection } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { URL } from 'node:url';
 
+import { LEGACY_HOME, mysqlHome, SHARED_HOME } from './mysql-home.mjs';
+
 const PORT = 3307;
-const home =
-  process.env.UFUQ_MYSQL_HOME ??
-  join(process.env.LOCALAPPDATA ?? join(process.env.HOME ?? '.', '.local'), 'UFUQ', 'mysql-8.4');
+const { home, legacy } = mysqlHome();
 const dataDir = join(home, 'data');
 const configFile = join(home, 'ufuq-dev.json');
 const logFile = join(home, 'mysqld.log');
@@ -230,20 +241,41 @@ async function repair() {
   console.log(`Repaired: the users match ufuq-dev.json; MySQL is running on 127.0.0.1:${PORT}.`);
 }
 
+/** Moves the old %LOCALAPPDATA% home to the shared one (server stopped). */
+async function moveHome() {
+  if (existsSync(SHARED_HOME)) return console.log(`Already in the shared folder: ${SHARED_HOME}.`);
+  if (!existsSync(LEGACY_HOME)) throw new Error(`Nothing to move: ${LEGACY_HOME} does not exist.`);
+  if ((await listening()) || runningServerPids().length > 0)
+    throw new Error('Stop MySQL first: npm run db:local -- stop');
+  mkdirSync(dirname(SHARED_HOME), { recursive: true });
+  renameSync(LEGACY_HOME, SHARED_HOME);
+  console.log(`Moved ${LEGACY_HOME} to ${SHARED_HOME}. Start it with npm run db:local -- start.`);
+}
+
 const command = process.argv[2];
+// Only messages to the terminal (stderr), so `url` output stays usable in $(...).
+if (legacy && command !== 'move-home')
+  console.error(
+    `Note: using the old folder ${LEGACY_HOME}. Programs started from a packaged app (such as ` +
+      'the Claude desktop app) see a private copy of it. From your own terminal run: ' +
+      'npm run db:local -- stop, then npm run db:local -- move-home.',
+  );
 try {
   if (command === 'init') await init();
   else if (command === 'start') await start();
   else if (command === 'stop') await stop();
   else if (command === 'repair') await repair();
+  else if (command === 'move-home') await moveHome();
   else if (command === 'status')
-    console.log((await listening()) ? `Running on 127.0.0.1:${PORT}.` : 'Not running.');
+    console.log(
+      `${(await listening()) ? `Running on 127.0.0.1:${PORT}` : 'Not running'}; data folder ${home}.`,
+    );
   else if (command === 'url') {
     const { url, testUrl } = JSON.parse(readFileSync(configFile, 'utf8'));
     console.log(process.argv[3] === 'test' ? testUrl : url);
   } else {
     console.error(
-      'Usage: node scripts/dev/mysql-local.mjs init|start|stop|status|repair|url [test]',
+      'Usage: node scripts/dev/mysql-local.mjs init|start|stop|status|repair|move-home|url [test]',
     );
     process.exitCode = 2;
   }

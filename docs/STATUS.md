@@ -16,8 +16,9 @@
   - `test:reference` 157 of 157;
   - e2e 10 of 10 (alternate ports);
   - data rebuild byte-identical; build and export checks passed;
-  - `test:integration` 8 of 8 on real MySQL, after the local server was repaired
-    (`db:local repair`; `stop` and `start` now wait for mysqld to exit, see HANDOFF).
+  - `test:integration` 8 of 8 on the owner's real MySQL. Agent sessions had been using a
+    redirected private copy of `%LOCALAPPDATA%`; the data folder moves to
+    `%USERPROFILE%\.ufuq` (see HANDOFF).
 
 **Update 2026-11-15, navigation lessons, report-based BKT, the Qibla, accounts and MySQL
 (Phase 4, `PHASE4_LESSONS_ACCOUNTS_PERSISTENCE.md`):**

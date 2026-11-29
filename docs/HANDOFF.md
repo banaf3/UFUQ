@@ -70,7 +70,7 @@ validated (approvals pending); participant study NO; deployment NO.
 
 | Purpose | Command |
 | --- | --- |
-| Local MySQL (once, then automatic in the preview) | `npm run db:local -- init`; also `start`, `stop`, `status`, `url`, `repair` (access denied with `ufuq-dev.json`) |
+| Local MySQL (once, then automatic in the preview) | `npm run db:local -- init`; also `start`, `stop`, `status` (shows the data folder), `url`, `repair` (access denied with `ufuq-dev.json`), `move-home` (from your own terminal) |
 | Integration suite (real MySQL) | `UFUQ_TEST_MYSQL_URL=$(node scripts/dev/mysql-local.mjs url test) npm run test:integration` |
 | Demo accounts (local only, password 1234567) | `npm run db:seed-demo` (also run by `preview:review`) |
 | Create an administrator | `UFUQ_MYSQL_URL=... UFUQ_ADMIN_PASSWORD=... npm run admin:create -- "Name" email` |
@@ -89,16 +89,24 @@ validated (approvals pending); participant study NO; deployment NO.
 
 Branch `feat/learning-path`: the learning path (see "Current phase").
 
-- **Local MySQL repaired (owner request, same day):** two mysqld instances had started
-  on the same data folder, because `db:local stop` returned when the port closed, before
-  mysqld had exited. The server then refused `ufuq-dev.json`.
-  - `stop` and `start` now wait on the server's pid file.
-  - The new `npm run db:local -- repair` resets the users from `ufuq-dev.json`, keeping
-    the data.
-  - InnoDB temporary files and the test database's orphaned table files were moved to
-    `%LOCALAPPDATA%\UFUQ\mysql-8.4\repair-backup-2026-11-29`.
-  - The database came back as it was at about 12:16 on 2026-11-15. Later local test rows,
-    including the demo accounts, were lost. The demo accounts were seeded again.
+- **Local MySQL: two copies of the data folder (found and fixed the same day).** The
+  Claude desktop app is a packaged Windows app, and Windows redirects `%LOCALAPPDATA%` for
+  everything it starts. Since 2026-11-15, agent sessions had therefore used a private
+  second database (`…\Packages\Claude_*\LocalCache\Local\UFUQ\mysql-8.4`) while the owner
+  used the real one. Both wanted port 3307, so whichever server ran first refused the
+  other side's passwords. That caused the "access denied" and the preview crash of
+  2026-11-29.
+  - **No owner data was lost.** The real database was checked read-only: 4 accounts, 20
+    sessions, 49 attempts. The rollback reported earlier happened only in the agent's copy,
+    now renamed `mysql-8.4.agent-copy-2026-11-29` (inside the package folder).
+  - The default data folder is now `%USERPROFILE%\.ufuq\mysql-8.4`
+    (`scripts/dev/mysql-home.mjs`), which Windows does not redirect. The old folder keeps
+    working, with a note, until the owner runs, **from their own terminal**,
+    `npm run db:local -- stop` and then `npm run db:local -- move-home`.
+  - `stop` and `start` wait for mysqld to exit (pid file), and `repair` resets the users
+    from `ufuq-dev.json`.
+  - `preview:review` now checks ports 4173/4174 first, stops with a hint when the database
+    refuses it, and stops the web server if the API exits.
 - **Housekeeping:** the stray untracked copy of the ufuq-reference skill in the canonical skills folder (a
   Codex-worded duplicate of the Claude-only skill) was moved to
   `local-reference/.workbench/moved-2026-11-29-agents-skill-ufuq-reference/`, so the
