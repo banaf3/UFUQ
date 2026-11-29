@@ -18,6 +18,8 @@ node_modules/
 coverage/
 playwright-report/
 test-results/
+__pycache__/
+*.py[cod]
 
 # Catalogue inputs are restricted or redistribution-sensitive by default
 data/raw/*

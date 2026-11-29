@@ -70,7 +70,7 @@ validated (approvals pending); participant study NO; deployment NO.
 
 | Purpose | Command |
 | --- | --- |
-| Local MySQL (once, then automatic in the preview) | `npm run db:local -- init`; also `start`, `stop`, `status`, `url` |
+| Local MySQL (once, then automatic in the preview) | `npm run db:local -- init`; also `start`, `stop`, `status`, `url`, `repair` (access denied with `ufuq-dev.json`) |
 | Integration suite (real MySQL) | `UFUQ_TEST_MYSQL_URL=$(node scripts/dev/mysql-local.mjs url test) npm run test:integration` |
 | Demo accounts (local only, password 1234567) | `npm run db:seed-demo` (also run by `preview:review`) |
 | Create an administrator | `UFUQ_MYSQL_URL=... UFUQ_ADMIN_PASSWORD=... npm run admin:create -- "Name" email` |
@@ -89,11 +89,20 @@ validated (approvals pending); participant study NO; deployment NO.
 
 Branch `feat/learning-path`: the learning path (see "Current phase").
 
-- **Local MySQL problem found:** the server on 3307 refuses the credentials in
-  `%LOCALAPPDATA%\UFUQ\mysql-8.4\ufuq-dev.json` (even root), so the integration suite and
-  accounts cannot run on this computer until it is fixed. The agent did not touch the data
-  folder. The owner decides: restore the matching folder, or re-initialise (which deletes
-  the local accounts and demo data).
+- **Local MySQL repaired (owner request, same day):** two mysqld instances had started
+  on the same data folder, because `db:local stop` returned when the port closed, before
+  mysqld had exited. The server then refused `ufuq-dev.json`.
+  - `stop` and `start` now wait on the server's pid file.
+  - The new `npm run db:local -- repair` resets the users from `ufuq-dev.json`, keeping
+    the data.
+  - InnoDB temporary files and the test database's orphaned table files were moved to
+    `%LOCALAPPDATA%\UFUQ\mysql-8.4\repair-backup-2026-11-29`.
+  - The database came back as it was at about 12:16 on 2026-11-15. Later local test rows,
+    including the demo accounts, were lost. The demo accounts were seeded again.
+- **Housekeeping:** the stray untracked copy of the ufuq-reference skill in the canonical skills folder (a
+  Codex-worded duplicate of the Claude-only skill) was moved to
+  `local-reference/.workbench/moved-2026-11-29-agents-skill-ufuq-reference/`, so the
+  wrapper test passes. Python bytecode caches are now ignored.
 
 ## Earlier increment (2026-11-15)
 
@@ -239,11 +248,9 @@ that, `feat/phase-03-assessment-bkt` added Phase 3.
     (IMP-022), or ask Khalid al-Ajaji for permission (which would also allow completing
     al-Qidr);
   - review every card paragraph and the lesson background (`anwa-general-knowledge.md`).
-- **Local skill wrapper:** the untracked `.agents/skills/ufuq-reference/` folder (dated
-  2026-11-02, not created in this session) makes the
-  `tests/tooling/agent-instructions.test.ts` wrapper check fail locally (CI is
-  unaffected). Either track it as a canonical skill with a thin `.claude` wrapper, or
-  remove it.
+- **Codex and the report skill:** if Codex needs the report skill, decide whether
+  `ufuq-reference` becomes a canonical shared skill (moved copy in
+  `local-reference/.workbench/`); today it is Claude-only by design.
 - **Sky explorer reviews:** `sky-field-hipparcos1997-v1` and `sky-culture-iau-v1`; an
   atmosphere decision (refraction, extinction) before any near-horizon "as seen" claim;
   sourced Arabic figures (for example the anwāʾ lunar mansions) for the curated layer.

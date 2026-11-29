@@ -12,13 +12,12 @@
   scenario's place (latitude, al-Jady's height, which helper is up, the Qibla bearing).
 - **Checks today:**
   - `npm run check` passed;
-  - unit tests 328 of 329 (the untracked `ufuq-reference` folder, as before);
+  - unit tests 328 of 328 after the stray `ufuq-reference` copy was moved out;
   - `test:reference` 157 of 157;
   - e2e 10 of 10 (alternate ports);
   - data rebuild byte-identical; build and export checks passed;
-  - `test:integration` **not run**: the local MySQL refuses the stored credentials (even
-    root), so its data folder and `ufuq-dev.json` no longer match. The change does not
-    touch persistence code.
+  - `test:integration` 8 of 8 on real MySQL, after the local server was repaired
+    (`db:local repair`; `stop` and `start` now wait for mysqld to exit, see HANDOFF).
 
 **Update 2026-11-15, navigation lessons, report-based BKT, the Qibla, accounts and MySQL
 (Phase 4, `PHASE4_LESSONS_ACCOUNTS_PERSISTENCE.md`):**
