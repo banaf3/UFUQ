@@ -91,6 +91,42 @@
         "stableId": "direction-qibla"
       }
     ],
+    "learningPath": [
+      {
+        "goal": "Synthetic technical goal.",
+        "order": 1,
+        "phaseId": "synthetic-phase-1",
+        "ringSkillIds": [
+          "KC-02"
+        ],
+        "routeIds": [
+          "synthetic-route-a"
+        ],
+        "scenarioIds": [
+          "synthetic-scenario-a"
+        ],
+        "title": "Synthetic phase 1"
+      },
+      {
+        "goal": "Synthetic technical goal: every route.",
+        "order": 2,
+        "phaseId": "synthetic-phase-2",
+        "ringSkillIds": [
+          "KC-01",
+          "KC-02",
+          "KC-03"
+        ],
+        "routeIds": [
+          "synthetic-route-a",
+          "synthetic-route-b"
+        ],
+        "scenarioIds": [
+          "synthetic-scenario-a",
+          "synthetic-scenario-b"
+        ],
+        "title": "Synthetic phase 2"
+      }
+    ],
     "patterns": [
       {
         "contentVersion": "1",
@@ -623,6 +659,6 @@
       "payloadSha256": "ae026c34500415f3d5f850a4db80bb3d567a73cd4808c7b5f8c9db9a0cbb3709"
     }
   },
-  "payloadSha256": "517328d3a406078ef859e989be0c30c2e838ab961c50ce11c7030c86a1289ed9",
+  "payloadSha256": "d60f7db9ca9d35139dddebfcaa1213714339b2771996d03fb73b0b85a494b597",
   "schemaVersion": 1
 }

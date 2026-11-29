@@ -49,6 +49,7 @@ export function createLesson(
   scenarioId: string,
   executionScope: LessonExecutionScope,
   learnerId: string,
+  phaseId?: string,
 ): Promise<LessonSessionV2> {
   const body: CreateLessonRequestV2 = {
     contractVersion: LESSON_CONTRACT_VERSION,
@@ -58,6 +59,7 @@ export function createLesson(
     learnerId,
     // Evaluation-only purposes need an approved protocol first (BKT-005).
     sessionPurpose: 'LEARNING',
+    ...(phaseId ? { phaseId } : {}),
   };
   return call('/api/v2/lessons', { method: 'POST', body: JSON.stringify(body) });
 }
@@ -96,12 +98,14 @@ export function createWalkthrough(
   datasetId: string,
   scenarioId: string,
   executionScope: LessonExecutionScope,
+  phaseId?: string,
 ): Promise<WalkthroughV2> {
   const body: CreateWalkthroughRequestV2 = {
     contractVersion: LESSON_CONTRACT_VERSION,
     datasetId,
     scenarioId,
     executionScope,
+    ...(phaseId ? { phaseId } : {}),
   };
   return call('/api/v2/walkthroughs', { method: 'POST', body: JSON.stringify(body) });
 }

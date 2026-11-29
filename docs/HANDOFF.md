@@ -1,9 +1,14 @@
 # Session handoff
 
 Read this first. Keep it short and current: replace, do not append history (history
-belongs in `docs/STATUS.md` and Git). Updated 2026-11-15.
+belongs in `docs/STATUS.md` and Git). Updated 2026-11-29.
 
 ## Current phase
+
+**Learning path (2026-11-29, owner request):** six phases with mastery rings in the
+explorer, from the turning sky (an orthographic globe that turns) to the Qibla
+(`LEARNING_PATH.md`, IMP-026). Texts are filled for the scenario's place. Pending
+educational and cultural review.
 
 **Phase 4 (2026-11-15) is implemented, pending review.** Later the same day the owner asked
 for pointing answers (no multiple choice, IMP-025), no "unreviewed" wording in the learner
@@ -80,7 +85,17 @@ validated (approvals pending); participant study NO; deployment NO.
 | BKT oracle (uv CPython 3.14.6) | `python -I tools/bkt-reference/bkt_reference.py --check`; `python -I -m unittest discover -s tools/bkt-reference/tests` |
 | Astronomy oracle | `tools/astronomy-reference` with uv 0.11.32 at `%USERPROFILE%\.local\uv-0.11.32\uv.exe` |
 
-## Last completed increment (2026-11-15)
+## Last completed increment (2026-11-29)
+
+Branch `feat/learning-path`: the learning path (see "Current phase").
+
+- **Local MySQL problem found:** the server on 3307 refuses the credentials in
+  `%LOCALAPPDATA%\UFUQ\mysql-8.4\ufuq-dev.json` (even root), so the integration suite and
+  accounts cannot run on this computer until it is fixed. The agent did not touch the data
+  folder. The owner decides: restore the matching folder, or re-initialise (which deletes
+  the local accounts and demo data).
+
+## Earlier increment (2026-11-15)
 
 Branch `feat/navigation-lessons-bkt-accounts` (owner request: lessons, report BKT, Qibla,
 PSM 2 EV1 readiness). See `PHASE4_LESSONS_ACCOUNTS_PERSISTENCE.md` for the full record,

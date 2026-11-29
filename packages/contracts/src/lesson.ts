@@ -46,6 +46,19 @@ export interface DatasetSummaryV2 {
   } | null;
   readonly observerLabel: string;
   readonly notice: string;
+  /** The learning path (docs/LEARNING_PATH.md), in order; empty when the data has none. */
+  readonly learningPath: readonly LearningPhaseV2[];
+}
+
+export interface LearningPhaseV2 {
+  readonly phaseId: string;
+  readonly order: number;
+  readonly title: string;
+  readonly goal: string;
+  /** The skills whose lowest mastery fills the phase's ring. */
+  readonly ringSkillIds: readonly KnowledgeComponentIdV2[];
+  /** Scenarios the phase is practised in. */
+  readonly scenarioIds: readonly string[];
 }
 
 export interface DatasetListResponseV2 {
@@ -70,6 +83,8 @@ export interface CreateLessonRequestV2 {
   readonly executionScope: LessonExecutionScope;
   readonly learnerId: string;
   readonly sessionPurpose: SessionPurposeV2;
+  /** The learning-path phase whose routes the lesson uses; absent: the whole way. */
+  readonly phaseId?: string;
 }
 
 export interface SkyStarV2 {
@@ -255,6 +270,14 @@ export interface CreateWalkthroughRequestV2 {
   readonly datasetId: string;
   readonly scenarioId: string;
   readonly executionScope: LessonExecutionScope;
+  readonly phaseId?: string;
+}
+
+/** The sky's daily turning, animated in a walkthrough frame (phase 1). */
+export interface SkyMotionV2 {
+  readonly kind: 'GLOBE_TURNING' | 'RISING_EAST' | 'SETTING_WEST' | 'POLE_TURNING';
+  /** How fast the animation turns the sky (one day takes 2 pi / this many seconds). */
+  readonly radiansPerSecond: number;
 }
 
 export interface WalkthroughFrameV2 {
@@ -274,6 +297,8 @@ export interface WalkthroughFrameV2 {
   readonly overlays: readonly SkyOverlayV2[];
   /** The compass ring on the horizon, with the Qibla marked when the place has one. */
   readonly compassRing: { readonly qiblaAzimuthRadians: number | null } | null;
+  /** The sky turning (phase 1), or null for a still sky. */
+  readonly motion: SkyMotionV2 | null;
 }
 
 export interface WalkthroughV2 {
@@ -282,6 +307,8 @@ export interface WalkthroughV2 {
   readonly datasetId: string;
   readonly scenario: { readonly scenarioId: string; readonly label: string; readonly utc: string };
   readonly observerLabel: string;
+  /** Geodetic latitude of the observer: sets the axis the sky turns around. */
+  readonly observerLatitudeDegrees: number;
   readonly routeTitle: string;
   readonly stars: readonly SkyStarV2[];
   /** Faint context: every figure line of the sky culture. */
@@ -414,6 +441,7 @@ export function parseCreateLessonRequest(value: unknown): Parsed<CreateLessonReq
     'executionScope',
     'learnerId',
     'sessionPurpose',
+    'phaseId',
   ]);
   if (typeof body === 'string') return { ok: false, reason: body };
   if (body.contractVersion !== LESSON_CONTRACT_VERSION)
@@ -428,12 +456,23 @@ export function parseCreateLessonRequest(value: unknown): Parsed<CreateLessonReq
     return { ok: false, reason: 'learnerId required.' };
   if (!PURPOSES.has(body.sessionPurpose as string))
     return { ok: false, reason: 'sessionPurpose must be PRE_TEST, LEARNING, POST_TEST or RECALL.' };
+  if (
+    body.phaseId !== undefined &&
+    (typeof body.phaseId !== 'string' || !IDENTIFIER.test(body.phaseId))
+  )
+    return { ok: false, reason: 'phaseId must be an identifier.' };
   return { ok: true, value: body as unknown as CreateLessonRequestV2 };
 }
 
 /** Framework-free validator for the create-walkthrough request (IMP-019). */
 export function parseCreateWalkthroughRequest(value: unknown): Parsed<CreateWalkthroughRequestV2> {
-  const body = objectWith(value, ['contractVersion', 'datasetId', 'scenarioId', 'executionScope']);
+  const body = objectWith(value, [
+    'contractVersion',
+    'datasetId',
+    'scenarioId',
+    'executionScope',
+    'phaseId',
+  ]);
   if (typeof body === 'string') return { ok: false, reason: body };
   if (body.contractVersion !== LESSON_CONTRACT_VERSION)
     return { ok: false, reason: `contractVersion must be ${LESSON_CONTRACT_VERSION}.` };
@@ -443,6 +482,11 @@ export function parseCreateWalkthroughRequest(value: unknown): Parsed<CreateWalk
     return { ok: false, reason: 'scenarioId required.' };
   if (!SCOPES.has(body.executionScope as string))
     return { ok: false, reason: 'Unknown executionScope.' };
+  if (
+    body.phaseId !== undefined &&
+    (typeof body.phaseId !== 'string' || !IDENTIFIER.test(body.phaseId))
+  )
+    return { ok: false, reason: 'phaseId must be an identifier.' };
   return { ok: true, value: body as unknown as CreateWalkthroughRequestV2 };
 }
 

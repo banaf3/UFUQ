@@ -2,6 +2,24 @@
 
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
+**Update 2026-11-29, the learning path (owner request, `LEARNING_PATH.md`, IMP-026):**
+
+- Six phases with a mastery ring each in the explorer: the turning sky, Banāt Naʿsh,
+  Dhāt al-Kursī, True North, the Qibla and the whole way. Each phase is assessed in several
+  scenarios (four new ones put each helper figure in its own season).
+- Phase 1 shows the sky turning: an orthographic globe without ground, rising in the east,
+  setting in the west and the turn around al-Jady. Walkthrough texts are filled for the
+  scenario's place (latitude, al-Jady's height, which helper is up, the Qibla bearing).
+- **Checks today:**
+  - `npm run check` passed;
+  - unit tests 328 of 329 (the untracked `ufuq-reference` folder, as before);
+  - `test:reference` 157 of 157;
+  - e2e 10 of 10 (alternate ports);
+  - data rebuild byte-identical; build and export checks passed;
+  - `test:integration` **not run**: the local MySQL refuses the stored credentials (even
+    root), so its data folder and `ufuq-dev.json` no longer match. The change does not
+    touch persistence code.
+
 **Update 2026-11-15, navigation lessons, report-based BKT, the Qibla, accounts and MySQL
 (Phase 4, `PHASE4_LESSONS_ACCOUNTS_PERSISTENCE.md`):**
 

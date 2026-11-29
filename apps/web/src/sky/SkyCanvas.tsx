@@ -47,6 +47,7 @@ import {
   type ViewState,
 } from './projection.js';
 import { ViewController } from './view-controller.js';
+import { applyTurn, type SkyTurn, turnMatrix } from './sky-turn.js';
 import {
   FADE_RANGE_MAGNITUDES,
   FAINTEST_OPACITY,
@@ -96,6 +97,8 @@ export interface SkyCanvasProps {
   readonly onViewChange?: (view: ViewState) => void;
   readonly ariaLabel: string;
   readonly className?: string;
+  /** Animates the sky's daily turning (phase 1); null or absent keeps the sky still. */
+  readonly turn?: SkyTurn | null;
 }
 
 const DEG = Math.PI / 180;
@@ -165,14 +168,16 @@ uniform float uFade;
 uniform float uFaintAlpha;
 uniform float uPixelRatio;
 uniform float uGround;
+uniform mat3 uTurn;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vRadius;
 varying float vSize;
 void main() {
-  vec3 v = uRot * position;
+  vec3 enu = uTurn * position;
+  vec3 v = uRot * enu;
   float rho = acos(clamp(-v.z, -1.0, 1.0));
-  if (rho > uMaxRho || aMag > uLimitMag || (uGround > 0.5 && position.z < 0.0)) {
+  if (rho > uMaxRho || aMag > uLimitMag || (uGround > 0.5 && enu.z < 0.0)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 0.0;
     vAlpha = 0.0;
@@ -249,6 +254,8 @@ interface LayersProps {
   /** Draws lines and labels; true while labels are still fading. */
   readonly drawOverlay: (dt: number) => boolean;
   readonly onFrameView: (view: ViewState) => void;
+  /** Advances the turning sky by dt; returns its rotation, or null when still. */
+  readonly advanceTurn: (dt: number) => readonly number[] | null;
 }
 
 /** Writes the per-frame uniforms (outside React, so mutation stays out of render). */
@@ -282,6 +289,7 @@ function SkyLayers({
   limitingMagnitude,
   drawOverlay,
   onFrameView,
+  advanceTurn,
 }: LayersProps) {
   const background = useRef<ShaderMaterial>(null);
   const starMaterial = useRef<ShaderMaterial>(null);
@@ -300,6 +308,7 @@ function SkyLayers({
       uBase: { value: STAR_BASE_RADIUS },
       uFade: { value: FADE_RANGE_MAGNITUDES },
       uFaintAlpha: { value: FAINTEST_OPACITY },
+      uTurn: { value: new Matrix3() },
     }),
     [],
   );
@@ -314,6 +323,15 @@ function SkyLayers({
 
   useFrame((_, delta) => {
     const moving = controller.step(Math.min(delta, 0.05));
+    const turn = advanceTurn(Math.min(delta, 0.05));
+    const turnUniform = (starMaterial.current?.uniforms ?? starUniforms).uTurn;
+    if (turnUniform) {
+      if (turn)
+        turnUniform.value.set(
+          ...(turn as [number, number, number, number, number, number, number, number, number]),
+        );
+      else turnUniform.value.identity();
+    }
     const view = controller.view;
     const projector = controller.projector();
     const dimensions = { width: controller.width, height: controller.height };
@@ -338,7 +356,7 @@ function SkyLayers({
     );
     const fading = drawOverlay(Math.min(delta, 0.05));
     onFrameView(view);
-    if (moving || fading) controller.requestFrame();
+    if (moving || fading || turn) controller.requestFrame();
   });
 
   return (
@@ -406,6 +424,28 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
       latest.current = props;
     });
     const lastReported = useRef(0);
+    /** How far the sky has turned (rad) and its current rotation, outside React. */
+    const turnState = useRef<{ elapsed: number; matrix: number[] | null }>({
+      elapsed: 0,
+      matrix: null,
+    });
+    const turnKey = props.turn ? `${props.turn.axis.join(',')}:${props.turn.radiansPerSecond}` : '';
+    useEffect(() => {
+      // A new turn starts from tonight's sky.
+      turnState.current = { elapsed: 0, matrix: null };
+      controller.requestFrame();
+    }, [turnKey, controller]);
+    const advanceTurn = useCallback((dt: number): readonly number[] | null => {
+      const turn = latest.current.turn;
+      if (!turn) {
+        turnState.current.matrix = null;
+        return null;
+      }
+      const state = turnState.current;
+      state.elapsed = (state.elapsed + turn.radiansPerSecond * dt) % (2 * Math.PI);
+      state.matrix = turnMatrix(turn.axis, state.elapsed);
+      return state.matrix;
+    }, []);
 
     const setTarget = useCallback(
       (change: Partial<ViewState>, animate = true) => {
@@ -477,14 +517,17 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
 
         let tracing = false;
         const now = performance.now();
+        const turned = turnState.current.matrix;
+        const turnPoint = (direction: Vec3): Vec3 =>
+          turned ? applyTurn(turned, direction) : direction;
         for (const line of p.lines) {
           ctx.beginPath();
-          let points = line.points;
+          let points = turned && !line.fixed ? line.points.map(turnPoint) : line.points;
           if (line.drawFrom !== undefined && line.drawMs !== undefined) {
             const fraction = (now - line.drawFrom) / Math.max(1, line.drawMs);
             if (fraction < 1) {
               tracing = true;
-              points = partialPoints(line.points, fraction);
+              points = partialPoints(points, fraction);
             }
           }
           // Split into continuous screen runs; trim only the line's own two ends.
@@ -506,7 +549,10 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
           const firstVisible = points[0] !== undefined && toScreen(points[0]) !== null;
           const lastPoint = points[points.length - 1];
           const lastVisible = lastPoint !== undefined && toScreen(lastPoint) !== null;
-          const complete = points === line.points;
+          const complete =
+            line.drawFrom === undefined ||
+            line.drawMs === undefined ||
+            now - line.drawFrom >= line.drawMs;
           runs.forEach((points, index) => {
             const startTrim = firstVisible && index === 0 ? trimFirst : 0;
             const finishTrim = lastVisible && index === runs.length - 1 && complete ? trimLast : 0;
@@ -535,7 +581,19 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
             const half = text.length * 6;
             return [x - half, y - 10, x + half, y + 10];
           }),
-          labels: p.labels,
+          labels: turned
+            ? p.labels.map((label) =>
+                label.fixed
+                  ? label
+                  : {
+                      ...label,
+                      direction: turnPoint(label.direction),
+                      ...(label.alternatives
+                        ? { alternatives: label.alternatives.map(turnPoint) }
+                        : {}),
+                    },
+              )
+            : p.labels,
           fov: controller.view.fov,
           width,
           height,
@@ -580,7 +638,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
         for (const index of p.highlighted ?? []) {
           const star = p.stars[index];
           if (!star) continue;
-          const screen = toScreen(star.enu);
+          const screen = toScreen(turnPoint(star.enu));
           if (!screen) continue;
           ctx.beginPath();
           ctx.arc(screen[0], screen[1], 11, 0, 2 * Math.PI);
@@ -773,6 +831,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
             limitingMagnitude={props.limitingMagnitude ?? 6.5}
             drawOverlay={drawOverlay}
             onFrameView={onFrameView}
+            advanceTurn={advanceTurn}
           />
         </Canvas>
         <canvas ref={overlay} className="sky-overlay" aria-hidden="true" />

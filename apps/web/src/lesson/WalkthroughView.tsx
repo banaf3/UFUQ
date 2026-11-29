@@ -12,6 +12,7 @@ import {
 } from '../sky/SkyCanvas.js';
 import { normalizeHeading } from '../scene/mapping.js';
 import { compassRingLayers } from './compass-ring.js';
+import { poleAxis, type SkyTurn } from '../sky/sky-turn.js';
 import { LESSON_COLOURS, overlayLayers } from './overlay-layers.js';
 
 const DEG = Math.PI / 180;
@@ -70,12 +71,41 @@ export function WalkthroughView({
     ];
   };
 
-  // Fly to each frame when it opens; its lines are traced as the camera arrives.
-  useEffect(() => {
+  const motion = frame?.motion ?? null;
+  // The globe view shows the whole star sphere from inside, without the ground.
+  const globe = motion?.kind === 'GLOBE_TURNING';
+  const turn = useMemo<SkyTurn | null>(
+    () =>
+      motion
+        ? {
+            axis: poleAxis(walkthrough.observerLatitudeDegrees),
+            radiansPerSecond: motion.radiansPerSecond,
+          }
+        : null,
+    [motion, walkthrough.observerLatitudeDegrees],
+  );
+
+  /** Points the camera at a frame (the turning globe, or the frame's stars or horizon). */
+  const flyToFrame = (i: number) => {
+    if (frames[i]?.motion?.kind === 'GLOBE_TURNING') {
+      // The pole straight ahead in an orthographic hemisphere: the turning globe.
+      const pole = frames[i]?.focusEnu[0] as Vec3 | undefined;
+      const { altitude, azimuth } = altAz(pole ?? [0, 1, 0]);
+      canvas.current?.flyTo({ azimuth, altitude, fov: 180 * DEG, projection: 'ORTHOGRAPHIC' });
+      return;
+    }
+    const index = i;
+    if (canvas.current?.getTarget().projection !== INITIAL_VIEW.projection)
+      canvas.current?.setView(
+        { projection: INITIAL_VIEW.projection, fov: INITIAL_VIEW.fov },
+        false,
+      );
     // Keep the previous figure in view too, so the learner sees the trace between them.
     const starFrame = (frames[index]?.focusHandles.length ?? 0) > 0;
     const directions =
-      starFrame && index > 0 ? [...focusOf(index - 1), ...focusOf(index)] : focusOf(index);
+      starFrame && (frames[index - 1]?.focusHandles.length ?? 0) > 0
+        ? [...focusOf(index - 1), ...focusOf(index)]
+        : focusOf(index);
     const target = frameDirections(directions, canvas.current?.getView().fov ?? INITIAL_VIEW.fov);
     if (!target) return;
     const { altitude, azimuth } = altAz(target.centre);
@@ -83,15 +113,30 @@ export function WalkthroughView({
     const onHorizon = frames[index]?.focusHandles.length === 0;
     // The side panel covers the right of the sky: shift the view so the focus sits in the
     // middle of the open part (about a fifth of the field to the left).
-    const fov = onHorizon ? Math.max(target.fov, 70 * DEG) : target.fov;
+    const turning = frames[index]?.motion !== null && frames[index]?.motion !== undefined;
+    const fov = turning
+      ? Math.max(target.fov, 80 * DEG)
+      : onHorizon
+        ? Math.max(target.fov, 70 * DEG)
+        : target.fov;
     const shift = (0.2 * fov) / Math.max(Math.cos(altitude), 0.3);
     canvas.current?.flyTo({
       azimuth: azimuth + shift,
       altitude: onHorizon ? Math.max(altitude, 14 * DEG) : altitude,
       fov,
     });
+  };
+
+  /** Opens a frame; its lines are traced once the camera has mostly arrived. */
+  const goTo = (i: number) => {
+    setIndex(Math.max(0, Math.min(frames.length - 1, i)));
     setDrawFrom(performance.now() + DRAW_DELAY_MS);
-    // focusOf reads the frame list, which does not change during a walkthrough.
+  };
+
+  // Fly to each frame when it opens.
+  useEffect(() => {
+    flyToFrame(index);
+    // flyToFrame reads the frame list, which does not change during a walkthrough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
@@ -126,7 +171,10 @@ export function WalkthroughView({
       );
       labels.push(...layer.labels);
       // The trace from the previous figure to this one (a UFUQ teaching aid).
-      if (i > 0 && (frames[i]?.focusHandles.length ?? 0) > 0) {
+      if (
+        (frames[i]?.focusHandles.length ?? 0) > 0 &&
+        (frames[i - 1]?.focusHandles.length ?? 0) > 0
+      ) {
         const from = meanDirection(focusOf(i - 1));
         const to = meanDirection(focusOf(i));
         if (from && to)
@@ -165,15 +213,20 @@ export function WalkthroughView({
   const last = index === frames.length - 1;
   return (
     <div className="lesson walkthrough">
-      <div className="sky-stage" tabIndex={0} aria-label="Walkthrough sky view">
+      <div
+        className={`sky-stage${globe ? ' globe-stage' : ''}`}
+        tabIndex={0}
+        aria-label="Walkthrough sky view"
+      >
         <SkyCanvas
           ref={canvas}
           stars={canvasStars}
           lines={layers.lines}
           labels={layers.labels}
           initialView={INITIAL_VIEW}
-          showGround
-          showCardinals
+          showGround={!globe}
+          showCardinals={!globe}
+          turn={turn}
           onViewChange={(v) => setHeading(normalizeHeading(v.azimuth))}
           ariaLabel="Walkthrough sky"
         />
@@ -213,6 +266,12 @@ export function WalkthroughView({
               )}
             </h2>
             <p className="instruction">{frame.instruction}</p>
+            {motion && (
+              <p className="hint">
+                Time is sped up: a whole day of the sky's turning takes about{' '}
+                {Math.round((2 * Math.PI) / motion.radiansPerSecond)} seconds.
+              </p>
+            )}
             {frame.about && <p className="about">{frame.about}</p>}
             {frame.layerNote && <p className="hint">{frame.layerNote}</p>}
             {frame.references.length > 0 && (
@@ -237,16 +296,12 @@ export function WalkthroughView({
             type="button"
             className="secondary"
             disabled={index === 0}
-            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+            onClick={() => goTo(index - 1)}
           >
             ← Previous
           </button>
           {!last && frames.length > 0 ? (
-            <button
-              type="button"
-              className="primary"
-              onClick={() => setIndex((i) => Math.min(frames.length - 1, i + 1))}
-            >
+            <button type="button" className="primary" onClick={() => goTo(index + 1)}>
               Next →
             </button>
           ) : (

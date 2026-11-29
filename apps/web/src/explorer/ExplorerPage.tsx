@@ -15,6 +15,7 @@ import {
 
 import type {
   DatasetSummaryV2,
+  LearningPhaseV2,
   LessonExecutionScope,
   SkyFigureV2,
   SkyReferenceV2,
@@ -30,6 +31,8 @@ import {
   type Vec3,
   type ViewState,
 } from '../sky/projection.js';
+import { LearningPathSidebar } from '../lesson/LearningPathSidebar.js';
+import type { SkillMastery } from '../lesson/learning-path.js';
 import { SkyCanvas, type SkyCanvasHandle } from '../sky/SkyCanvas.js';
 import {
   FIGURE_LABEL_ID,
@@ -116,6 +119,7 @@ export function ExplorerPage({
   onStartLesson,
   accountSlot,
   onRequireSignIn,
+  learningPath,
 }: {
   readonly learnerId: string | null;
   /** Opens the lesson for a scenario: the walkthrough first, then the assessment. */
@@ -128,6 +132,18 @@ export function ExplorerPage({
   readonly accountSlot?: ReactNode;
   /** Called when a signed-out visitor presses Start lesson (opens the sign-in dialog). */
   readonly onRequireSignIn?: () => void;
+  /** The learner's mastery for the learning-path rings, and how a phase is started. */
+  readonly learningPath?: {
+    readonly skills: readonly SkillMastery[];
+    readonly threshold: number | null;
+    readonly signedIn: boolean;
+    readonly busy: boolean;
+    readonly onStartPhase: (choice: {
+      readonly datasetId: string;
+      readonly scope: LessonExecutionScope;
+      readonly phase: LearningPhaseV2;
+    }) => void;
+  };
 }) {
   const [datasets, setDatasets] = useState<readonly DatasetSummaryV2[]>([]);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -514,6 +530,25 @@ export function ExplorerPage({
           {starting ? 'Preparing…' : 'Start lesson'}
         </button>
       </header>
+
+      {learningPath && dataset && selection && (
+        <LearningPathSidebar
+          phases={dataset.learningPath}
+          skills={learningPath.skills}
+          threshold={learningPath.threshold}
+          signedIn={learningPath.signedIn}
+          busy={learningPath.busy || starting}
+          onStartPhase={(phase) =>
+            learnerId
+              ? learningPath.onStartPhase({
+                  datasetId: selection.datasetId,
+                  scope: selection.scope,
+                  phase,
+                })
+              : onRequireSignIn?.()
+          }
+        />
+      )}
 
       <div className="toggle-group" role="group" aria-label="Sky layers">
         <button

@@ -210,7 +210,51 @@ export type WalkthroughFocus =
   | { readonly kind: 'CULTURE_FIGURE'; readonly figureId: string }
   | { readonly kind: 'CULTURE_STAR'; readonly hip: number }
   | { readonly kind: 'RELATIONSHIP'; readonly relationshipId: string }
-  | { readonly kind: 'DIRECTION'; readonly directionId: string };
+  | { readonly kind: 'DIRECTION'; readonly directionId: string }
+  /**
+   * The sky's daily turning, animated (phase 1): the whole star globe seen from outside
+   * (orthographic, ground removed), stars rising in the east or setting in the west, or
+   * the stars circling the pole while al-Jady stays. Display only; no star is a target.
+   */
+  | {
+      readonly kind: 'SKY_MOTION';
+      readonly motion: 'GLOBE_TURNING' | 'RISING_EAST' | 'SETTING_WEST' | 'POLE_TURNING';
+      readonly title: string;
+    }
+  /** The four directions from True North on the compass ring (phase 4). */
+  | { readonly kind: 'FOUR_DIRECTIONS'; readonly title: string };
+
+/**
+ * Placeholders a walkthrough instruction may use. The server fills them for the scenario's
+ * own place and time, so no text states a value that holds only somewhere else.
+ */
+export const WALKTHROUGH_PLACEHOLDERS = [
+  'place',
+  'latitude',
+  'jadyAltitude',
+  'jadyPoleOffset',
+  'jadyNote',
+  'helpersTonight',
+  'qiblaBearing',
+  'qiblaWestOfNorth',
+] as const;
+
+/**
+ * A phase of the learning path (docs/LEARNING_PATH.md): what it teaches, which skills its
+ * progress ring shows, which routes it may use and the scenarios it is practised in.
+ */
+export interface LearningPhase {
+  readonly phaseId: string;
+  readonly order: number;
+  readonly title: string;
+  readonly goal: string;
+  /** The skills whose lowest mastery fills the phase's ring. */
+  readonly ringSkillIds: readonly KnowledgeComponentRef[];
+  /** Candidate routes, in preference order; the first eligible one is used. */
+  readonly routeIds: readonly string[];
+  /** Scenarios the phase is practised in, so the figure is seen in different positions. */
+  readonly scenarioIds: readonly string[];
+}
 
 /**
  * One step of the taught walkthrough that precedes assessment (report storyboard figure
@@ -258,6 +302,8 @@ export interface LessonContentPayload {
   readonly relationships: readonly GuidanceRelationship[];
   readonly routes: readonly LessonRoute[];
   readonly scenarios: readonly ScenarioPreset[];
+  /** The phases of the learning path, in order (empty for content without one). */
+  readonly learningPath: readonly LearningPhase[];
 }
 
 /** Labels that must never be attached to the Cassiopeia-region helper (2D.1C guards). */
@@ -467,6 +513,10 @@ export function validateLessonContent(
       if (focus.kind === 'CULTURE_STAR' && culture && !culture.starHips.has(focus.hip))
         errors.push(`${label} names a star missing from the sky culture.`);
       if (frame.instruction.trim().length === 0) errors.push(`${label} has no instruction.`);
+      for (const match of frame.instruction.matchAll(/\{(\w+)\}/g)) {
+        if (!(WALKTHROUGH_PLACEHOLDERS as readonly string[]).includes(match[1] as string))
+          errors.push(`${label} uses an unknown placeholder {${match[1]}}.`);
+      }
     }
     for (const alternative of route.allowedAlternativeRouteIds) {
       if (!routes.has(alternative) || alternative === route.stableId) {
@@ -520,6 +570,26 @@ export function validateLessonContent(
       );
     }
   }
+
+  const scenarioIds = new Set(content.scenarios.map((s) => s.scenarioId));
+  unique(
+    content.learningPath.map((p) => p.phaseId),
+    'learning phase',
+  );
+  content.learningPath.forEach((phase, index) => {
+    if (phase.order !== index + 1)
+      errors.push(`${phase.phaseId} is out of order (expected ${index + 1}).`);
+    if (phase.routeIds.length === 0) errors.push(`${phase.phaseId} has no route.`);
+    if (phase.scenarioIds.length === 0) errors.push(`${phase.phaseId} has no scenario.`);
+    if (phase.ringSkillIds.length === 0) errors.push(`${phase.phaseId} has no ring skill.`);
+    for (const id of phase.routeIds)
+      if (!routes.has(id)) errors.push(`${phase.phaseId} names an unknown route ${id}.`);
+    for (const id of phase.scenarioIds)
+      if (!scenarioIds.has(id)) errors.push(`${phase.phaseId} names an unknown scenario ${id}.`);
+    for (const id of phase.ringSkillIds)
+      if (!KNOWLEDGE_COMPONENT_REFS.includes(id))
+        errors.push(`${phase.phaseId} names an unknown skill ${id}.`);
+  });
 
   for (const scenario of content.scenarios) {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(scenario.utc)) {

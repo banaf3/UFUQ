@@ -266,6 +266,9 @@ interface SkyContext {
   readonly content: LessonContentPayload;
   readonly scenario: ScenarioPreset;
   readonly observerLabel: string;
+  readonly observerLatitudeDegrees: number;
+  /** The learning-path phase the route was chosen for, or null. */
+  readonly phaseId: string | null;
   readonly profileId: string;
   readonly artifactHashes: readonly string[];
   readonly directions: ReadonlyMap<string, GeometricHorizontalDirection>;
@@ -435,12 +438,25 @@ export class LessonService {
           : null,
         observerLabel: d.observer.value?.displayLabel ?? '',
         notice: registration.notice,
+        learningPath: (d.content.value?.learningPath ?? []).map((phase) => ({
+          phaseId: phase.phaseId,
+          order: phase.order,
+          title: phase.title,
+          goal: phase.goal,
+          ringSkillIds: phase.ringSkillIds,
+          scenarioIds: phase.scenarioIds,
+        })),
       };
     });
   }
 
   /** Evaluates the scenario sky and selects the first eligible route (IMP-018). */
-  private prepare(datasetId: string, scenarioId: string, scope: ExecutionScope): SkyContext {
+  private prepare(
+    datasetId: string,
+    scenarioId: string,
+    scope: ExecutionScope,
+    phaseId: string | null = null,
+  ): SkyContext {
     const registration = this.datasets.get(datasetId);
     if (!registration)
       throw new LessonError(404, 'UNKNOWN_DATASET', `Unknown dataset ${datasetId}.`);
@@ -526,7 +542,21 @@ export class LessonService {
           targetAzimuths.set(direction.stableId, bearing.azimuthRadians);
       }
     }
-    const eligibility = evaluateRouteEligibility(content, directions, scope).map((entry) => {
+    // A phase uses only its own routes; without a phase, the last phase (the whole way)
+    // decides, or every route when the content has no learning path.
+    const path = content.learningPath;
+    const phase =
+      phaseId === null ? path[path.length - 1] : path.find((p) => p.phaseId === phaseId);
+    if (phaseId !== null && !phase)
+      throw new LessonError(404, 'UNKNOWN_PHASE', `Unknown learning phase ${phaseId}.`);
+    const allowed = phase ? new Set(phase.routeIds) : null;
+    const eligibility = evaluateRouteEligibility(
+      allowed
+        ? { ...content, routes: content.routes.filter((r) => allowed.has(r.stableId)) }
+        : content,
+      directions,
+      scope,
+    ).map((entry) => {
       const route = content.routes.find((r) => r.stableId === entry.routeId) as LessonRoute;
       const missing = route.steps
         .filter((step) => step.directionId !== null && !targetAzimuths.has(step.directionId))
@@ -549,6 +579,8 @@ export class LessonService {
       content,
       scenario,
       observerLabel: observer?.displayLabel ?? '',
+      observerLatitudeDegrees: observer?.geodeticLatitudeDegrees ?? 0,
+      phaseId: phase?.phaseId ?? null,
       profileId: evaluation.profileId,
       artifactHashes: evaluation.artifactIdentities,
       directions,
@@ -575,6 +607,7 @@ export class LessonService {
     executionScope: ExecutionScope;
     learnerId: string;
     sessionPurpose: SessionPurposeV2;
+    phaseId?: string;
   }): Promise<LessonSessionV2> {
     const { datasetId, scenarioId, executionScope: scope } = request;
     const store = this.store();
@@ -588,7 +621,7 @@ export class LessonService {
         `${request.sessionPurpose} sessions require an approved evaluation protocol (BKT-005).`,
       );
     }
-    const context = this.prepare(datasetId, scenarioId, scope);
+    const context = this.prepare(datasetId, scenarioId, scope, request.phaseId ?? null);
     const data = context.registration.dataset;
     const route = context.route;
     if (!learningAccepted(data.learning, scope)) {
@@ -686,8 +719,15 @@ export class LessonService {
     datasetId: string;
     scenarioId: string;
     executionScope: ExecutionScope;
+    phaseId?: string;
   }): WalkthroughV2 {
-    const context = this.prepare(request.datasetId, request.scenarioId, request.executionScope);
+    const context = this.prepare(
+      request.datasetId,
+      request.scenarioId,
+      request.executionScope,
+      request.phaseId ?? null,
+    );
+    const fill = placeholderFiller(context);
     const handles = allocateHandles(this.allStarIds(context));
     const handle = (starId: string) => handles.handleOf.get(starId) as string;
     const enuOf = new Map<string, readonly number[]>([
@@ -742,6 +782,7 @@ export class LessonService {
             focusHandles: starIds.map(handle),
             focusEnu: [],
             compassRing: null,
+            motion: null,
             overlays: [
               { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
               figureNames(context, handles, culture, [figure], []),
@@ -760,6 +801,7 @@ export class LessonService {
             focusHandles: starIds.map(handle),
             focusEnu: [],
             compassRing: null,
+            motion: null,
             overlays: [figureNames(context, handles, culture, [], [star])],
           };
         }
@@ -778,6 +820,7 @@ export class LessonService {
             focusHandles: starIds.map(handle),
             focusEnu: [],
             compassRing: null,
+            motion: null,
             overlays: [outlineOf(pattern, handle)],
           };
         }
@@ -826,9 +869,55 @@ export class LessonService {
                   ? [horizonEnu(0)]
                   : [horizonEnu(0), horizonEnu(azimuth)],
             compassRing: target ? { qiblaAzimuthRadians: qiblaAzimuth } : null,
+            motion: null,
             overlays: [...(source ? [outlineOf(source, handle)] : []), ...(guide ? [guide] : [])],
           };
         }
+      } else if (focus.kind === 'SKY_MOTION') {
+        const pole = poleEnu(context.observerLatitudeDegrees);
+        const jadyHip = culture?.guidanceTarget?.hip;
+        const jady =
+          jadyHip === undefined ? undefined : culture?.stars.find((s) => s.hip === jadyHip);
+        const motion = SKY_MOTIONS[focus.motion];
+        if (focus.motion === 'POLE_TURNING' && jady)
+          starIds = [starIdOfHip(jady.hip)].filter((id) => enuOf.has(id));
+        built = {
+          title: { arabic: null, text: focus.title },
+          about: focus.motion === 'POLE_TURNING' ? (jady?.about ?? null) : null,
+          references:
+            focus.motion === 'POLE_TURNING' && jady ? references(jady.aboutSources, true) : [],
+          layerNote: null,
+          focusHandles: starIds.map(handle),
+          focusEnu:
+            focus.motion === 'GLOBE_TURNING'
+              ? [pole]
+              : focus.motion === 'RISING_EAST'
+                ? [altAzEnu(20, 90)]
+                : focus.motion === 'SETTING_WEST'
+                  ? [altAzEnu(20, 270)]
+                  : starIds.length > 0
+                    ? []
+                    : [pole],
+          compassRing: null,
+          motion: { kind: focus.motion, radiansPerSecond: motion },
+          // al-Jady is named while the sky turns, so the learner sees what stays put.
+          overlays:
+            (focus.motion === 'POLE_TURNING' || focus.motion === 'GLOBE_TURNING') && jady
+              ? [figureNames(context, handles, culture as ArabicSkyPayload, [], [jady])]
+              : [],
+        };
+      } else if (focus.kind === 'FOUR_DIRECTIONS') {
+        built = {
+          title: { arabic: null, text: focus.title },
+          about: null,
+          references: [],
+          layerNote: null,
+          focusHandles: [],
+          focusEnu: [altAzEnu(0, 0)],
+          compassRing: { qiblaAzimuthRadians: null },
+          motion: null,
+          overlays: [],
+        };
       } else if (focus.kind === 'DIRECTION') {
         const direction = directionsById.get(focus.directionId);
         const azimuth = direction ? context.targetAzimuths.get(direction.stableId) : undefined;
@@ -841,6 +930,7 @@ export class LessonService {
             focusHandles: [],
             focusEnu: [horizonEnu(azimuth)],
             compassRing: { qiblaAzimuthRadians: qiblaAzimuth },
+            motion: null,
             overlays: [],
           };
         }
@@ -854,7 +944,7 @@ export class LessonService {
         skipped.push(frame.frameId);
         continue;
       }
-      frames.push({ frameId: frame.frameId, instruction: frame.instruction, ...built });
+      frames.push({ frameId: frame.frameId, instruction: fill(frame.instruction), ...built });
     }
     const registration = context.registration;
     return {
@@ -867,6 +957,7 @@ export class LessonService {
         utc: context.scenario.utc,
       },
       observerLabel: context.observerLabel,
+      observerLatitudeDegrees: context.observerLatitudeDegrees,
       routeTitle: context.route.title,
       stars: skyStars(context, handles),
       figureLines: culture ? figureLines(context, handles, culture.figures) : [],
@@ -1437,3 +1528,95 @@ function guideOverlay(
 }
 
 export type { ScenarioPreset };
+
+const DEG_TEXT = (radians: number) => `${((radians * 180) / Math.PI).toFixed(1)}°`;
+
+/** Animation speeds: one turn of the sky in 24 s (globe, pole) or 40 s (horizon). */
+const SKY_MOTIONS = {
+  GLOBE_TURNING: (2 * Math.PI) / 24,
+  RISING_EAST: (2 * Math.PI) / 40,
+  SETTING_WEST: (2 * Math.PI) / 40,
+  POLE_TURNING: (2 * Math.PI) / 24,
+} as const;
+
+/** The north celestial pole as a unit east-north-up vector for a latitude (degrees). */
+function poleEnu(latitudeDegrees: number): [number, number, number] {
+  const phi = (latitudeDegrees * Math.PI) / 180;
+  return roundedEnu([0, Math.cos(phi), Math.sin(phi)]);
+}
+
+function altAzEnu(altitudeDegrees: number, azimuthDegrees: number): [number, number, number] {
+  const alt = (altitudeDegrees * Math.PI) / 180;
+  const az = (azimuthDegrees * Math.PI) / 180;
+  return roundedEnu([Math.cos(alt) * Math.sin(az), Math.cos(alt) * Math.cos(az), Math.sin(alt)]);
+}
+
+/**
+ * Fills a walkthrough instruction's placeholders for the scenario's own place and time
+ * (docs/LEARNING_PATH.md: relative, never regional).
+ */
+function placeholderFiller(context: SkyContext): (text: string) => string {
+  const latitude = context.observerLatitudeDegrees;
+  const latitudeText = `${Math.abs(latitude).toFixed(1)}° ${latitude >= 0 ? 'N' : 'S'}`;
+  const jadyHip = context.culture?.guidanceTarget?.hip ?? null;
+  const jadyStarId = jadyHip === null ? undefined : context.routeStarByHip.get(jadyHip);
+  const jadyEnu = jadyStarId === undefined ? undefined : context.directions.get(jadyStarId)?.enu;
+  const jadyAltitude = jadyEnu ? Math.asin(jadyEnu[2] as number) : null;
+  const pole = poleEnu(latitude);
+  const jadyPoleOffset = jadyEnu
+    ? Math.acos(
+        Math.min(
+          1,
+          (jadyEnu[0] as number) * pole[0] +
+            (jadyEnu[1] as number) * pole[1] +
+            (jadyEnu[2] as number) * pole[2],
+        ),
+      )
+    : null;
+  const jadyNote =
+    jadyAltitude === null || jadyAltitude < 0
+      ? 'From here al-Jady is below the horizon, so this way of finding north cannot be used.'
+      : jadyAltitude < (10 * Math.PI) / 180
+        ? 'That is low, so haze, trees or buildings can hide it. The next phases teach bright figures that lead the eye to it.'
+        : 'On a clear night it is easy to see, and the next phases teach figures that lead the eye to it as well.';
+  // The helper figures are the first patterns of the last phase's routes (the whole way).
+  const lastPhase = context.content.learningPath[context.content.learningPath.length - 1];
+  const helpers = (lastPhase?.routeIds ?? [])
+    .map((id) => context.content.routes.find((r) => r.stableId === id))
+    .map((route) => route?.steps.find((s) => s.taskKind === 'IDENTIFY_PATTERN_MEMBER')?.patternId)
+    .map((id) => context.content.patterns.find((p) => p.stableId === id))
+    .filter((p): p is SkyPattern => p !== undefined)
+    .map((pattern) => {
+      const ups = pattern.memberStarIds.map((id) => context.directions.get(id)?.enu[2] ?? -1);
+      const name =
+        pattern.labels.find((l) => l.transliteration !== null)?.transliteration ?? pattern.stableId;
+      return { name, up: ups.every((z) => z > 0) };
+    });
+  const up = helpers.filter((h) => h.up).map((h) => h.name);
+  const down = helpers.filter((h) => !h.up).map((h) => h.name);
+  const helpersTonight =
+    helpers.length === 0
+      ? ''
+      : up.length === 0
+        ? `At this time at ${context.observerLabel}, neither ${down.join(' nor ')} is fully above the horizon.`
+        : down.length === 0
+          ? `At this time at ${context.observerLabel}, ${up.join(' and ')} are both above the horizon.`
+          : `At this time at ${context.observerLabel}, ${up.join(' and ')} is above the horizon and ${down.join(' and ')} is below it: they take turns on opposite sides of al-Jady.`;
+  const qibla = context.content.directions.find(
+    (d) => d.definition.kind === 'QIBLA_SPHERICAL_INITIAL_BEARING',
+  );
+  const qiblaAzimuth = qibla ? context.targetAzimuths.get(qibla.stableId) : undefined;
+  const values: Record<string, string> = {
+    place: context.observerLabel,
+    latitude: latitudeText,
+    jadyAltitude: jadyAltitude === null ? 'an unknown height' : DEG_TEXT(jadyAltitude),
+    jadyPoleOffset: jadyPoleOffset === null ? 'a small angle' : DEG_TEXT(jadyPoleOffset),
+    jadyNote,
+    helpersTonight,
+    qiblaBearing: qiblaAzimuth === undefined ? 'a fixed angle' : degreesMinutes(qiblaAzimuth),
+    qiblaWestOfNorth:
+      qiblaAzimuth === undefined ? 'a fixed angle' : degreesMinutes(2 * Math.PI - qiblaAzimuth),
+  };
+  return (text) =>
+    text.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match).replace(/\s+$/, '');
+}

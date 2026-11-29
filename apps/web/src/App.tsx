@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 
 import type {
   AccountUserV1,
+  LearningPhaseV2,
   LessonExecutionScope,
   LessonSessionV2,
+  ProgressV1,
   WalkthroughV2,
 } from '@ufuq/contracts';
 
@@ -14,17 +16,37 @@ import {
   createLesson,
   createWalkthrough,
   currentUser,
+  getProgress,
   listDatasets,
   logout,
 } from './api.js';
 import { ExplorerPage } from './explorer/ExplorerPage.js';
 import { LessonView } from './lesson/LessonView.js';
 import { WalkthroughView } from './lesson/WalkthroughView.js';
+import { scenarioForPractice } from './lesson/learning-path.js';
+
+/** How many times each phase has been started in this browser (to rotate its scenarios). */
+function practiceCount(phaseId: string): number {
+  try {
+    return Number(window.localStorage.getItem(`ufuq.practice.${phaseId}`) ?? '0') || 0;
+  } catch {
+    return 0;
+  }
+}
+function notePractice(phaseId: string, count: number) {
+  try {
+    window.localStorage.setItem(`ufuq.practice.${phaseId}`, String(count));
+  } catch {
+    // Storage may be unavailable (private mode); the rotation then restarts.
+  }
+}
 
 type Choice = {
   readonly datasetId: string;
   readonly scenarioId: string;
   readonly scope: LessonExecutionScope;
+  /** The learning-path phase, absent for a lesson on the chosen scenario. */
+  readonly phaseId?: string;
 };
 type Screen =
   | { readonly kind: 'SKY' }
@@ -48,6 +70,7 @@ export function App() {
   const [starting, setStarting] = useState(false);
   const [lastChoice, setLastChoice] = useState<Choice | null>(null);
   const [checked, setChecked] = useState(false);
+  const [progress, setProgress] = useState<ProgressV1 | null>(null);
 
   useEffect(() => {
     void currentUser().then((me) => {
@@ -69,9 +92,48 @@ export function App() {
   // learner is only for servers without a database.
   const learnerId = user?.learnerId ?? (accountsAvailable ? null : developmentLearner);
 
+  // The rings follow the account's mastery; refreshed whenever the sky page is shown.
+  useEffect(() => {
+    if (!user || screen.kind !== 'SKY') return;
+    let active = true;
+    getProgress()
+      .then((next) => active && setProgress(next))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user, screen.kind]);
+
+  const startPhase = (choice: {
+    readonly datasetId: string;
+    readonly scope: LessonExecutionScope;
+    readonly phase: LearningPhaseV2;
+  }) => {
+    const count = practiceCount(choice.phase.phaseId);
+    const scenarioId = scenarioForPractice(choice.phase, count);
+    if (!scenarioId) return;
+    notePractice(choice.phase.phaseId, count + 1);
+    setStarting(true);
+    startLesson({
+      datasetId: choice.datasetId,
+      scenarioId,
+      scope: choice.scope,
+      phaseId: choice.phase.phaseId,
+    })
+      .catch((caught: unknown) =>
+        window.alert(caught instanceof ApiError ? caught.message : 'The phase could not start.'),
+      )
+      .finally(() => setStarting(false));
+  };
+
   const startLesson = async (choice: Choice) => {
     setLastChoice(choice);
-    const walkthrough = await createWalkthrough(choice.datasetId, choice.scenarioId, choice.scope);
+    const walkthrough = await createWalkthrough(
+      choice.datasetId,
+      choice.scenarioId,
+      choice.scope,
+      choice.phaseId,
+    );
     setScreen({ kind: 'WALKTHROUGH', walkthrough, choice });
   };
 
@@ -84,6 +146,7 @@ export function App() {
         choice.scenarioId,
         choice.scope,
         learnerId,
+        choice.phaseId,
       );
       setScreen({ kind: 'LESSON', lesson });
     } catch (caught) {
@@ -146,6 +209,13 @@ export function App() {
           onStartLesson={startLesson}
           onRequireSignIn={() => setSigningIn(true)}
           accountSlot={accountSlot}
+          learningPath={{
+            skills: (user && progress?.skills) || [],
+            threshold: progress?.masteryThreshold ?? null,
+            signedIn: user !== null,
+            busy: starting,
+            onStartPhase: startPhase,
+          }}
         />
         {checked && accountsAvailable && screen.kind === 'SKY' && !user && (
           <aside className="signin-callout" aria-label="Account">
