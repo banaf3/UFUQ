@@ -9,11 +9,17 @@
 //   node scripts/dev/mysql-local.mjs status
 //   node scripts/dev/mysql-local.mjs stop
 //   node scripts/dev/mysql-local.mjs url      # print the env assignment for UFUQ_MYSQL_URL
+//   node scripts/dev/mysql-local.mjs repair   # server stopped: reset the users to ufuq-dev.json
+//
+// `repair` is for a data folder whose users no longer match ufuq-dev.json (access denied).
+// It keeps every table: MySQL runs an --init-file once at start-up that sets the root, app
+// and test passwords from ufuq-dev.json and recreates missing databases, users and grants.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
+import { URL } from 'node:url';
 
 const PORT = 3307;
 const home =
@@ -57,6 +63,35 @@ async function waitFor(state, seconds = 60) {
   return false;
 }
 
+/**
+ * The process ids in the data folder's pid files whose process is still alive. mysqld
+ * closes its port before it has released its files, so "not listening" is not "stopped":
+ * a second mysqld started in that moment shares the data folder and both misbehave.
+ */
+function runningServerPids() {
+  if (!existsSync(dataDir)) return [];
+  return readdirSync(dataDir)
+    .filter((name) => name.endsWith('.pid'))
+    .map((name) => Number.parseInt(readFileSync(join(dataDir, name), 'utf8'), 10))
+    .filter((pid) => {
+      if (!Number.isInteger(pid) || pid <= 0) return false;
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false; // a stale pid file left by a crash
+      }
+    });
+}
+
+async function waitForExit(seconds = 60) {
+  for (let i = 0; i < seconds * 4; i += 1) {
+    if (runningServerPids().length === 0) return true;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return false;
+}
+
 function client(sql, password) {
   const result = spawnSync(
     binary('mysql'),
@@ -74,6 +109,8 @@ function client(sql, password) {
 async function start() {
   if (await listening()) return console.log(`MySQL is already listening on 127.0.0.1:${PORT}.`);
   if (!existsSync(dataDir)) throw new Error('Not initialised: run `init` first.');
+  if (!(await waitForExit(30)))
+    throw new Error(`A mysqld process (${runningServerPids().join(', ')}) still holds ${dataDir}.`);
   const child = spawn(binary('mysqld'), serverArgs, {
     detached: true,
     stdio: 'ignore',
@@ -135,7 +172,62 @@ async function stop() {
   );
   if (result.status !== 0) throw new Error(result.stderr.trim());
   await waitFor(false);
+  if (!(await waitForExit())) throw new Error('mysqld closed its port but has not exited yet.');
   console.log('MySQL stopped.');
+}
+
+/** Resets the local users to the passwords in ufuq-dev.json, keeping all data. */
+async function repair() {
+  if (!existsSync(dataDir)) throw new Error('Not initialised: run `init` first.');
+  const config = JSON.parse(readFileSync(configFile, 'utf8'));
+  if (await listening()) {
+    try {
+      client('SELECT 1;', config.rootPassword);
+      return console.log('The server accepts ufuq-dev.json: nothing to repair.');
+    } catch {
+      throw new Error(
+        'MySQL is running with credentials that do not match ufuq-dev.json. Stop mysqld.exe ' +
+          '(Task Manager, or Stop-Process -Name mysqld), then run `repair` again.',
+      );
+    }
+  }
+  if (!(await waitForExit(30)))
+    throw new Error(`A mysqld process (${runningServerPids().join(', ')}) still holds ${dataDir}.`);
+  const password = (url) => decodeURIComponent(new URL(url).password);
+  const quote = (value) => `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const app = password(config.url);
+  const test = password(config.testUrl);
+  const initFile = join(home, 'repair-init.sql');
+  writeFileSync(
+    initFile,
+    [
+      `ALTER USER 'root'@'localhost' IDENTIFIED BY ${quote(config.rootPassword)};`,
+      'CREATE DATABASE IF NOT EXISTS ufuq CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;',
+      'CREATE DATABASE IF NOT EXISTS ufuq_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;',
+      `CREATE USER IF NOT EXISTS 'ufuq_app'@'localhost' IDENTIFIED BY ${quote(app)};`,
+      `ALTER USER 'ufuq_app'@'localhost' IDENTIFIED BY ${quote(app)};`,
+      `GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON ufuq.* TO 'ufuq_app'@'localhost';`,
+      `CREATE USER IF NOT EXISTS 'ufuq_test'@'localhost' IDENTIFIED BY ${quote(test)};`,
+      `ALTER USER 'ufuq_test'@'localhost' IDENTIFIED BY ${quote(test)};`,
+      `GRANT ALL PRIVILEGES ON ufuq_test.* TO 'ufuq_test'@'localhost';`,
+      '',
+    ].join('\n'),
+    { mode: 0o600 },
+  );
+  try {
+    const child = spawn(binary('mysqld'), [...serverArgs, `--init-file=${initFile}`], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.unref();
+    if (!(await waitFor(true))) throw new Error(`MySQL did not start; see ${logFile}.`);
+    client('SELECT 1;', config.rootPassword);
+  } finally {
+    // The passwords must not stay on disk outside ufuq-dev.json.
+    rmSync(initFile, { force: true });
+  }
+  console.log(`Repaired: the users match ufuq-dev.json; MySQL is running on 127.0.0.1:${PORT}.`);
 }
 
 const command = process.argv[2];
@@ -143,13 +235,16 @@ try {
   if (command === 'init') await init();
   else if (command === 'start') await start();
   else if (command === 'stop') await stop();
+  else if (command === 'repair') await repair();
   else if (command === 'status')
     console.log((await listening()) ? `Running on 127.0.0.1:${PORT}.` : 'Not running.');
   else if (command === 'url') {
     const { url, testUrl } = JSON.parse(readFileSync(configFile, 'utf8'));
     console.log(process.argv[3] === 'test' ? testUrl : url);
   } else {
-    console.error('Usage: node scripts/dev/mysql-local.mjs init|start|stop|status|url [test]');
+    console.error(
+      'Usage: node scripts/dev/mysql-local.mjs init|start|stop|status|repair|url [test]',
+    );
     process.exitCode = 2;
   }
 } catch (error) {
