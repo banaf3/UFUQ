@@ -144,6 +144,12 @@ and approval rules.
   switch even though `.gitattributes` requests LF. If Prettier flags files you did not
   edit, compare `git hash-object <file>` with `git rev-parse HEAD:<file>`; when they
   match, delete the file and `git checkout -- <file>` to restore LF.
+- The Claude desktop app is a packaged (MSIX) app: Windows redirects `%LOCALAPPDATA%` for
+  every program it starts (shell, node, mysqld) into
+  `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Local`, and the owner's own terminal does not
+  see those files. Keep shared local state under `%USERPROFILE%` (the local MySQL lives in
+  `%USERPROFILE%\.ufuq\mysql-8.4`). If a file under `%LOCALAPPDATA%` looks different from
+  what the owner reports, compare it with the package folder before changing anything.
 - No system Python is installed. The project oracle needs uv 0.11.32 and CPython
   3.14.6. Do not substitute an unpinned interpreter for evidence-bearing runs.
 - If a website refuses automated download, do not work around it. Give the owner the

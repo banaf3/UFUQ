@@ -114,7 +114,8 @@ star in the assessment that follows.
 
 - **Database:** MySQL 8.4.9 LTS (installed with winget on 2026-11-15, owner approved), InnoDB, utf8mb4, UTC.
   The local server is a user process on 127.0.0.1:3307 with its data outside the
-  repository (`npm run db:local -- init|start|stop|status|url`).
+  repository, in `%USERPROFILE%\.ufuq\mysql-8.4` since 2026-11-29
+  (`npm run db:local -- init|start|stop|status|url|repair|move-home`).
 - **Schema** (`apps/api/src/persistence/migrations.ts`, migration 1): the report's tables
   3-7 to 3-12 as `app_user`, `cognitive_skill`, `bkt_mastery_state`, `assessment_session`,
   `assessment_attempt` and `system_log`, plus `auth_session` and `schema_migration`.
