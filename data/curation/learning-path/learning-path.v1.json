@@ -2,6 +2,14 @@
   "curationType": "UFUQ_LEARNING_PATH_CURATION",
   "schemaVersion": 1,
   "note": "Six phases at UMPSA Pekan (Malaysia) keeping the five report KCs (KC-01..KC-05). Phase 1 watches the sky turn (unscored); phases 2 and 3 each teach one northern helper and one straight guide to al-Jady; phase 4 turns al-Jady into True North and adds bright backups for a learner facing the wrong way; phase 5 adds the Qibla; phase 6 combines everything in an unfamiliar sky.",
+  "skillLabelsNote": "Short learner-facing names for the five report skills on the phase rings. Each phase's ring has one segment per skill its assessment scores (validated against the route steps).",
+  "skillLabels": {
+    "KC-01": "Find Banāt Naʿsh",
+    "KC-02": "Find Dhāt al-Kursī",
+    "KC-03": "Find al-Jady",
+    "KC-04": "Face True North",
+    "KC-05": "Face the Qibla"
+  },
   "phases": [
     {
       "phaseId": "phase-1-turning-sky",
@@ -30,7 +38,7 @@
       "title": "Banāt Naʿsh",
       "goal": "Recognise Banāt Naʿsh and follow its two front stars to al-Jady.",
       "phaseKind": "SKILL",
-      "ringSkillIds": ["KC-01"],
+      "ringSkillIds": ["KC-01", "KC-03"],
       "routeIds": ["route-phase2-banat"],
       "scenarioIds": [
         "scenario-2026-03-15-night",
@@ -46,7 +54,7 @@
       "title": "Dhāt al-Kursī",
       "goal": "Recognise the zigzag of Dhāt al-Kursī and follow its strokes to al-Jady.",
       "phaseKind": "SKILL",
-      "ringSkillIds": ["KC-02"],
+      "ringSkillIds": ["KC-02", "KC-03"],
       "routeIds": ["route-phase3-dhat-al-kursi"],
       "scenarioIds": [
         "scenario-2025-09-10-evening",
@@ -83,7 +91,7 @@
       "title": "The Qibla",
       "goal": "Turn from True North to the Qibla for this place.",
       "phaseKind": "SKILL",
-      "ringSkillIds": ["KC-05"],
+      "ringSkillIds": ["KC-04", "KC-05"],
       "routeIds": ["route-phase5-qibla"],
       "scenarioIds": [
         "scenario-2025-09-10-evening",

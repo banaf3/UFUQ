@@ -2,9 +2,20 @@ import { useState } from 'react';
 
 import type { LearningPhaseV2 } from '@ufuq/contracts';
 
-import { nextPhase } from './learning-path.js';
+import {
+  nextPhase,
+  phaseRing,
+  type RingSegment,
+  segmentPath,
+  type SkillRecords,
+  STATUS_WORDS,
+} from './learning-path.js';
 
 const HIDDEN_KEY = 'ufuq.phases.hidden';
+/** Ring geometry in SVG units (viewBox 0 0 40 40). */
+const RING_RADIUS = 16;
+const RING_CENTRE = 20;
+const RING_GAP_DEGREES = 16;
 
 function initiallyOpen(): boolean {
   try {
@@ -14,17 +25,63 @@ function initiallyOpen(): boolean {
   }
 }
 
+/** What the rings show: the learner's skill records, finished orientation, skill names. */
+export interface PhaseRingData {
+  readonly records: SkillRecords;
+  readonly completedPhaseIds: ReadonlySet<string>;
+  readonly labels: Readonly<Record<string, string>>;
+  /** Shown under the legend, for example when progress is not kept. */
+  readonly note?: string | null;
+}
+
+const statusClass = (segment: RingSegment) =>
+  `seg-${segment.status.toLowerCase().replace('_', '-')}`;
+
+/**
+ * The phase ring: one segment per skill, clockwise from the top in the order of the
+ * phase's skill list. Status is shown by colour and by stroke (dashed thin, solid, solid
+ * thick), and named in each segment's tooltip and in the phase button's label.
+ */
+function PhaseRingIcon({
+  segments,
+  complete,
+  order,
+}: {
+  readonly segments: readonly RingSegment[];
+  readonly complete: boolean;
+  readonly order: number;
+}) {
+  return (
+    <svg className={`phase-ring${complete ? ' complete' : ''}`} viewBox="0 0 40 40">
+      {segments.map((segment, index) => (
+        <path
+          key={segment.key}
+          className={`ring-seg ${statusClass(segment)}`}
+          d={segmentPath(index, segments.length, RING_RADIUS, RING_CENTRE, RING_GAP_DEGREES)}
+        >
+          <title>{`${segment.label}: ${STATUS_WORDS[segment.status]}`}</title>
+        </path>
+      ))}
+      <text x="20" y="21" textAnchor="middle" dominantBaseline="middle" aria-hidden="true">
+        {complete ? '✓' : order}
+      </text>
+    </svg>
+  );
+}
+
 /**
  * The phases of the learning path (docs/LEARNING_PATH.md), shown beside the sky in the
- * explorer and while learning. It names the phases in order and marks the current one; it
- * shows no scores. It can be hidden (remembered on this device), and it offers the next
- * phase. Any phase can be opened; it starts with its taught walkthrough.
+ * explorer and while learning. Each phase has a ring with one segment per skill it
+ * assesses: not yet, finished, or mastered (no percentages). The list marks the current
+ * phase, can be hidden (remembered on this device) and offers the next phase. Any phase can
+ * be opened; it starts with its taught walkthrough.
  */
 export function LearningPathSidebar({
   phases,
   currentPhaseId = null,
   compact = false,
   busy,
+  rings,
   onStartPhase,
 }: {
   readonly phases: readonly LearningPhaseV2[];
@@ -33,6 +90,7 @@ export function LearningPathSidebar({
   /** While learning: titles only, beside the lesson. */
   readonly compact?: boolean;
   readonly busy: boolean;
+  readonly rings: PhaseRingData;
   readonly onStartPhase: (phase: LearningPhaseV2) => void;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
@@ -60,29 +118,69 @@ export function LearningPathSidebar({
         <ol>
           {ordered.map((phase) => {
             const current = phase.phaseId === currentPhaseId;
+            const ring = phaseRing(phase, rings.records, rings.completedPhaseIds, rings.labels);
+            const skills = ring.segments
+              .map((segment) => `${segment.label} ${STATUS_WORDS[segment.status]}`)
+              .join(', ');
             return (
               <li key={phase.phaseId}>
                 <button
                   type="button"
-                  className={`phase${current ? ' current' : ''}`}
+                  className={`phase${current ? ' current' : ''}${ring.complete ? ' complete' : ''}`}
                   disabled={busy}
                   title={phase.goal}
                   aria-current={current ? 'step' : undefined}
-                  aria-label={`Phase ${phase.order}: ${phase.title}${current ? ' (current)' : ''}`}
+                  aria-label={`Phase ${phase.order}: ${phase.title}${current ? ' (current)' : ''}. ${skills}.`}
                   onClick={() => onStartPhase(phase)}
                 >
-                  <span className="phase-number" aria-hidden="true">
-                    {phase.order}
-                  </span>
+                  <PhaseRingIcon
+                    segments={ring.segments}
+                    complete={ring.complete}
+                    order={phase.order}
+                  />
                   <span className="phase-text">
                     <span className="phase-title">{phase.title}</span>
                     {!compact && <span className="phase-goal">{phase.goal}</span>}
+                    {!compact && phase.ringSkillIds.length > 0 && (
+                      <span className="phase-skills" aria-hidden="true">
+                        {ring.segments.map((segment) => (
+                          <span
+                            key={segment.key}
+                            className={`phase-skill ${statusClass(segment)}`}
+                            title={`${segment.label}: ${STATUS_WORDS[segment.status]}`}
+                          >
+                            <span className="skill-mark" />
+                            {segment.label}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
+      )}
+      {open && (
+        <div className="ring-legend" aria-label="What the ring segments mean">
+          <span className="legend-item seg-not-yet">
+            <span className="skill-mark" />
+            Not yet
+          </span>
+          <span className="legend-item seg-finished">
+            <span className="skill-mark" />
+            Finished
+          </span>
+          <span className="legend-item seg-mastered">
+            <span className="skill-mark" />
+            Mastered
+          </span>
+          {!compact && (
+            <span className="legend-hint">One segment per skill, clockwise from the top.</span>
+          )}
+          {rings.note && <span className="legend-hint">{rings.note}</span>}
+        </div>
       )}
       {open && next && (
         <button

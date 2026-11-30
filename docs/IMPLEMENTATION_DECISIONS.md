@@ -809,7 +809,8 @@ Historical report/deviation/authority status remains in `governance/`.
   way), so earlier behaviour is kept. A phase opens a randomly chosen worked example. The
   phase list (explorer and, compact, beside every walkthrough and lesson) shows the phases
   in order and marks the current one, with no scores (owner request, 2026-11-29); it can be
-  hidden and offers the next phase. `ringSkillIds` remains the phase's skill list.
+  hidden and offers the next phase. `ringSkillIds` remains the phase's skill list. Since
+  2026-11-30 each phase has a segmented skill ring (below).
   - Phase 1 uses the new `SKY_MOTION` frames: an orthographic globe without ground turning
     about the pole, stars rising in the east and setting in the west, and the sky turning
     around al-Jady. The turning is a display rotation about the observer's pole axis
@@ -864,8 +865,19 @@ Historical report/deviation/authority status remains in `governance/`.
       straight down from the turning star) and `GUIDE_RAY` `minimumAltitudeRadians`
       (`RAY_TO_SOUTH_HORIZON.minimumAltitudeDegrees` = 8 for α Cru, where the line stays
       within about 11° of south; it reaches about 24° near rising or setting).
-    - The walkthrough shows the hours passed, pauses without resetting and offers "Back to
-      tonight". Phase 1 texts add how to tell rising from setting outdoors.
+    - The walkthrough pauses without resetting and offers "Back to tonight". Phase 1 texts
+      add how to tell rising from setting outdoors.
+  - **Phase rings and turning speed (2026-11-30, owner request).** The hours-passed label is
+    removed (its changing width moved the panel), and a Slow / Normal / Fast choice (0.5×,
+    1×, 2×) sets the turning speed, remembered on the device, Slow under reduced motion.
+    The phase list shows a segmented ring per phase: one segment per assessed skill (not
+    yet, finished = at least one correct answer, mastered = the server's threshold
+    decision), with named skills, tooltips, an accessible name and a legend, and no
+    percentages. `ringSkillIds` must now equal the skills of the phase's route steps (Phase
+    2 KC-01 + KC-03, Phase 3 KC-02 + KC-03, Phase 5 KC-04 + KC-05); the learning-path
+    curation adds `skillLabels` (`DatasetSummaryV2.skillLabels`), and
+    `SkillProgressV1.meetsMasteryThreshold` carries the server's decision.
+    [Phase rings](LEARNING_PATH.md#phase-rings)
       [Turning figures](LEARNING_PATH.md#turning-figures-and-nightly-paths)
   - Phase 1 is `phaseKind: 'ORIENTATION'` (no steps; its end opens the next phase and records
     completion through `POST /api/v2/phases/:phaseId/complete`, MySQL migration 2). It has

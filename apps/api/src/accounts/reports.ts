@@ -8,6 +8,7 @@ import {
   type ProgressV1,
   type SkillProgressV1,
 } from '@ufuq/contracts';
+import { classifyMasteryThreshold, type MasteryThresholdPolicy } from '@ufuq/tutoring-core';
 
 import { type Pool, type RowDataPacket } from '../persistence/mysql.js';
 import { publicUser } from './account-service.js';
@@ -19,6 +20,8 @@ export interface ReportContext {
   /** The current learning configuration's payload hash and threshold. */
   readonly configurationSha256: string | null;
   readonly masteryThreshold: number | null;
+  /** The threshold policy itself, so mastery is decided here with its comparison. */
+  readonly masteryThresholdPolicy?: MasteryThresholdPolicy | null;
 }
 
 export interface ReportStore {
@@ -76,6 +79,12 @@ export class MySqlReportStore implements ReportStore {
         masteryProbability:
           row.current_probability === null ? null : Number(row.current_probability),
         scaffoldState: row.scaffold_state ?? null,
+        meetsMasteryThreshold:
+          row.current_probability !== null &&
+          classifyMasteryThreshold(
+            Number(row.current_probability),
+            context.masteryThresholdPolicy ?? null,
+          ).status === 'MEETS_THRESHOLD',
         attempts: Number(row.attempts),
         correct: Number(row.correct),
         lastUpdated: iso(row.last_updated),

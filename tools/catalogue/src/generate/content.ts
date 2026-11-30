@@ -53,10 +53,13 @@ export function generateLessonContent(
     relationships: guidance.relationships,
     routes: routes.routes,
     scenarios: scenarios.scenarios,
-    learningPath: readCuration<{ phases: LessonContentPayload['learningPath'] }>(
-      root,
-      'data/curation/learning-path/learning-path.v1.json',
-    ).phases,
+    ...(() => {
+      const path = readCuration<{
+        phases: LessonContentPayload['learningPath'];
+        skillLabels: NonNullable<LessonContentPayload['skillLabels']>;
+      }>(root, 'data/curation/learning-path/learning-path.v1.json');
+      return { learningPath: path.phases, skillLabels: path.skillLabels };
+    })(),
   };
   const culture = readCuration<{
     figures: { figureId: string }[];
@@ -671,7 +674,7 @@ export function generateSyntheticTechnicalDataset(root: string): ArtifactEnvelop
         order: 1,
         title: 'Synthetic phase 1',
         goal: 'Synthetic technical goal.',
-        ringSkillIds: ['KC-02'],
+        ringSkillIds: ['KC-02', 'KC-03', 'KC-04', 'KC-05'],
         routeIds: ['synthetic-route-a'],
         scenarioIds: ['synthetic-scenario-a'],
       },
@@ -680,11 +683,18 @@ export function generateSyntheticTechnicalDataset(root: string): ArtifactEnvelop
         order: 2,
         title: 'Synthetic phase 2',
         goal: 'Synthetic technical goal: every route.',
-        ringSkillIds: ['KC-01', 'KC-02', 'KC-03'],
+        ringSkillIds: ['KC-01', 'KC-02', 'KC-03', 'KC-04', 'KC-05'],
         routeIds: ['synthetic-route-a', 'synthetic-route-b'],
         scenarioIds: ['synthetic-scenario-a', 'synthetic-scenario-b'],
       },
     ],
+    skillLabels: {
+      'KC-01': 'Synthetic skill 1',
+      'KC-02': 'Synthetic skill 2',
+      'KC-03': 'Synthetic skill 3',
+      'KC-04': 'Synthetic skill 4',
+      'KC-05': 'Synthetic skill 5',
+    },
   };
   const errors = validateLessonContent(content, new Set(SYNTHETIC_STARS.map(([id]) => id)));
   if (errors.length > 0) throw new Error(`Synthetic content is invalid:\n${errors.join('\n')}`);

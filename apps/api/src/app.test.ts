@@ -834,9 +834,11 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
     ]);
     expect(synthetic.learningPath[0]).toMatchObject({
       order: 1,
-      ringSkillIds: ['KC-02'],
+      // One ring segment per skill the phase's route assesses, each with a learner-facing name.
+      ringSkillIds: ['KC-02', 'KC-03', 'KC-04', 'KC-05'],
       scenarioIds: ['synthetic-scenario-a'],
     });
+    expect(synthetic.skillLabels).toMatchObject({ 'KC-02': 'Synthetic skill 2' });
     // Route ids stay on the server.
     expect(JSON.stringify(synthetic.learningPath)).not.toMatch(/routeIds|synthetic-route/);
   });
@@ -1033,6 +1035,7 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       const aprilCross = april.frames.find((f) => f.frameId === 'frame-shamarikh-south');
       expect(aprilCross?.instruction).toContain('starts above the horizon');
     },
+    30_000,
   );
 
   it.skipIf(!realAvailable)(

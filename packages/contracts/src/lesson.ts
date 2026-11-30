@@ -48,6 +48,8 @@ export interface DatasetSummaryV2 {
   readonly notice: string;
   /** The learning path (docs/LEARNING_PATH.md), in order; empty when the data has none. */
   readonly learningPath: readonly LearningPhaseV2[];
+  /** Short learner-facing names of the ring skills, by knowledge component. */
+  readonly skillLabels: Readonly<Record<string, string>>;
 }
 
 export type LearningPhaseKindV2 = 'ORIENTATION' | 'SKILL' | 'CAPSTONE';
@@ -59,7 +61,7 @@ export interface LearningPhaseV2 {
   readonly goal: string;
   /** ORIENTATION is completion-only (no scored BKT steps); SKILL and CAPSTONE are scored. */
   readonly phaseKind?: LearningPhaseKindV2;
-  /** The skills whose lowest mastery fills the phase's ring (empty for ORIENTATION). */
+  /** The skills the phase assesses, one ring segment each in ring order (empty for ORIENTATION). */
   readonly ringSkillIds: readonly KnowledgeComponentIdV2[];
   /** Number of distinct helper families needed for an unaided CAPSTONE pass (route IDs stay server-side). */
   readonly capstoneTargetCount?: number;

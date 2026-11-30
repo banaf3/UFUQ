@@ -102,8 +102,6 @@ export interface SkyCanvasProps {
   readonly className?: string;
   /** Animates the sky's daily turning; null or absent keeps the sky still. */
   readonly turn?: SkyTurn | null;
-  /** How far the sky has turned (rad, 0 to 2 pi), reported a few times a second. */
-  readonly onTurnElapsed?: (radians: number) => void;
 }
 
 const DEG = Math.PI / 180;
@@ -429,7 +427,6 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
       latest.current = props;
     });
     const lastReported = useRef(0);
-    const lastTurnReport = useRef(0);
     /** How far the sky has turned (rad) and its current rotation, outside React. */
     const turnState = useRef<{ elapsed: number; matrix: number[] | null }>({
       elapsed: 0,
@@ -439,7 +436,6 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
     useEffect(() => {
       // A new turn starts from tonight's sky.
       turnState.current = { elapsed: 0, matrix: null };
-      latest.current.onTurnElapsed?.(0);
       controller.requestFrame();
     }, [turnKey, controller]);
     const advanceTurn = useCallback((dt: number): readonly number[] | null => {
@@ -524,10 +520,6 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
 
         let tracing = false;
         const now = performance.now();
-        if (p.onTurnElapsed && now - lastTurnReport.current > 250) {
-          lastTurnReport.current = now;
-          p.onTurnElapsed(turnState.current.elapsed);
-        }
         const turned = turnState.current.matrix;
         const turnPoint = (direction: Vec3): Vec3 =>
           turned ? applyTurn(turned, direction) : direction;

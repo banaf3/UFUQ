@@ -93,7 +93,8 @@ async function moveCircleTo(page: Page, from: View, to: View): Promise<View> {
 
 /** A correct answer waits for the learner: the result card has a Next button. */
 async function next(page: Page, label = 'Next →') {
-  await page.getByRole('button', { name: label }).click();
+  // Exact: a phase button's label may say a skill is "finished".
+  await page.getByRole('button', { name: label, exact: true }).click();
 }
 
 async function confirmCircle(page: Page) {
@@ -250,7 +251,7 @@ test('the taught walkthrough traces the route frame by frame before the assessme
   await expect(page.getByTestId('support-level')).toContainText('Guided');
 });
 
-test('the phase list opens a phase, stays beside the lesson and offers the next phase', async ({
+test('the phase list shows skill rings, opens a phase, stays beside the lesson and offers the next phase', async ({
   page,
 }) => {
   await page.goto('/');
@@ -258,9 +259,21 @@ test('the phase list opens a phase, stays beside the lesson and offers the next 
   const path = page.getByRole('navigation', { name: 'Learning path' });
   await expect(path.getByRole('button', { name: /^Phase 1: Synthetic phase 1/ })).toBeVisible();
   await expect(path.getByRole('button', { name: /^Phase 2: Synthetic phase 2/ })).toBeVisible();
-  // The list shows the phases in order and no scores.
-  await expect(path.locator('.phase-number')).toHaveText(['1', '2']);
-  await expect(path.getByText(/%|mastery/)).toHaveCount(0);
+  // Each phase has a ring with one segment per skill it assesses, and no percentages.
+  await expect(path.locator('.phase-ring text')).toHaveText(['1', '2']);
+  await expect(path.locator('.phase').nth(0).locator('.ring-seg')).toHaveCount(4);
+  await expect(path.locator('.phase').nth(1).locator('.ring-seg')).toHaveCount(5);
+  await expect(path.locator('.ring-seg.seg-not-yet')).toHaveCount(9);
+  // Each skill is named under its phase, in ring order.
+  await expect(path.locator('.phase-skill', { hasText: 'Synthetic skill 5' })).toHaveCount(2);
+  await expect(path.locator('.phase').nth(0).locator('.phase-skill')).toHaveText([
+    'Synthetic skill 2',
+    'Synthetic skill 3',
+    'Synthetic skill 4',
+    'Synthetic skill 5',
+  ]);
+  await expect(path.getByText('Mastered', { exact: true })).toBeVisible();
+  await expect(path.getByText(/%/)).toHaveCount(0);
   await path.getByRole('button', { name: /^Phase 1:/ }).click();
   await expect(page.getByText('Learn the route')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Synthetic route A' })).toBeVisible();
@@ -269,14 +282,14 @@ test('the phase list opens a phase, stays beside the lesson and offers the next 
   // While learning, the list marks the current phase, can be hidden, and offers the next one.
   const beside = page.getByRole('navigation', { name: 'Learning path' });
   await expect(
-    beside.getByRole('button', { name: 'Phase 1: Synthetic phase 1 (current)' }),
+    beside.getByRole('button', { name: /^Phase 1: Synthetic phase 1 \(current\)\./ }),
   ).toBeVisible();
   await beside.getByRole('button', { name: 'Phases ‹' }).click();
   await expect(beside.locator('.phase')).toHaveCount(0);
   await beside.getByRole('button', { name: 'Phases ›' }).click();
   await beside.getByRole('button', { name: /^Next phase: Synthetic phase 2/ }).click();
   await expect(
-    beside.getByRole('button', { name: 'Phase 2: Synthetic phase 2 (current)' }),
+    beside.getByRole('button', { name: /^Phase 2: Synthetic phase 2 \(current\)\./ }),
   ).toBeVisible();
   await expect(page.getByText('Step 1 of', { exact: false })).toBeVisible();
 });

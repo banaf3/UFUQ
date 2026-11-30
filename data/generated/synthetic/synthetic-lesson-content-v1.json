@@ -97,7 +97,10 @@
         "order": 1,
         "phaseId": "synthetic-phase-1",
         "ringSkillIds": [
-          "KC-02"
+          "KC-02",
+          "KC-03",
+          "KC-04",
+          "KC-05"
         ],
         "routeIds": [
           "synthetic-route-a"
@@ -114,7 +117,9 @@
         "ringSkillIds": [
           "KC-01",
           "KC-02",
-          "KC-03"
+          "KC-03",
+          "KC-04",
+          "KC-05"
         ],
         "routeIds": [
           "synthetic-route-a",
@@ -654,11 +659,18 @@
         "utc": "2026-05-15T14:00:00Z"
       }
     ],
+    "skillLabels": {
+      "KC-01": "Synthetic skill 1",
+      "KC-02": "Synthetic skill 2",
+      "KC-03": "Synthetic skill 3",
+      "KC-04": "Synthetic skill 4",
+      "KC-05": "Synthetic skill 5"
+    },
     "starArtifact": {
       "artifactId": "synthetic-stars-v1",
       "payloadSha256": "ae026c34500415f3d5f850a4db80bb3d567a73cd4808c7b5f8c9db9a0cbb3709"
     }
   },
-  "payloadSha256": "d60f7db9ca9d35139dddebfcaa1213714339b2771996d03fb73b0b85a494b597",
+  "payloadSha256": "919a5d3094bb0525590d457e27a31b3465ee4007c7ed0f3a6a6b024b2b857d04",
   "schemaVersion": 1
 }

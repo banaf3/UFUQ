@@ -39,10 +39,10 @@
     {
       "approvalState": "REVIEW_REQUIRED",
       "artifactId": "lesson-content-v1",
-      "byteLength": 65344,
+      "byteLength": 65602,
       "path": "data/generated/lesson-content-v1.json",
-      "payloadSha256": "363ce9b8baa7aaafdfc582196382b45a478e17772ae121357c87c84786b88494",
-      "sha256": "a7aaf92ff57c30ac4e0268ea37421b9dcce38be5c73408f577b939ace6b61b1d",
+      "payloadSha256": "d3c9fc43a0002861a1cd5c44ce52830b3edc0cfd120e849da08af18df5ed228c",
+      "sha256": "6cd0742791777b66a8be00e934a64af5e4cd654872403b86d1379fbb66e95c57",
       "tracked": true
     },
     {
@@ -138,10 +138,10 @@
     {
       "approvalState": "APPROVED",
       "artifactId": "synthetic-lesson-content-v1",
-      "byteLength": 22621,
+      "byteLength": 22923,
       "path": "data/generated/synthetic/synthetic-lesson-content-v1.json",
-      "payloadSha256": "d60f7db9ca9d35139dddebfcaa1213714339b2771996d03fb73b0b85a494b597",
-      "sha256": "89fd8591f0035c3412a8fc82a6e8febb300e695bc813d97458d181a2c3099fe7",
+      "payloadSha256": "919a5d3094bb0525590d457e27a31b3465ee4007c7ed0f3a6a6b024b2b857d04",
+      "sha256": "ef7256231765303f7d1173d9c85ccc53b9bca9a77d461582fd0c79248c62ae01",
       "tracked": true
     },
     {

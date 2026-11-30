@@ -459,6 +459,11 @@ export class LessonService {
           ringSkillIds: phase.ringSkillIds,
           scenarioIds: phase.scenarioIds,
         })),
+        skillLabels: Object.fromEntries(
+          Object.entries(d.content.value?.skillLabels ?? {}).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string',
+          ),
+        ),
       };
     });
   }

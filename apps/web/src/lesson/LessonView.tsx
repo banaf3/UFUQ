@@ -78,9 +78,12 @@ export function LessonView({
   onExit,
   nextPhaseTitle = null,
   onNextPhase,
+  onAnswered,
 }: {
   lesson: LessonSessionV2;
   onExit: () => void;
+  /** Called with every scored answer (the phase rings follow the server's trace). */
+  onAnswered?: (result: StepFeedbackV2) => void;
   /** The phase after this lesson's phase, offered when the lesson is complete. */
   nextPhaseTitle?: string | null;
   onNextPhase?: () => void;
@@ -180,6 +183,7 @@ export function LessonView({
       setError(null);
       try {
         const result = await submitAnswer(lesson.lessonId, step.stepId, answer);
+        onAnswered?.(result);
         setFeedback((previous) => [result, ...previous]);
         setLatest(result);
         if (result.result === 'INCORRECT') {
@@ -206,7 +210,7 @@ export function LessonView({
         setBusy(false);
       }
     },
-    [busy, lesson.lessonId, step],
+    [busy, lesson.lessonId, step, onAnswered],
   );
 
   const goNext = () => {

@@ -326,6 +326,12 @@ describe('HTTP: accounts, lessons, progress and analytics (UC-101, UC-103, UC-10
       hintsShown: true,
     });
     expect(progress.body.skills).toHaveLength(5);
+    // The ring's "finished" and "mastered" come from the server's rows and threshold decision.
+    expect(
+      progress.body.skills.find(
+        (skill: { knowledgeComponentId: string }) => skill.knowledgeComponentId === 'KC-02',
+      ),
+    ).toMatchObject({ correct: 1, meetsMasteryThreshold: expect.any(Boolean) });
 
     expect((await agent.get('/api/v2/admin/analytics')).status).toBe(403);
     const done = await agent.post('/api/v2/phases/phase-1-turning-sky/complete').send({});
