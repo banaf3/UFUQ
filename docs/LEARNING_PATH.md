@@ -15,7 +15,21 @@ Each phase teaches one new idea, in the order a learner needs it outdoors. It st
 | 5. The Qibla | True North, then turn 292° 07′ clockwise (67° 53′ left of north). | True North (KC-04), then the Qibla (KC-05). |
 | 6. The whole way | A short review of whichever helper is up, or straight to the assessment. | Identify the helper that is up, reach al-Jady, face north, then the Qibla. |
 
-The phase list stays beside the sky while learning. It marks the current phase, can be hidden (remembered on the device), and offers the next phase. It shows no scores: mastery stays on the server, where it sets the support of the next assessment.
+The phase list stays beside the sky while learning. It marks the current phase, can be hidden (remembered on the device), and offers the next phase.
+
+### Phase rings
+
+Each phase has a ring around its number with **one segment per skill its assessment scores**, clockwise from the top in the order of the skill names listed under the phase (the validator requires the ring skills to be exactly the skills of the phase's route steps): Phase 2 has Find Banāt Naʿsh and Find al-Jady, Phase 3 Find Dhāt al-Kursī and Find al-Jady, Phase 4 Face True North, Phase 5 Face True North and Face the Qibla, Phase 6 all five. Phase 1, which has no assessment, has one segment that is finished once the walkthrough has been watched to the end.
+
+| Segment | Meaning | Drawn as |
+| --- | --- | --- |
+| Not yet | No correct answer for the skill yet | thin dashed grey |
+| Finished | At least one correct answer for the skill in an assessment | solid cyan |
+| Mastered | The server's BKT mastery is at or above the configured threshold (0.85) | thicker solid gold |
+
+When every segment is mastered (or Phase 1 has been watched) the number becomes a gold ✓. A mastered skill can fall back to finished after wrong answers, as BKT mastery falls. The rings show no percentages. Status is given by colour and by stroke together, each segment names its skill and status in a tooltip, and the phase button's accessible name lists every skill with its status (WCAG [1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html) and [1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast)). A legend sits under the list. The design follows the per-skill mastery icons of [Khan Academy](https://support.khanacademy.org/hc/en-us/articles/115002552631), reduced to three states.
+
+The mastered decision comes from the server (`meetsMasteryThreshold` in `/api/v2/progress`, and `masteryThresholdStatus` in each answer's trace). The rings follow each answer at once, and reload from the stored progress of a signed-in account; without accounts they last until the page is reloaded.
 
 ## The guide lines
 
@@ -37,7 +51,7 @@ A still picture suggests that a figure always sits where it was shown. Learners 
 - **Order.** Each helper's guide is first learnt on a still sky (one new idea at a time), then shown turning with its figure, so the learner sees that the same construction works at every hour the figure is up. The Phase 4 backups and Suhayl turn as well.
 - **The nightly path.** One bright star of the turning figure draws its path: a dotted circle around the pole that stays put while the star runs along it. Three fixed marks show **Rises here**, **Highest** and **Sets here**; the ground hides the part below the horizon, so the learner sees the figure disappear. The text gives the same facts from the scenario's own sky (`{pathRises}`, `{pathHighest}`, `{pathSets}`, `{pathHours}`, `{pathNow}`), for example that at Pekan Banāt Naʿsh rises in the north-north-east, is highest due north at about 32° and is up for about 13 hours of each turn.
 - **Guides that turn.** A guide keeps its whole length while the sky turns and is cut cleanly where it meets the horizon at each moment. A backup guide is drawn only at heights where it gives the direction: al-Naẓm's vertical while its star is above the horizon and at most 60° up, the Southern Cross ray while α Cru is at least 8° up.
-- **Time.** A label shows how many hours have passed ("Tonight", "5 hours later"). **Pause turning** holds the sky where it is, and **Back to tonight** starts again from the scenario's sky. The hint says that daylight hides the stars for part of each turn outdoors.
+- **Time and speed.** **Pause** holds the sky where it is, and **Back to tonight** starts again from the scenario's sky. A **Slow / Normal / Fast** choice sets the turning speed (half, once and twice the frame's speed; each button's tooltip gives the seconds per turn). The choice is kept across steps and visits, and starts at Slow when the system asks for reduced motion. The controls keep a fixed size, so nothing below them moves (the hours-passed label was removed for that reason, owner request 2026-11-30). The hint says that daylight hides the stars for part of each turn outdoors.
 - **Tips for outdoors** (Phase 1 and the turning frames): every star rises at the same point on the horizon each night and sets at the mirror point (one that rises due east sets due west); halfway between the rising and setting points is due north or due south, where the star is highest. To tell whether a low star is rising or setting, line it up with a rooftop or treetop and watch for a few minutes. The sky turns about 15° an hour, about one fist at arm's length every 40 minutes. A star rises about four minutes earlier each night, two hours a month, so the hours when a figure is up change through the year. The anwāʾ rest on the same idea: at dawn, as one mansion sets in the west, its watcher (*raqīb*) rises in the east (anwāʾ synthesis GK-11 and GK-12).
 
 Sources for the tips: [star compass: rising and setting points](https://www.sciencelearn.org.nz/resources/622-the-star-compass-kapehu-whetu) · [stars rise four minutes earlier each night](https://openstax.org/books/astronomy/pages/4-3-keeping-time) · [a fist at arm's length is about 10°](https://earthsky.org/astronomy-essentials/sky-measurements-degrees-arc-minutes-arc-seconds/) · [the Southern Cross circles the south pole](https://earthsky.org/sky-archive/signpost-of-southern-skies/) · [Plummer: planetarium learning of celestial motion](https://deepblue.lib.umich.edu/handle/2027.42/84389)

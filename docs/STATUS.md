@@ -2,6 +2,31 @@
 
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
+**2026-11-30 (phase skill rings, turning speed and a BKT check, IMP-026, owner request).**
+- The walkthrough's hours-passed label is gone (it moved the panel). A Slow / Normal / Fast
+  choice sets the turning speed; the controls keep a fixed size.
+- Each phase in the phase list has a ring with one segment per skill its assessment
+  scores: not yet (dashed grey), finished (cyan), mastered (gold, the server's threshold
+  decision). Skills are named under each phase, in tooltips and in the button's accessible
+  name; a legend explains the segments. Ring skills now equal the skills of the phase's
+  route steps (validated), with learner-facing `skillLabels`.
+- **BKT check:** the exact-rational oracle and the sensitivity evidence reproduce
+  byte-identically; on the review preview, two correct answers took al-Jady (KC-03) from
+  0.20 to 0.576 and 0.874 (meets 0.85), and two incorrect then three correct answers took
+  Banāt Naʿsh (KC-01) through 0.127, 0.116, 0.434, 0.798 and 0.952, each value equal to the
+  Table 3-14 equations by hand; the scaffold moved one level per answer as in Table 2-5.
+  Open for BKT-001: every scored attempt updates mastery, including a retry after an
+  incorrect answer's feedback (the report's reading); first-attempt-only evidence is the
+  usual BKT practice. Retries alone cannot reach the threshold with these parameters
+  (wrong-then-right pairs settle near 0.56).
+- **Verification (2026-11-30):** `npm run check` passed; `npm run test` 347/347;
+  `npm run build` and `exports:check` passed; `npm run data:generate -- --check`
+  byte-identical (21 artifacts); `npm run test:reference` 157/157;
+  `npm run evidence:bkt-sensitivity -- --check` and the BKT oracle (`--check` and its
+  unit tests) passed; `npm run test:e2e` 10/10 Chromium (ports 4183/4184);
+  `npm run test:integration` 9/9 on the local MySQL 8.4. Checked in the browser on a
+  private preview (4193/4194) with a test learner.
+
 **2026-11-30 (turning figures and nightly paths, IMP-026, owner request).**
 - Every frame where a figure's place matters now turns: the helper figures (after their
   guide is shown on a still sky), al-Naẓm, the Southern Cross of al-Shamārīkh and Suhayl.

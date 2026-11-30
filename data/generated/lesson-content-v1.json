@@ -149,7 +149,8 @@
         "phaseId": "phase-2-banat-nash",
         "phaseKind": "SKILL",
         "ringSkillIds": [
-          "KC-01"
+          "KC-01",
+          "KC-03"
         ],
         "routeIds": [
           "route-phase2-banat"
@@ -169,7 +170,8 @@
         "phaseId": "phase-3-dhat-al-kursi",
         "phaseKind": "SKILL",
         "ringSkillIds": [
-          "KC-02"
+          "KC-02",
+          "KC-03"
         ],
         "routeIds": [
           "route-phase3-dhat-al-kursi"
@@ -214,6 +216,7 @@
         "phaseId": "phase-5-qibla",
         "phaseKind": "SKILL",
         "ringSkillIds": [
+          "KC-04",
           "KC-05"
         ],
         "routeIds": [
@@ -1633,11 +1636,18 @@
         "utc": "2026-05-15T12:00:00Z"
       }
     ],
+    "skillLabels": {
+      "KC-01": "Find Banāt Naʿsh",
+      "KC-02": "Find Dhāt al-Kursī",
+      "KC-03": "Find al-Jady",
+      "KC-04": "Face True North",
+      "KC-05": "Face the Qibla"
+    },
     "starArtifact": {
       "artifactId": "route-stars-hipparcos1997-v1",
       "payloadSha256": "52c9bf424e30334c89ca082d87a22b34aae9f1640772e1f8ef33edc83b36231c"
     }
   },
-  "payloadSha256": "363ce9b8baa7aaafdfc582196382b45a478e17772ae121357c87c84786b88494",
+  "payloadSha256": "d3c9fc43a0002861a1cd5c44ce52830b3edc0cfd120e849da08af18df5ed228c",
   "schemaVersion": 1
 }

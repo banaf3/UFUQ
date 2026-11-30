@@ -341,7 +341,10 @@ export interface LearningPhase {
   readonly goal: string;
   /** ORIENTATION is completion-only (no scored BKT steps); SKILL and CAPSTONE are scored. */
   readonly phaseKind?: LearningPhaseKind;
-  /** The skills whose lowest mastery fills the phase's ring (empty for ORIENTATION). */
+  /**
+   * The skills the phase assesses, one ring segment each, in ring order (empty for
+   * ORIENTATION). They must be exactly the skills of the phase's route steps.
+   */
   readonly ringSkillIds: readonly KnowledgeComponentRef[];
   /** Candidate routes, in preference order; the first eligible one is used. */
   readonly routeIds: readonly string[];
@@ -414,6 +417,8 @@ export interface LessonContentPayload {
   readonly scenarios: readonly ScenarioPreset[];
   /** The phases of the learning path, in order (empty for content without one). */
   readonly learningPath: readonly LearningPhase[];
+  /** Short learner-facing names of the skills on the phase rings ("Find al-Jady"). */
+  readonly skillLabels?: Readonly<Partial<Record<KnowledgeComponentRef, string>>>;
 }
 
 /** Labels that must never be attached to the Cassiopeia-region helper (2D.1C guards). */
@@ -800,9 +805,25 @@ export function validateLessonContent(
       if (!routes.has(id)) errors.push(`${phase.phaseId} names an unknown route ${id}.`);
     for (const id of phase.scenarioIds)
       if (!scenarioIds.has(id)) errors.push(`${phase.phaseId} names an unknown scenario ${id}.`);
-    for (const id of phase.ringSkillIds)
+    for (const id of phase.ringSkillIds) {
       if (!KNOWLEDGE_COMPONENT_REFS.includes(id))
         errors.push(`${phase.phaseId} names an unknown skill ${id}.`);
+      if (!content.skillLabels?.[id]?.trim())
+        errors.push(`${phase.phaseId} ring skill ${id} has no skillLabels entry.`);
+    }
+    unique(phase.ringSkillIds, `${phase.phaseId} ring skill`);
+    // The ring shows exactly the skills the phase assesses: one segment per skill.
+    const assessed = new Set(
+      content.routes
+        .filter((route) => phase.routeIds.includes(route.stableId))
+        .flatMap((route) => route.steps.map((step) => step.knowledgeComponentId))
+        .filter((id): id is KnowledgeComponentRef => id !== null),
+    );
+    const ring = new Set<string>(phase.ringSkillIds);
+    if (assessed.size !== ring.size || [...assessed].some((id) => !ring.has(id)))
+      errors.push(
+        `${phase.phaseId} ring skills [${[...ring].join(', ')}] differ from the skills its routes assess [${[...assessed].join(', ')}].`,
+      );
   });
 
   for (const scenario of content.scenarios) {

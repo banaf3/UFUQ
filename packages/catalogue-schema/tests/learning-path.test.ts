@@ -48,6 +48,21 @@ describe('learning path validation (docs/LEARNING_PATH.md)', () => {
     );
   });
 
+  it('keeps each ring to exactly the skills its routes assess, each with a name', () => {
+    const [first, second] = synthetic.learningPath as [Phase, Phase];
+    const errors = check({
+      ...synthetic,
+      learningPath: [{ ...first, ringSkillIds: ['KC-02', 'KC-03', 'KC-04'] }, second],
+      skillLabels: { ...synthetic.skillLabels, 'KC-01': ' ' },
+    });
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        'synthetic-phase-1 ring skills [KC-02, KC-03, KC-04] differ from the skills its routes assess [KC-02, KC-03, KC-04, KC-05].',
+        'synthetic-phase-2 ring skill KC-01 has no skillLabels entry.',
+      ]),
+    );
+  });
+
   it('refuses a walkthrough placeholder the server cannot fill', () => {
     const [route] = synthetic.routes;
     const frame = route?.walkthrough[0];

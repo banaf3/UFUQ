@@ -35,6 +35,11 @@ export interface SkillProgressV1 {
   /** Null until the learner has a mastery row for the current configuration. */
   readonly masteryProbability: number | null;
   readonly scaffoldState: 'GUIDED' | 'FADING' | 'INDEPENDENT' | null;
+  /**
+   * The server's mastery decision: the configuration's threshold policy applied to the
+   * current mastery (false without a mastery row or a threshold policy).
+   */
+  readonly meetsMasteryThreshold: boolean;
   readonly attempts: number;
   readonly correct: number;
   readonly lastUpdated: string | null;

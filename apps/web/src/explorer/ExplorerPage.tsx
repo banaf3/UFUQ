@@ -31,7 +31,7 @@ import {
   type Vec3,
   type ViewState,
 } from '../sky/projection.js';
-import { LearningPathSidebar } from '../lesson/LearningPathSidebar.js';
+import { LearningPathSidebar, type PhaseRingData } from '../lesson/LearningPathSidebar.js';
 import { SkyCanvas, type SkyCanvasHandle } from '../sky/SkyCanvas.js';
 import {
   FIGURE_LABEL_ID,
@@ -134,6 +134,8 @@ export function ExplorerPage({
   /** The phase list beside the sky: the phase last opened, and how a phase is started. */
   readonly learningPath?: {
     readonly currentPhaseId: string | null;
+    /** The learner's records for the phase rings (skill names come from the dataset). */
+    readonly rings: Omit<PhaseRingData, 'labels'>;
     readonly busy: boolean;
     readonly onStartPhase: (choice: {
       readonly datasetId: string;
@@ -533,6 +535,7 @@ export function ExplorerPage({
           phases={dataset.learningPath}
           currentPhaseId={learningPath.currentPhaseId}
           busy={learningPath.busy || starting}
+          rings={{ ...learningPath.rings, labels: dataset.skillLabels }}
           onStartPhase={(phase) =>
             learnerId
               ? learningPath.onStartPhase({

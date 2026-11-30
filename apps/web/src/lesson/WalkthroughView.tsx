@@ -25,8 +25,26 @@ const INITIAL_VIEW: ViewState = {
 /** Lines start drawing once the camera has mostly arrived, then take this long. */
 const DRAW_DELAY_MS = 700;
 const DRAW_MS = 1400;
-/** One turn of the stars (a sidereal day) in hours. */
-const SIDEREAL_DAY_HOURS = 23.9345;
+/** Turning speeds the learner can choose, as multiples of the frame's own speed. */
+const TURN_SPEEDS = [
+  { id: 'slow', label: 'Slow', factor: 0.5 },
+  { id: 'normal', label: 'Normal', factor: 1 },
+  { id: 'fast', label: 'Fast', factor: 2 },
+] as const;
+type TurnSpeedId = (typeof TURN_SPEEDS)[number]['id'];
+const SPEED_KEY = 'ufuq.turn.speed';
+
+/** The remembered speed; Slow for a learner who asks the system for reduced motion. */
+function initialSpeed(): TurnSpeedId {
+  try {
+    const stored = window.localStorage.getItem(SPEED_KEY);
+    if (TURN_SPEEDS.some((speed) => speed.id === stored)) return stored as TurnSpeedId;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'slow';
+  } catch {
+    // Storage may be unavailable (private mode): use the default.
+  }
+  return 'normal';
+}
 
 const isGuideOverlay = (overlay: SkyOverlayV2) =>
   overlay.kind === 'GUIDE_ARC' ||
@@ -66,8 +84,8 @@ export function WalkthroughView({
   const [drawFrom, setDrawFrom] = useState(() => performance.now() + DRAW_DELAY_MS);
   const [heading, setHeading] = useState(INITIAL_VIEW.azimuth);
   const [paused, setPaused] = useState(false);
-  /** Whole hours the turning sky has moved on from tonight's sky, and restarts of it. */
-  const [hoursLater, setHoursLater] = useState(0);
+  /** The chosen turning speed (kept across frames and visits), and restarts of the turn. */
+  const [speed, setSpeed] = useState<TurnSpeedId>(initialSpeed);
   const [restarts, setRestarts] = useState(0);
   const [predictions, setPredictions] = useState<Record<string, number>>({});
   const canvas = useRef<SkyCanvasHandle>(null);
@@ -99,20 +117,22 @@ export function WalkthroughView({
   const motion = frame?.motion ?? null;
   // The globe view shows the whole star sphere from inside, without the ground.
   const globe = motion?.kind === 'GLOBE_TURNING';
-  // Pausing holds the sky where it has turned to; a new frame or a restart starts from
-  // tonight's sky again.
+  // Pausing holds the sky where it has turned to, and a new speed carries on from there; a
+  // new frame or a restart starts from tonight's sky again.
+  const factor = TURN_SPEEDS.find((option) => option.id === speed)?.factor ?? 1;
   const turn = useMemo<SkyTurn | null>(
     () =>
       motion
         ? {
             axis: poleAxis(walkthrough.observerLatitudeDegrees),
-            radiansPerSecond: paused ? 0 : motion.radiansPerSecond,
+            radiansPerSecond: paused ? 0 : motion.radiansPerSecond * factor,
             startKey: `${walkthrough.walkthroughId}:${frame?.frameId ?? ''}:${restarts}`,
           }
         : null,
     [
       motion,
       paused,
+      factor,
       walkthrough.observerLatitudeDegrees,
       walkthrough.walkthroughId,
       frame?.frameId,
@@ -161,7 +181,6 @@ export function WalkthroughView({
   const goTo = (i: number) => {
     setIndex(Math.max(0, Math.min(frames.length - 1, i)));
     setPaused(false);
-    setHoursLater(0);
     setDrawFrom(performance.now() + DRAW_DELAY_MS);
   };
 
@@ -257,9 +276,6 @@ export function WalkthroughView({
           showGround={!globe}
           showCardinals={!globe}
           turn={turn}
-          onTurnElapsed={(radians) =>
-            setHoursLater(Math.floor((radians / (2 * Math.PI)) * SIDEREAL_DAY_HOURS))
-          }
           onViewChange={(v) => setHeading(normalizeHeading(v.azimuth))}
           ariaLabel="Walkthrough sky"
         />
@@ -317,31 +333,45 @@ export function WalkthroughView({
               {motion && (
                 <button
                   type="button"
-                  className="secondary"
+                  className="secondary turn-toggle"
                   aria-pressed={paused}
                   onClick={() => setPaused((v) => !v)}
                 >
-                  {paused ? 'Resume turning' : 'Pause turning'}
+                  {paused ? '▶ Resume' : '❚❚ Pause'}
                 </button>
               )}
               {motion && (
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => {
-                    setRestarts((n) => n + 1);
-                    setHoursLater(0);
-                  }}
+                  onClick={() => setRestarts((n) => n + 1)}
                 >
                   Back to tonight
                 </button>
               )}
-              {motion && !globe && (
-                <span className="chip time-chip" aria-label="Time shown">
-                  {hoursLater === 0
-                    ? 'Tonight'
-                    : `${hoursLater} hour${hoursLater === 1 ? '' : 's'} later`}
-                </span>
+              {motion && (
+                <div className="speed-control" role="radiogroup" aria-label="Turning speed">
+                  {TURN_SPEEDS.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={speed === option.id}
+                      className={speed === option.id ? 'selected' : ''}
+                      title={`One whole turn in about ${Math.round((2 * Math.PI) / (motion.radiansPerSecond * option.factor))} seconds`}
+                      onClick={() => {
+                        setSpeed(option.id);
+                        try {
+                          window.localStorage.setItem(SPEED_KEY, option.id);
+                        } catch {
+                          // The choice still applies to this page.
+                        }
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
               )}
               {!motion && hasTraceOverlay && (
                 <button
@@ -355,9 +385,8 @@ export function WalkthroughView({
             </div>
             {motion && (
               <p className="hint">
-                {paused
-                  ? 'Turning paused. Drag to look around, or resume turning.'
-                  : `Time is sped up: a whole day of the sky's turning takes about ${Math.round((2 * Math.PI) / motion.radiansPerSecond)} seconds. Outdoors, daylight hides the stars for part of each turn.`}
+                Time is sped up: choose the speed, or pause and drag to look around. Outdoors,
+                daylight hides the stars for part of each turn.
               </p>
             )}
             {predict && (

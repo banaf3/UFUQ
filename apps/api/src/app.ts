@@ -151,6 +151,7 @@ export function createApp(options: AppOptions = {}): express.Express {
     return {
       configurationSha256: learning?.payloadSha256 ?? null,
       masteryThreshold: learning?.value?.masteryThreshold?.threshold ?? null,
+      masteryThresholdPolicy: learning?.value?.masteryThreshold ?? null,
     };
   };
   const signedIn = async (request: express.Request): Promise<UserRecord | null> =>

@@ -17,6 +17,7 @@ import {
   createLesson,
   createWalkthrough,
   currentUser,
+  getProgress,
   listDatasets,
   logout,
 } from './api.js';
@@ -24,7 +25,13 @@ import { ExplorerPage } from './explorer/ExplorerPage.js';
 import { LearningPathSidebar } from './lesson/LearningPathSidebar.js';
 import { LessonView } from './lesson/LessonView.js';
 import { WalkthroughView } from './lesson/WalkthroughView.js';
-import { nextPhase, scenarioForPractice } from './lesson/learning-path.js';
+import {
+  nextPhase,
+  scenarioForPractice,
+  type SkillRecords,
+  skillRecordsFromProgress,
+  withTrace,
+} from './lesson/learning-path.js';
 
 type Choice = {
   readonly datasetId: string;
@@ -33,6 +40,14 @@ type Choice = {
   /** The learning-path phase, absent for a lesson on the chosen scenario. */
   readonly phaseId?: string;
 };
+/** The phase-ring records of one learner (null owner: the development learner). */
+interface RingState {
+  readonly owner: string | null;
+  readonly records: SkillRecords;
+  readonly completedPhaseIds: ReadonlySet<string>;
+}
+const EMPTY_RINGS: RingState = { owner: null, records: new Map(), completedPhaseIds: new Set() };
+
 type Screen =
   | { readonly kind: 'SKY' }
   | { readonly kind: 'WALKTHROUGH'; readonly walkthrough: WalkthroughV2; readonly choice: Choice }
@@ -59,6 +74,10 @@ export function App() {
   const [comparing, setComparing] = useState(false);
   // Each opened lesson gets a fresh walkthrough (step 1); comparing skies keeps the step.
   const [opened, setOpened] = useState(0);
+  // The phase rings: per-skill records and watched orientation phases. A signed-in account
+  // reloads them from its stored progress; every answer updates them from its trace at once.
+  // The records belong to one learner: another account (or signing out) sees empty rings.
+  const [ringState, setRingState] = useState<RingState>(EMPTY_RINGS);
 
   useEffect(() => {
     void currentUser().then((me) => {
@@ -80,6 +99,45 @@ export function App() {
   // With accounts, lessons belong to the signed-in account; the in-memory development
   // learner is only for servers without a database.
   const learnerId = user?.learnerId ?? (accountsAvailable ? null : developmentLearner);
+
+  const ringOwner = user?.learnerId ?? null;
+  const ownRings = ringState.owner === ringOwner ? ringState : { ...EMPTY_RINGS, owner: ringOwner };
+  const updateRings = (change: (current: RingState) => Partial<RingState>) =>
+    setRingState((previous) => {
+      const current =
+        previous.owner === ringOwner ? previous : { ...EMPTY_RINGS, owner: ringOwner };
+      return { ...current, ...change(current) };
+    });
+
+  // The stored progress of a signed-in account, reloaded whenever the screen changes.
+  useEffect(() => {
+    if (!user) return undefined;
+    let active = true;
+    getProgress()
+      .then((progress) => {
+        if (!active) return;
+        setRingState({
+          owner: user.learnerId,
+          records: skillRecordsFromProgress(progress.skills),
+          completedPhaseIds: new Set(progress.completedPhaseIds ?? []),
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user, screen.kind]);
+
+  const rings = {
+    records: ownRings.records,
+    completedPhaseIds: ownRings.completedPhaseIds,
+    note:
+      accountsAvailable && !user
+        ? 'Sign in to keep your progress.'
+        : !accountsAvailable
+          ? 'Progress is kept only until the page is reloaded.'
+          : null,
+  };
 
   const startPhase = (choice: {
     readonly datasetId: string;
@@ -144,6 +202,11 @@ export function App() {
 
   /** The orientation phase has no assessment: record it as done, then go on. */
   const finishOrientation = async (choice: Choice) => {
+    const phaseId = choice.phaseId;
+    if (phaseId)
+      updateRings((current) => ({
+        completedPhaseIds: new Set([...current.completedPhaseIds, phaseId]),
+      }));
     if (choice.phaseId && learnerId) {
       try {
         await completePhase(choice.phaseId, user ? null : learnerId);
@@ -232,6 +295,7 @@ export function App() {
           accountSlot={accountSlot}
           learningPath={{
             currentPhaseId,
+            rings,
             busy: starting,
             onStartPhase: startPhase,
           }}
@@ -267,6 +331,10 @@ export function App() {
           onExit={() => setScreen({ kind: 'SKY' })}
           nextPhaseTitle={following?.title ?? null}
           onNextPhase={() => following && openPhase(screen.choice, following)}
+          onAnswered={(result) => {
+            const trace = result.trace;
+            if (trace) updateRings((current) => ({ records: withTrace(current.records, trace) }));
+          }}
         />
       )}
       {(screen.kind === 'WALKTHROUGH' || screen.kind === 'LESSON') && screen.choice.phaseId && (
@@ -275,6 +343,11 @@ export function App() {
           currentPhaseId={screen.choice.phaseId}
           compact
           busy={starting || comparing}
+          rings={{
+            ...rings,
+            labels:
+              datasets.find((d) => d.datasetId === screen.choice.datasetId)?.skillLabels ?? {},
+          }}
           onStartPhase={(phase) => openPhase(screen.choice, phase)}
         />
       )}
