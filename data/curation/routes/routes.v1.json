@@ -244,7 +244,7 @@
             "motion": "RISING_EAST",
             "title": "Stars rise in the east"
           },
-          "instruction": "Face east and watch stars climb above the horizon. Use Pause any time to inspect the sky."
+          "instruction": "Face east and watch stars climb above the horizon. Each star rises at the same point on the horizon every night. To tell a rising star outdoors, line it up with a rooftop or treetop and wait a few minutes: it climbs away from the edge. The sky turns about one fist held at arm’s length every 40 minutes. Use Pause any time to inspect the sky."
         },
         {
           "frameId": "frame-setting",
@@ -253,7 +253,7 @@
             "motion": "SETTING_WEST",
             "title": "and set in the west"
           },
-          "instruction": "Face west and watch stars sink below the horizon."
+          "instruction": "Face west and watch stars sink below the horizon. A star sets at the mirror of the point where it rose: one that rose in the north-east sets in the north-west, and one that rose due east sets due west. A setting star sinks toward a rooftop or treetop. The anwāʾ were built on this: at dawn, as one lunar mansion sets in the west, its watcher, al-raqīb, rises in the east."
         },
         {
           "frameId": "frame-globe",
@@ -338,22 +338,23 @@
           "instruction": "Find Banāt Naʿsh: four bright stars make the bier, and three daughters trail from one corner in a gentle curve."
         },
         {
-          "frameId": "frame-banat-turning",
-          "focus": {
-            "kind": "FIGURE_TURNING",
-            "figureId": "anwa-banat-nash-al-kubra",
-            "title": "Banāt Naʿsh turns around al-Jady",
-            "relationshipId": "guide-banat-to-jady"
-          },
-          "instruction": "Watch the night pass. Banāt Naʿsh circles al-Jady, standing up, lying on its side or sinking below the horizon, yet its two front stars keep pointing to al-Jady."
-        },
-        {
           "frameId": "frame-guide-to-jady",
           "focus": {
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-banat-to-jady"
           },
-          "instruction": "Take the two front stars of the bier, at the end away from the daughters. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap. The line reaches al-Jady, just above the north horizon."
+          "instruction": "Take the two front stars of the bier, at the end away from the daughters. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap. The line reaches al-Jady, just above the north horizon. Next you will watch this hold as the sky turns."
+        },
+        {
+          "frameId": "frame-banat-turning",
+          "focus": {
+            "kind": "FIGURE_TURNING",
+            "figureId": "anwa-banat-nash-al-kubra",
+            "title": "Banāt Naʿsh turns around al-Jady",
+            "relationshipId": "guide-banat-to-jady",
+            "pathHip": 54061
+          },
+          "instruction": "Now let the night pass. Banāt Naʿsh circles al-Jady: it rises in the {pathRises}, is highest {pathHighest} and sets in the {pathSets}. Here it is up for only about {pathHours} hours of each turn, so at some hours you cannot see it at all. Whenever it is up, standing, tilted or lying on its side, the same two front stars still point to al-Jady. The dotted curve is the path of the brighter front star. It rises about four minutes earlier each night, two hours a month, so the hours when it is up change through the year."
         },
         {
           "frameId": "frame-al-jady",
@@ -421,22 +422,23 @@
           "instruction": "Find Dhāt al-Kursī: five bright stars in a zigzag, shaped like a W or an M depending on the time of night."
         },
         {
-          "frameId": "frame-kursi-turning",
-          "focus": {
-            "kind": "FIGURE_TURNING",
-            "figureId": "anwa-al-kaff-al-khadib",
-            "title": "Dhāt al-Kursī turns around al-Jady",
-            "relationshipId": "guide-kaff-to-jady"
-          },
-          "instruction": "Watch the night pass. The zigzag circles al-Jady and turns from a W into an M and back, yet the same construction keeps leading to al-Jady."
-        },
-        {
           "frameId": "frame-guide-to-jady",
           "focus": {
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-kaff-to-jady"
           },
-          "instruction": "Extend the two outer strokes of the zigzag inward, past their inner stars, until they meet. From that meeting point draw a straight line through the middle star and keep going about five times that distance. The line reaches al-Jady, just above the north horizon."
+          "instruction": "Extend the two outer strokes of the zigzag inward, past their inner stars, until they meet. From that meeting point draw a straight line through the middle star and keep going about five times that distance. The line reaches al-Jady, just above the north horizon. Next you will watch this hold as the sky turns."
+        },
+        {
+          "frameId": "frame-kursi-turning",
+          "focus": {
+            "kind": "FIGURE_TURNING",
+            "figureId": "anwa-al-kaff-al-khadib",
+            "title": "Dhāt al-Kursī turns around al-Jady",
+            "relationshipId": "guide-kaff-to-jady",
+            "pathHip": 4427
+          },
+          "instruction": "Now let the night pass. The zigzag circles al-Jady: it rises in the {pathRises}, is highest {pathHighest} and sets in the {pathSets}, up for only about {pathHours} hours of each turn. It turns from a W into an M and back, yet the same construction keeps leading to al-Jady whenever the zigzag is up. The dotted curve is the path of the middle star. It rises about four minutes earlier each night, so the hours when it is up change through the year."
         },
         {
           "frameId": "frame-al-jady",
@@ -523,7 +525,7 @@
               "maximumAltitudeDegrees": 60
             }
           },
-          "instruction": "Facing the wrong way? Al-Naẓm, three bright stars in a short straight row, rises due east and sets due west. Tonight it is in the {equatorStarSide}. Look straight down from the end star that leads the row: that horizon point is due {equatorStarSide}. Turn a quarter circle to your {equatorStarTurn} to face north."
+          "instruction": "Facing the wrong way? Al-Naẓm, three bright stars in a short straight row, rises due east and sets due west, so its leading star crosses the whole sky and is up for about {pathHours} hours of each turn. While that star is low, look straight down from it. As it rises, that point is east, and north is a quarter turn to your left. As it sets, that point is west, and north is a quarter turn to your right. Higher up the line no longer helps, so it disappears. {pathNow}"
         },
         {
           "frameId": "frame-shamarikh-south",
@@ -534,18 +536,20 @@
               "kind": "RAY_TO_SOUTH_HORIZON",
               "fromHip": 61084,
               "throughHip": 60718,
-              "extensionRatio": 4.5
+              "extensionRatio": 4.5,
+              "minimumAltitudeDegrees": 8
             }
           },
-          "instruction": "Facing south? Look for the bright cross of four stars, part of al-Shamārīkh, low in the south. Follow its long bar from the orange star at its head through the brightest star at its foot, and keep going about four and a half bar lengths, down to the horizon. That point is south, so al-Jady and True North are straight behind you."
+          "instruction": "Facing south? Look for the bright cross of four stars, part of al-Shamārīkh. It circles a point just below the south horizon: it rises in the {pathRises}, stands upright and highest {pathHighest}, and sets in the {pathSets}, so it is up for only about {pathHours} hours of each turn. While it is clear of the horizon, follow its long bar from the orange head star through the bright foot star, about four and a half bar lengths, down to the horizon. Tilted left or right, the line still meets the horizon near south. Al-Jady and True North are straight behind you. Just after it rises and just before it sets the line is less exact, so it is hidden then. {pathNow}"
         },
         {
           "frameId": "frame-suhayl",
           "focus": {
             "kind": "CULTURE_STAR",
-            "hip": 30438
+            "hip": 30438,
+            "dailyPath": true
           },
-          "instruction": "Suhayl, the brightest star low in the south, always stays in the southern part of the sky here. If you can see it, turn around: al-Jady and the north are behind you."
+          "instruction": "Suhayl, the brightest star low in the south, rises in the {pathRises}, is highest {pathHighest} and sets in the {pathSets}. It stays in the southern part of the sky, but it is up for only about {pathHours} hours of each turn. Halfway between where it rises and where it sets is due south. If you can see it, al-Jady and the north are behind you. {pathNow}"
         }
       ],
       "steps": [

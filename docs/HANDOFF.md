@@ -1,18 +1,21 @@
 # Session handoff
 
 Read this first. Keep it short and current: replace, do not append history (history
-belongs in `docs/STATUS.md` and Git). Updated 2026-11-29.
+belongs in `docs/STATUS.md` and Git). Updated 2026-11-30.
 
 ## Current phase
 
-**Phase 5 learning path, accurate guides (2026-11-29, IMP-026), branch
-`feat/learning-path-clear-guides`.** Six phases at UMPSA Pekan keep the five report skills.
+**Phase 5 learning path, accurate guides and turning figures (2026-11-30, IMP-026), branch
+`feat/turning-figures-nightly-paths`.** Six phases at UMPSA Pekan keep the five report skills.
 [Learning path](LEARNING_PATH.md)
 - Every guide is one straight line from bright stars of this sky culture, checked on the
   Hipparcos rows. Banāt Naʿsh: Merak → Dubhe, 5.3 gaps, 1.9° from al-Jady. Dhāt al-Kursī:
   the two outer strokes meet, then one line runs through γ Cas, ending 0.7° from al-Jady.
   The γ Cephei line and the faint companion landmarks are gone.
-- Each helper phase shows its figure turning around al-Jady with its guide.
+- Wherever a figure's place matters the sky turns: each helper (after its guide is shown
+  still), al-Naẓm, the Southern Cross and Suhayl. A dotted nightly path marks where the
+  star rises, is highest and sets; the text gives the directions and hours up, and guides
+  hide at heights where they would mislead. [Turning figures](LEARNING_PATH.md#turning-figures-and-nightly-paths)
 - Phase 4 adds backups for a learner facing the wrong way: al-Naẓm → due east or west
   (1.2–4.2°), the cross of al-Shamārīkh → south (1.4–7.6°), and Suhayl.
 - The phase list shows no scores. It stays beside every walkthrough and lesson (it can be
@@ -94,124 +97,15 @@ validated (approvals pending); participant study NO; deployment NO.
 | BKT oracle (uv CPython 3.14.6) | `python -I tools/bkt-reference/bkt_reference.py --check`; `python -I -m unittest discover -s tools/bkt-reference/tests` |
 | Astronomy oracle | `tools/astronomy-reference` with uv 0.11.32 at `%USERPROFILE%\.local\uv-0.11.32\uv.exe` |
 
-## Last completed increment (2026-11-29)
+## Last completed increment (2026-11-30)
 
-Branch `feat/learning-path-clear-guides`: the previous session's uncommitted Stage A work
-(checkpoint commit), then the owner's revision: accurate guides from obvious stars only,
-the turning helpers, the Phase 4 backups and the phase list without scores. The real-sky
-regression checks every phase/night pair, including the frame order of the helper phases
-and the al-Naẓm and cross frames. The next content step is an Arabic/cultural and
-educational review of the walkthrough texts across the ten nights.
-
-- **Local MySQL: two copies of the data folder (found and fixed the same day).** The
-  Claude desktop app is a packaged Windows app, and Windows redirects `%LOCALAPPDATA%` for
-  everything it starts. Since 2026-11-15, agent sessions had therefore used a private
-  second database (`…\Packages\Claude_*\LocalCache\Local\UFUQ\mysql-8.4`) while the owner
-  used the real one. Both wanted port 3307, so whichever server ran first refused the
-  other side's passwords. That caused the "access denied" and the preview crash of
-  2026-11-29.
-  - **No owner data was lost.** The real database was checked read-only: 4 accounts, 20
-    sessions, 49 attempts. The rollback reported earlier happened only in the agent's copy,
-    now renamed `mysql-8.4.agent-copy-2026-11-29` (inside the package folder).
-  - The default data folder is now `%USERPROFILE%\.ufuq\mysql-8.4`
-    (`scripts/dev/mysql-home.mjs`), which Windows does not redirect. The old folder keeps
-    working, with a note, until the owner runs, **from their own terminal**,
-    `npm run db:local -- stop` and then `npm run db:local -- move-home`.
-  - `stop` and `start` wait for mysqld to exit (pid file), and `repair` resets the users
-    from `ufuq-dev.json`.
-  - `preview:review` now checks ports 4173/4174 first, stops with a hint when the database
-    refuses it, and stops the web server if the API exits.
-- **Housekeeping:** the stray untracked copy of the ufuq-reference skill in the canonical skills folder (a
-  Codex-worded duplicate of the Claude-only skill) was moved to
-  `local-reference/.workbench/moved-2026-11-29-agents-skill-ufuq-reference/`, so the
-  wrapper test passes. Python bytecode caches are now ignored.
-
-## Earlier increment (2026-11-15)
-
-Branch `feat/navigation-lessons-bkt-accounts` (owner request: lessons, report BKT, Qibla,
-PSM 2 EV1 readiness). See `PHASE4_LESSONS_ACCOUNTS_PERSISTENCE.md` for the full record,
-`IMPLEMENTATION_DECISIONS.md` IMP-012/014/015/016/017/023/024 for the decisions, and
-`.agent/execplans/phase-04-navigation-lessons-accounts.md` for the plan.
-
-Earlier the same day, on `main`: the five-star Cassiopeia figure was renamed Dhāt
-al-Kursī with teaching lines, and al-Nāqa and its parts were removed (owner requests).
-
-## Earlier increment (2026-11-05)
-
-**Latest (owner request): the five-star Cassiopeia figure is now named Dhāt al-Kursī (ذات الكرسي).**
-al-Kaff al-Khaḍīb stays as its alternative name. The change covers the sky figure, its card, the pattern record
-and the route text; ids (`anwa-al-kaff-al-khadib`, `route-kaff-to-jady-to-north`) are unchanged. Source: al-Ṣūfī,
-*Ṣuwar al-Kawākib* (Arabic Wikisource transcription of the Library of Congress scan), added as `AL-SUFI-KAWAKIB`.
-It describes a thirteen-star seated woman, so the five-star membership is recorded as a conflict. al-Nāqa was kept.
-Needs Arabic/cultural review; the quote is not yet checked against a page image.
-
-Branch `feat/anwa-names-and-card-navigation` (IMP-022) answered the owner's next review:
-
-- figure names centred in their figures when the middle is their own;
-- only guidance and bright figures named in wide views;
-- al-Jady in bold, from the new cited `guidanceTarget` curation field (contract
-  `sky.v2` gains `guidance` and `guidanceTarget`);
-- names clear of the compass letters;
-- cards with English letters first and References on request;
-- links inside a card zoom to their target, with "← Back" to the previous card and view.
-
-Before that, branch `fix/steady-sky-names` (IMP-022, steady names) answered the owner's report that
-names moved on selection and seemed to lag. Placement now remembers each name between
-frames (`apps/web/src/sky/label-placement.ts`, after MapLibre GL JS):
-
-- names fade in and out, and cross-fade when they must move;
-- a name leaving the screen scrolls away with the sky.
-
-On the real sky, name jumps fell:
-
-| Scenario | Before | After |
-| --- | --- | --- |
-| 120° pan | 155 | 11 |
-| Zoom from 110° to 40° | 74 | 0 |
-| Selecting figures | 10 | 0 |
-
-Before that, branch `fix/anwa-name-placement` (IMP-022, name placement) answered the
-owner's next review:
-
-- al-Jawzāʾ's name was hidden by al-Haqʿa's; a name that collides now moves to the
-  mirror place across its anchor, then beside it, then along the figure's lines;
-- figure names sit on their own lines, not at the centre of their stars (al-Thurayyā
-  al-Ṣūra no longer lands on al-Ḥamal);
-- compact figures (al-Thurayyā, al-Haqʿa) are placed first;
-- names inside a larger figure use the star-name size, in a slightly darker blue;
-- the owner's own colour and size edits (figure names rgb 159, 194, 241 at 16 px, grey
-  star names) are kept.
-
-Before that, branch `feat/anwa-compilation-lines-and-cards` (IMP-022) answered the owner's review of
-the anwāʾ sky:
-
-- the compilation's lines, unmodified with attribution, replace `UFUQ_TREE_V1`;
-- learner cards: an `about` paragraph and References only;
-- plain-letter transliteration, the Tajawal font, and blue names and lines that stop
-  short of the stars;
-- a second reading pass (34 compilation-only names confirmed, no search-only record
-  left) and `references/syntheses/anwa-general-knowledge.md` for the lessons.
-
-The authoring scripts `about-anwa.mjs` and `apply-about-and-lines.mjs` are private, in
-`local-reference/cultural-astronomy/derived/research-notes/anwa-authoring-2026-11-05/`.
-
-Before that, branch `feat/anwa-sky-culture` added the Arabic sky culture:
-
-- the curation `data/curation/sky-culture/arabic-anwa.v1.json`;
-- the generator `tools/catalogue/src/generate/arabic-sky.ts` and its tests;
-- `sky.v2` in the contracts, API and web;
-- the new star and figure cards;
-- the docs `ARABIC_SKY_CULTURE.md` and the relationship synthesis.
-
-The private research notes and authoring scripts are in
-`local-reference/cultural-astronomy/derived/research-notes/`.
-
-Earlier (2026-11-02):
-
-Branch `feat/sky-explorer` was merged into `main`. It added the sky explorer: sky source
-acquisition and artifacts, `SkyDisplayPolicyV1`, `/api/v2/sky`, the R3F planetarium
-renderer and explorer page, and lessons over the full sky (`SKY_EXPLORER.md`). Before
-that, `feat/phase-03-assessment-bkt` added Phase 3.
+Branch `feat/turning-figures-nightly-paths` (from `main` at the merged accurate guides):
+turning figures and nightly paths. Every frame where a figure's place matters turns, with a
+dotted nightly path and "Rises here", "Highest" and "Sets here" marks; guides stay exact
+while turning and hide at heights where they would mislead; the walkthrough shows the hours
+passed. The owner must restart `npm run preview:review` to see it. The next content step is
+still an Arabic/cultural and educational review of the walkthrough texts across the ten
+nights.
 
 ## Next justified step
 

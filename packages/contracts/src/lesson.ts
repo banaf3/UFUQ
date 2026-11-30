@@ -143,6 +143,8 @@ export type SkyOverlayV2 =
       readonly stepMarks: number;
       readonly layer: string;
       readonly explanation: string;
+      /** While the sky turns, the ray is drawn only while throughHandle is at least this high. */
+      readonly minimumAltitudeRadians?: number;
     }
   | {
       /**
@@ -179,6 +181,27 @@ export type SkyOverlayV2 =
       readonly layer: string;
       readonly explanation: string;
       readonly historicalContext: string | null;
+      /**
+       * While the sky turns, the vertical follows the star and is drawn only while the star
+       * is above the horizon and no higher than this (a backup that holds only when low).
+       */
+      readonly maximumAltitudeRadians?: number;
+    }
+  | {
+      /**
+       * The nightly path of one star as the sky turns: the circle it travels around the
+       * pole, where it rises, where it is highest and where it sets. It stays put while the
+       * sky turns, so the turning star runs along it. Azimuths are null when the star never
+       * crosses the horizon.
+       */
+      readonly kind: 'DAILY_PATH';
+      readonly handle: string;
+      /** The turning axis (the north celestial pole) as a unit east, north, up vector. */
+      readonly axisEnu: readonly [number, number, number];
+      readonly risingAzimuthRadians: number | null;
+      readonly settingAzimuthRadians: number | null;
+      /** Where the path is highest (on the north-south line), unit east, north, up. */
+      readonly highestEnu: readonly [number, number, number];
     }
   | {
       readonly kind: 'STAR_LABEL';
@@ -318,7 +341,10 @@ export interface CreateWalkthroughRequestV2 {
   readonly phaseId?: string;
 }
 
-/** The sky's daily turning, animated in a walkthrough frame (phase 1). */
+/**
+ * The sky's daily turning, animated in a walkthrough frame: phase 1, and every frame where
+ * a figure's place changes through the night (POLE_TURNING).
+ */
 export interface SkyMotionV2 {
   readonly kind: 'GLOBE_TURNING' | 'RISING_EAST' | 'SETTING_WEST' | 'POLE_TURNING';
   /** How fast the animation turns the sky (one day takes 2 pi / this many seconds). */
@@ -349,7 +375,7 @@ export interface WalkthroughFrameV2 {
   readonly overlays: readonly SkyOverlayV2[];
   /** The compass ring on the horizon, with the Qibla marked when the place has one. */
   readonly compassRing: { readonly qiblaAzimuthRadians: number | null } | null;
-  /** The sky turning (phase 1), or null for a still sky. */
+  /** The sky turning, or null for a still sky. */
   readonly motion: SkyMotionV2 | null;
   /** Optional unscored predict-and-reveal prompt (orientation / helper check). */
   readonly predict?: WalkthroughPredictV2 | null;

@@ -863,7 +863,33 @@ export class LessonService {
         }
       } else if (focus.kind === 'CULTURE_STAR' && culture) {
         const star = culture.stars.find((s) => s.hip === focus.hip);
-        if (star) {
+        const starEnu = star ? enuOf.get(starIdOfHip(star.hip)) : undefined;
+        if (star && focus.dailyPath && starEnu) {
+          // A marker star turning along its nightly path: where it rises, is highest and
+          // sets. It may start below the horizon; the turning sky brings it up.
+          const path = nightlyPath(starEnu, context.observerLatitudeDegrees);
+          const id = starIdOfHip(star.hip);
+          frameText = fillPathText(frame.instruction, path);
+          built = {
+            title: { arabic: star.arabic, text: star.transliteration },
+            about: star.about,
+            references: references(star.aboutSources, true),
+            layerNote: null,
+            focusHandles: [],
+            focusEnu: [
+              path.highestEnu,
+              ...[path.risingAzimuthRadians, path.settingAzimuthRadians]
+                .filter((azimuth): azimuth is number => azimuth !== null)
+                .map(horizonEnu),
+            ],
+            compassRing: { qiblaAzimuthRadians: null },
+            motion: { kind: 'POLE_TURNING', radiansPerSecond: SKY_MOTIONS.POLE_TURNING },
+            overlays: [
+              figureNames(context, handles, culture, [], [star]),
+              dailyPathOverlay(handle(id), path),
+            ],
+          };
+        } else if (star) {
           starIds = [starIdOfHip(star.hip)].filter((id) => enuOf.has(id));
           built = {
             title: { arabic: star.arabic, text: star.transliteration },
@@ -966,6 +992,11 @@ export class LessonService {
         if (figure && jady && !figure.omittedMembersNotInField?.length) {
           starIds = [...figure.members.map(starIdOfHip), starIdOfHip(jady.hip)];
           const guide = relationship ? guideOverlay(context, relationship, 'FULL', handle) : null;
+          const pathEnu =
+            focus.pathHip === undefined ? undefined : enuOf.get(starIdOfHip(focus.pathHip));
+          const path =
+            pathEnu === undefined ? null : nightlyPath(pathEnu, context.observerLatitudeDegrees);
+          if (path) frameText = fillPathText(frame.instruction, path);
           built = {
             title: { arabic: null, text: focus.title },
             about: null,
@@ -980,73 +1011,77 @@ export class LessonService {
             overlays: [
               { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
               figureNames(context, handles, culture, [figure], [jady]),
+              ...(path && focus.pathHip !== undefined
+                ? [dailyPathOverlay(handle(starIdOfHip(focus.pathHip)), path)]
+                : []),
               ...(guide ? [guide] : []),
             ],
           };
         }
       } else if (focus.kind === 'BACKUP_DIRECTION' && culture) {
         // Bright stars that recover a direction when the learner faces away from the north.
+        // The sky turns, so the learner sees where the figure rises and sets, and that its
+        // guide holds only while it is up (and, for each guide, only at useful heights).
         // Walkthrough only: display positions, never scored.
         const figure = culture.figures.find((f) => f.figureId === focus.figureId);
         const guide = focus.guide;
-        if (figure && !figure.omittedMembersNotInField?.length) {
-          let overlay: SkyOverlayV2 | null = null;
-          let side = '';
-          let guideAzimuth = Math.PI;
+        const guideIds =
+          guide.kind === 'VERTICAL_FROM_EQUATOR_STAR'
+            ? [starIdOfHip(guide.hip)]
+            : [starIdOfHip(guide.fromHip), starIdOfHip(guide.throughHip)];
+        const pathId = guideIds[guideIds.length - 1] as string;
+        const pathEnu = enuOf.get(pathId);
+        if (figure && !figure.omittedMembersNotInField?.length && pathEnu) {
+          const path = nightlyPath(pathEnu, context.observerLatitudeDegrees);
+          let overlay: SkyOverlayV2;
+          let focusEnu: [number, number, number][];
           if (guide.kind === 'VERTICAL_FROM_EQUATOR_STAR') {
-            const id = starIdOfHip(guide.hip);
-            const enu = enuOf.get(id);
-            const altitude = enu ? (Math.asin(enu[2] as number) * 180) / Math.PI : -90;
-            if (enu && altitude > 0 && altitude <= guide.maximumAltitudeDegrees) {
-              side = (enu[0] as number) >= 0 ? 'east' : 'west';
-              guideAzimuth = Math.atan2(enu[0] as number, enu[1] as number);
-              overlay = {
-                kind: 'VERTICAL_TO_HORIZON',
-                relationshipId: frame.frameId,
-                fromHandle: handle(id),
-                layer: 'MODERN_PEDAGOGICAL',
-                explanation: '',
-                historicalContext: null,
-              };
-            }
+            overlay = {
+              kind: 'VERTICAL_TO_HORIZON',
+              relationshipId: frame.frameId,
+              fromHandle: handle(pathId),
+              layer: 'MODERN_PEDAGOGICAL',
+              explanation: '',
+              historicalContext: null,
+              maximumAltitudeRadians: (guide.maximumAltitudeDegrees * Math.PI) / 180,
+            };
+            // Face the side where the star is now, or the east where it will rise.
+            const west = path.upNow && (pathEnu[0] as number) < 0;
+            focusEnu = [
+              horizonEnu(west ? (3 * Math.PI) / 2 : Math.PI / 2),
+              altAzEnu(35, west ? 270 : 90),
+            ];
           } else {
             overlay = {
               kind: 'GUIDE_RAY',
               relationshipId: frame.frameId,
-              fromHandle: handle(starIdOfHip(guide.fromHip)),
-              throughHandle: handle(starIdOfHip(guide.throughHip)),
+              fromHandle: handle(guideIds[0] as string),
+              throughHandle: handle(pathId),
               extensionRatio: guide.extensionRatio,
               stepMarks: 0,
               layer: 'MODERN_PEDAGOGICAL',
               explanation: '',
+              minimumAltitudeRadians: (guide.minimumAltitudeDegrees * Math.PI) / 180,
             };
+            focusEnu = [horizonEnu(Math.PI), path.highestEnu];
           }
-          if (overlay) {
-            // Only the guide's own stars must be up; the rest of the figure may be cut by the horizon.
-            starIds =
-              guide.kind === 'VERTICAL_FROM_EQUATOR_STAR'
-                ? [starIdOfHip(guide.hip)]
-                : [starIdOfHip(guide.fromHip), starIdOfHip(guide.throughHip)];
-            frameText = frame.instruction
-              .replaceAll('{equatorStarSide}', side)
-              .replaceAll('{equatorStarTurn}', side === 'east' ? 'left' : 'right');
-            built = {
-              title: { arabic: figure.arabic, text: figure.transliteration },
-              about: figure.about,
-              references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
-              layerNote: null,
-              focusHandles: starIds.map(handle),
-              // Frame the stars together with the horizon point the guide reaches.
-              focusEnu: [horizonEnu(guideAzimuth)],
-              compassRing: { qiblaAzimuthRadians: null },
-              motion: null,
-              overlays: [
-                { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
-                figureNames(context, handles, culture, [figure], []),
-                overlay,
-              ],
-            };
-          }
+          frameText = fillPathText(frame.instruction, path);
+          built = {
+            title: { arabic: figure.arabic, text: figure.transliteration },
+            about: figure.about,
+            references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
+            layerNote: null,
+            focusHandles: [],
+            focusEnu,
+            compassRing: { qiblaAzimuthRadians: null },
+            motion: { kind: 'POLE_TURNING', radiansPerSecond: SKY_MOTIONS.POLE_TURNING },
+            overlays: [
+              { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
+              figureNames(context, handles, culture, [figure], []),
+              dailyPathOverlay(handle(pathId), path),
+              overlay,
+            ],
+          };
         }
       } else if (focus.kind === 'SKY_MOTION') {
         const pole = poleEnu(context.observerLatitudeDegrees);
@@ -1814,6 +1849,136 @@ const SKY_MOTIONS = {
   SETTING_WEST: (2 * Math.PI) / 40,
   POLE_TURNING: (2 * Math.PI) / 24,
 } as const;
+
+/** The 16 compass points, from north clockwise, for the nightly-path text. */
+const COMPASS_POINTS = [
+  'north',
+  'north-north-east',
+  'north-east',
+  'east-north-east',
+  'east',
+  'east-south-east',
+  'south-east',
+  'south-south-east',
+  'south',
+  'south-south-west',
+  'south-west',
+  'west-south-west',
+  'west',
+  'west-north-west',
+  'north-west',
+  'north-north-west',
+] as const;
+
+const compassPoint = (azimuth: number): string =>
+  COMPASS_POINTS[Math.round(((azimuth * 180) / Math.PI / 22.5 + 16) % 16) % 16] as string;
+
+/** Length of one turn of the stars (a sidereal day) in hours. */
+const SIDEREAL_DAY_HOURS = 23.9345;
+
+/**
+ * The nightly path of a star as the sky turns about the pole: the circle it travels,
+ * where it crosses the geometric horizon (rising in the east half, setting in the west),
+ * its highest point on the north-south line and how long it is up. Display geometry only.
+ */
+export function nightlyPath(
+  enu: readonly number[],
+  latitudeDegrees: number,
+): {
+  axisEnu: [number, number, number];
+  risingAzimuthRadians: number | null;
+  settingAzimuthRadians: number | null;
+  highestEnu: [number, number, number];
+  hoursUp: number;
+  upNow: boolean;
+} {
+  const pole = poleEnu(latitudeDegrees);
+  const star: [number, number, number] = [enu[0] as number, enu[1] as number, enu[2] as number];
+  const along = star[0] * pole[0] + star[1] * pole[1] + star[2] * pole[2];
+  const r = star.map((v, k) => v - along * (pole[k] as number));
+  const q = [
+    pole[1] * (r[2] as number) - pole[2] * (r[1] as number),
+    pole[2] * (r[0] as number) - pole[0] * (r[2] as number),
+    pole[0] * (r[1] as number) - pole[1] * (r[0] as number),
+  ];
+  const at = (theta: number) =>
+    [0, 1, 2].map(
+      (k) =>
+        along * (pole[k] as number) +
+        (r[k] as number) * Math.cos(theta) +
+        (q[k] as number) * Math.sin(theta),
+    ) as [number, number, number];
+  // Height along the circle: along * pole_up + r_up cos(theta) + q_up sin(theta).
+  const centre = along * pole[2];
+  const swing = Math.hypot(r[2] as number, q[2] as number);
+  const top = Math.atan2(q[2] as number, r[2] as number);
+  const highestEnu = roundedEnu(at(top));
+  const upNow = star[2] > 0;
+  if (swing < 1e-12 || Math.abs(centre) >= swing) {
+    return {
+      axisEnu: pole,
+      risingAzimuthRadians: null,
+      settingAzimuthRadians: null,
+      highestEnu,
+      hoursUp: centre > 0 ? SIDEREAL_DAY_HOURS : 0,
+      upNow,
+    };
+  }
+  const half = Math.acos(-centre / swing);
+  const azimuthOf = (point: readonly number[]) => {
+    const azimuth = Math.atan2(point[0] as number, point[1] as number);
+    return azimuth < 0 ? azimuth + 2 * Math.PI : azimuth;
+  };
+  const crossings = [at(top + half), at(top - half)];
+  const rising = crossings.find((point) => point[0] > 0) ?? (crossings[0] as number[]);
+  const setting = crossings.find((point) => point !== rising) as number[];
+  return {
+    axisEnu: pole,
+    risingAzimuthRadians: azimuthOf(rising),
+    settingAzimuthRadians: azimuthOf(setting),
+    highestEnu,
+    hoursUp: (half / Math.PI) * SIDEREAL_DAY_HOURS,
+    upNow,
+  };
+}
+
+/** The nightly path of one star as an overlay. */
+function dailyPathOverlay(handle: string, path: ReturnType<typeof nightlyPath>): SkyOverlayV2 {
+  return {
+    kind: 'DAILY_PATH',
+    handle,
+    axisEnu: path.axisEnu,
+    risingAzimuthRadians: path.risingAzimuthRadians,
+    settingAzimuthRadians: path.settingAzimuthRadians,
+    highestEnu: path.highestEnu,
+  };
+}
+
+/** Fills the nightly-path placeholders of a frame instruction. */
+function fillPathText(text: string, path: ReturnType<typeof nightlyPath>): string {
+  const highest = Math.asin(path.highestEnu[2]);
+  const highestSide = path.highestEnu[1] >= 0 ? 'north' : 'south';
+  return text
+    .replaceAll(
+      '{pathRises}',
+      path.risingAzimuthRadians === null ? 'nowhere' : compassPoint(path.risingAzimuthRadians),
+    )
+    .replaceAll(
+      '{pathSets}',
+      path.settingAzimuthRadians === null ? 'nowhere' : compassPoint(path.settingAzimuthRadians),
+    )
+    .replaceAll(
+      '{pathHighest}',
+      `due ${highestSide}, about ${Math.round((highest * 180) / Math.PI)}° above the horizon`,
+    )
+    .replaceAll('{pathHours}', String(Math.round(path.hoursUp)))
+    .replaceAll(
+      '{pathNow}',
+      path.upNow
+        ? 'In this sky it starts above the horizon.'
+        : 'In this sky it starts below the horizon: watch for it to rise.',
+    );
+}
 
 /** The north celestial pole as a unit east-north-up vector for a latitude (degrees). */
 function poleEnu(latitudeDegrees: number): [number, number, number] {

@@ -25,6 +25,8 @@ const INITIAL_VIEW: ViewState = {
 /** Lines start drawing once the camera has mostly arrived, then take this long. */
 const DRAW_DELAY_MS = 700;
 const DRAW_MS = 1400;
+/** One turn of the stars (a sidereal day) in hours. */
+const SIDEREAL_DAY_HOURS = 23.9345;
 
 const isGuideOverlay = (overlay: SkyOverlayV2) =>
   overlay.kind === 'GUIDE_ARC' ||
@@ -64,6 +66,9 @@ export function WalkthroughView({
   const [drawFrom, setDrawFrom] = useState(() => performance.now() + DRAW_DELAY_MS);
   const [heading, setHeading] = useState(INITIAL_VIEW.azimuth);
   const [paused, setPaused] = useState(false);
+  /** Whole hours the turning sky has moved on from tonight's sky, and restarts of it. */
+  const [hoursLater, setHoursLater] = useState(0);
+  const [restarts, setRestarts] = useState(0);
   const [predictions, setPredictions] = useState<Record<string, number>>({});
   const canvas = useRef<SkyCanvasHandle>(null);
   const frames = walkthrough.frames;
@@ -94,15 +99,25 @@ export function WalkthroughView({
   const motion = frame?.motion ?? null;
   // The globe view shows the whole star sphere from inside, without the ground.
   const globe = motion?.kind === 'GLOBE_TURNING';
+  // Pausing holds the sky where it has turned to; a new frame or a restart starts from
+  // tonight's sky again.
   const turn = useMemo<SkyTurn | null>(
     () =>
-      motion && !paused
+      motion
         ? {
             axis: poleAxis(walkthrough.observerLatitudeDegrees),
-            radiansPerSecond: motion.radiansPerSecond,
+            radiansPerSecond: paused ? 0 : motion.radiansPerSecond,
+            startKey: `${walkthrough.walkthroughId}:${frame?.frameId ?? ''}:${restarts}`,
           }
         : null,
-    [motion, paused, walkthrough.observerLatitudeDegrees],
+    [
+      motion,
+      paused,
+      walkthrough.observerLatitudeDegrees,
+      walkthrough.walkthroughId,
+      frame?.frameId,
+      restarts,
+    ],
   );
 
   /** Points the camera at a frame (the turning globe, or the frame's stars or horizon). */
@@ -146,6 +161,7 @@ export function WalkthroughView({
   const goTo = (i: number) => {
     setIndex(Math.max(0, Math.min(frames.length - 1, i)));
     setPaused(false);
+    setHoursLater(0);
     setDrawFrom(performance.now() + DRAW_DELAY_MS);
   };
 
@@ -176,11 +192,14 @@ export function WalkthroughView({
       const rawOverlays = frames[i]?.overlays ?? [];
       const activeOverlays = current
         ? rawOverlays
-        : rawOverlays.filter((overlay) => !isGuideOverlay(overlay));
+        : rawOverlays.filter(
+            (overlay) => !isGuideOverlay(overlay) && overlay.kind !== 'DAILY_PATH',
+          );
+      const turning = frames[safeIndex]?.motion != null;
       const layer = overlayLayers(
         activeOverlays,
         (handle) => enuByHandle.get(handle),
-        current ? { drawFrom, drawMs: DRAW_MS } : { past: true },
+        current ? { drawFrom, drawMs: DRAW_MS, turning } : { past: true, turning },
       );
       lines.push(
         ...layer.lines.map((line) =>
@@ -238,6 +257,9 @@ export function WalkthroughView({
           showGround={!globe}
           showCardinals={!globe}
           turn={turn}
+          onTurnElapsed={(radians) =>
+            setHoursLater(Math.floor((radians / (2 * Math.PI)) * SIDEREAL_DAY_HOURS))
+          }
           onViewChange={(v) => setHeading(normalizeHeading(v.azimuth))}
           ariaLabel="Walkthrough sky"
         />
@@ -302,6 +324,25 @@ export function WalkthroughView({
                   {paused ? 'Resume turning' : 'Pause turning'}
                 </button>
               )}
+              {motion && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setRestarts((n) => n + 1);
+                    setHoursLater(0);
+                  }}
+                >
+                  Back to tonight
+                </button>
+              )}
+              {motion && !globe && (
+                <span className="chip time-chip" aria-label="Time shown">
+                  {hoursLater === 0
+                    ? 'Tonight'
+                    : `${hoursLater} hour${hoursLater === 1 ? '' : 's'} later`}
+                </span>
+              )}
               {!motion && hasTraceOverlay && (
                 <button
                   type="button"
@@ -316,7 +357,7 @@ export function WalkthroughView({
               <p className="hint">
                 {paused
                   ? 'Turning paused. Drag to look around, or resume turning.'
-                  : `Time is sped up: a whole day of the sky's turning takes about ${Math.round((2 * Math.PI) / motion.radiansPerSecond)} seconds.`}
+                  : `Time is sped up: a whole day of the sky's turning takes about ${Math.round((2 * Math.PI) / motion.radiansPerSecond)} seconds. Outdoors, daylight hides the stars for part of each turn.`}
               </p>
             )}
             {predict && (

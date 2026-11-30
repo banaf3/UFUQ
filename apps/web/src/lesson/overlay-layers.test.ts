@@ -170,6 +170,70 @@ describe('issued overlays on the lesson sky', () => {
     expect(altAz(ray.points.at(-1)!).altitude).toBeLessThan(altAz(w.mid!).altitude);
   });
 
+  it('draws a nightly path that stays put, with its rising, highest and setting marks', () => {
+    // A star on the celestial equator seen from the equator: the axis points north.
+    const layers = overlayLayers(
+      [
+        {
+          kind: 'DAILY_PATH',
+          handle: 'a',
+          axisEnu: [0, 1, 0],
+          risingAzimuthRadians: Math.PI / 2,
+          settingAzimuthRadians: (3 * Math.PI) / 2,
+          highestEnu: [0, 0, 1],
+        },
+      ],
+      () => [1, 0, 0],
+    );
+    const circle = layers.lines[0]!;
+    expect(circle.fixed).toBe(true);
+    // The whole circle through east, the zenith and west (and below the ground).
+    for (const [, n] of circle.points) expect(Math.abs(n)).toBeLessThan(1e-9);
+    expect(layers.labels.map((l) => l.text)).toEqual(['Rises here', 'Sets here', 'Highest']);
+    expect(layers.labels.every((l) => l.fixed)).toBe(true);
+    expect(altAz(layers.labels[0]!.direction).azimuth).toBeCloseTo(Math.PI / 2, 9);
+  });
+
+  it('keeps the whole guide ray while the sky turns, shown only while its star is high enough', () => {
+    const at = (altitude: number): Vec3 => [0, -Math.cos(altitude * DEG), Math.sin(altitude * DEG)];
+    const rayStars: Record<string, Vec3> = { head: at(20), foot: at(14) };
+    const ray: SkyOverlayV2 = {
+      kind: 'GUIDE_RAY',
+      relationshipId: 'frame-shamarikh-south',
+      fromHandle: 'head',
+      throughHandle: 'foot',
+      extensionRatio: 4.5,
+      stepMarks: 0,
+      layer: 'MODERN_PEDAGOGICAL',
+      explanation: '',
+      minimumAltitudeRadians: 8 * DEG,
+    };
+    const still = overlayLayers([ray], (h) => rayStars[h]);
+    const turning = overlayLayers([ray], (h) => rayStars[h], { turning: true });
+    // Still: cut at the horizon. Turning: the full 5.5 gaps, below the ground included.
+    expect(Math.min(...still.lines[0]!.points.map((p) => p[2]))).toBeGreaterThanOrEqual(0);
+    expect(altAz(turning.lines[0]!.points.at(-1)!).altitude / DEG).toBeCloseTo(20 - 6 * 5.5, 6);
+    expect(turning.lines[0]!.showWhile).toEqual({ anchor: rayStars.foot, minAltitude: 8 * DEG });
+  });
+
+  it('marks a backup vertical to follow its star and hide once it is high', () => {
+    const layers = overlayLayers(
+      [
+        {
+          kind: 'VERTICAL_TO_HORIZON',
+          relationshipId: 'frame-nazm-east-west',
+          fromHandle: 'c',
+          layer: 'MODERN_PEDAGOGICAL',
+          explanation: '',
+          historicalContext: null,
+          maximumAltitudeRadians: 60 * DEG,
+        },
+      ],
+      enuOf,
+    );
+    expect(layers.lines[0]?.vertical).toEqual({ maxAltitude: 60 * DEG });
+  });
+
   it('leaves out guides without an explanation from the side panel', () => {
     expect(
       guideTexts([
