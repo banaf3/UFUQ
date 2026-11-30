@@ -39,10 +39,10 @@
     {
       "approvalState": "REVIEW_REQUIRED",
       "artifactId": "lesson-content-v1",
-      "byteLength": 63179,
+      "byteLength": 65344,
       "path": "data/generated/lesson-content-v1.json",
-      "payloadSha256": "49e6c39a1ebcbcccfdf11ab67e1e74cfadaeaa033bdef32dc58d96c957457306",
-      "sha256": "aec523a71c07ebd7b1cfd44bed3fd5c0dcfd97b2c1fffe9c8ed038cbbf5fb23d",
+      "payloadSha256": "363ce9b8baa7aaafdfc582196382b45a478e17772ae121357c87c84786b88494",
+      "sha256": "a7aaf92ff57c30ac4e0268ea37421b9dcce38be5c73408f577b939ace6b61b1d",
       "tracked": true
     },
     {

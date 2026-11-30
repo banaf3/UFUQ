@@ -849,6 +849,24 @@ Historical report/deviation/authority status remains in `governance/`.
       walkthroughs (they remain in the explorer). Learner text no longer carries section
       numbers or notes about where a line comes from; guide frames are titled "From
       <figure> to al-Jady" and leave out the figure name already given.
+  - **Turning figures and nightly paths (2026-11-30, owner request).** Wherever a figure's
+    place matters the sky turns (`motion: POLE_TURNING`), so no position is taught as if it
+    held all night:
+    - Helper phases teach the guide on a still sky, then `FIGURE_TURNING` (with `pathHip`:
+      Dubhe, γ Cas). The Phase 4 `BACKUP_DIRECTION` frames and Suhayl (`CULTURE_STAR` with
+      `dailyPath`) turn and are no longer skipped when their star starts below the horizon.
+    - New `DAILY_PATH` overlay: the star's circle about the pole (fixed while the sky turns)
+      with server-computed rising and setting azimuths and highest point (`nightlyPath` in
+      `lesson-service.ts`). New placeholders `{pathRises}`, `{pathSets}`, `{pathHighest}`,
+      `{pathHours}`, `{pathNow}` replace `{equatorStarSide}`/`{equatorStarTurn}`.
+    - While turning, rays keep their whole length and the renderer cuts every line exactly
+      at the horizon. `VERTICAL_TO_HORIZON` may carry `maximumAltitudeRadians` (recomputed
+      straight down from the turning star) and `GUIDE_RAY` `minimumAltitudeRadians`
+      (`RAY_TO_SOUTH_HORIZON.minimumAltitudeDegrees` = 8 for α Cru, where the line stays
+      within about 11° of south; it reaches about 24° near rising or setting).
+    - The walkthrough shows the hours passed, pauses without resetting and offers "Back to
+      tonight". Phase 1 texts add how to tell rising from setting outdoors.
+      [Turning figures](LEARNING_PATH.md#turning-figures-and-nightly-paths)
   - Phase 1 is `phaseKind: 'ORIENTATION'` (no steps; its end opens the next phase and records
     completion through `POST /api/v2/phases/:phaseId/complete`, MySQL migration 2). It has
     Pause/Resume, Compare another time and two unscored predict-and-reveal prompts.

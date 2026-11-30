@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Vec3 } from './projection.js';
 import { applyTurn, poleAxis, turnMatrix } from './sky-turn.js';
+import { withHorizonCrossings } from './sky-types.js';
 
 const close = (a: readonly number[], b: readonly number[]) =>
   a.forEach((value, i) => expect(value).toBeCloseTo(b[i] as number, 9));
@@ -32,5 +33,20 @@ describe('the turning sky (phase 1)', () => {
       expect(applyTurn(m, [1, 0, 0])[2]).toBeGreaterThan(0);
       expect(applyTurn(m, [-1, 0, 0])[2]).toBeLessThan(0);
     }
+  });
+});
+
+describe('lines that cross the horizon as the sky turns', () => {
+  it('end exactly on the horizon between the last point above and the first below', () => {
+    const points: Vec3[] = [
+      [0, Math.cos(0.2), Math.sin(0.2)],
+      [0, Math.cos(-0.2), Math.sin(-0.2)],
+    ];
+    const crossed = withHorizonCrossings(points);
+    expect(crossed).toHaveLength(3);
+    expect(crossed[1]).toEqual([0, 1, 0]);
+    // A line wholly above the horizon is returned as it is.
+    const above = points.slice(0, 1);
+    expect(withHorizonCrossings(above)).toBe(above);
   });
 });

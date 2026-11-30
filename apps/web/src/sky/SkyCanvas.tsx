@@ -39,6 +39,7 @@ import {
   altAz,
   createProjector,
   directionFromAltAz,
+  greatCircle,
   type Projector,
   PROJECTIONS,
   type ProjectionId,
@@ -48,6 +49,7 @@ import {
 } from './projection.js';
 import { ViewController } from './view-controller.js';
 import { applyTurn, type SkyTurn, turnMatrix } from './sky-turn.js';
+
 import {
   FADE_RANGE_MAGNITUDES,
   FAINTEST_OPACITY,
@@ -63,6 +65,7 @@ import {
 } from './label-placement.js';
 import {
   partialPoints,
+  withHorizonCrossings,
   type SkyCanvasStar,
   type SkyLabel,
   type SkyLine,
@@ -97,8 +100,10 @@ export interface SkyCanvasProps {
   readonly onViewChange?: (view: ViewState) => void;
   readonly ariaLabel: string;
   readonly className?: string;
-  /** Animates the sky's daily turning (phase 1); null or absent keeps the sky still. */
+  /** Animates the sky's daily turning; null or absent keeps the sky still. */
   readonly turn?: SkyTurn | null;
+  /** How far the sky has turned (rad, 0 to 2 pi), reported a few times a second. */
+  readonly onTurnElapsed?: (radians: number) => void;
 }
 
 const DEG = Math.PI / 180;
@@ -424,15 +429,17 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
       latest.current = props;
     });
     const lastReported = useRef(0);
+    const lastTurnReport = useRef(0);
     /** How far the sky has turned (rad) and its current rotation, outside React. */
     const turnState = useRef<{ elapsed: number; matrix: number[] | null }>({
       elapsed: 0,
       matrix: null,
     });
-    const turnKey = props.turn ? `${props.turn.axis.join(',')}:${props.turn.radiansPerSecond}` : '';
+    const turnKey = props.turn ? `${props.turn.axis.join(',')}:${props.turn.startKey ?? ''}` : '';
     useEffect(() => {
       // A new turn starts from tonight's sky.
       turnState.current = { elapsed: 0, matrix: null };
+      latest.current.onTurnElapsed?.(0);
       controller.requestFrame();
     }, [turnKey, controller]);
     const advanceTurn = useCallback((dt: number): readonly number[] | null => {
@@ -517,12 +524,34 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
 
         let tracing = false;
         const now = performance.now();
+        if (p.onTurnElapsed && now - lastTurnReport.current > 250) {
+          lastTurnReport.current = now;
+          p.onTurnElapsed(turnState.current.elapsed);
+        }
         const turned = turnState.current.matrix;
         const turnPoint = (direction: Vec3): Vec3 =>
           turned ? applyTurn(turned, direction) : direction;
+        const altitudeOf = (direction: Vec3) => Math.asin(Math.max(-1, Math.min(1, direction[2])));
         for (const line of p.lines) {
+          if (line.showWhile) {
+            const altitude = altitudeOf(turnPoint(line.showWhile.anchor));
+            if (
+              altitude < (line.showWhile.minAltitude ?? -Math.PI) ||
+              altitude > (line.showWhile.maxAltitude ?? Math.PI)
+            )
+              continue;
+          }
           ctx.beginPath();
           let points = turned && !line.fixed ? line.points.map(turnPoint) : line.points;
+          if (line.vertical && points[0]) {
+            // Straight down from where the star is now.
+            const star = points[0];
+            const altitude = altitudeOf(star);
+            if (altitude <= 0 || altitude > (line.vertical.maxAltitude ?? Math.PI)) continue;
+            const horizontal = Math.hypot(star[0], star[1]);
+            points = greatCircle(star, [star[0] / horizontal, star[1] / horizontal, 0]);
+          }
+          if (p.showGround) points = withHorizonCrossings(points);
           if (line.drawFrom !== undefined && line.drawMs !== undefined) {
             const fraction = (now - line.drawFrom) / Math.max(1, line.drawMs);
             if (fraction < 1) {

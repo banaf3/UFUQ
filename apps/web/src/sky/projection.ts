@@ -218,6 +218,8 @@ export function greatCircleRay(
   extensionRatio: number,
   stepMarks = 0,
   stepRadians = 1.5 * DEG,
+  /** False while the sky turns: the whole ray is kept and the ground hides what is below. */
+  clipAtHorizon = true,
 ): { readonly points: Vec3[]; readonly ticks: [Vec3, Vec3][]; readonly clippedAtHorizon: boolean } {
   const d = Math.max(
     -1,
@@ -238,7 +240,7 @@ export function greatCircleRay(
     const s = Math.sin(theta);
     return [c * from[0] + s * t[0], c * from[1] + s * t[1], c * from[2] + s * t[2]];
   };
-  if (from[2] < 0) return { points: [], ticks: [], clippedAtHorizon: true };
+  if (clipAtHorizon && from[2] < 0) return { points: [], ticks: [], clippedAtHorizon: true };
   const total = Math.min(Math.PI - 1e-4, omega * (1 + extensionRatio));
   const steps = Math.max(2, Math.ceil(total / stepRadians));
   const points: Vec3[] = [];
@@ -248,7 +250,7 @@ export function greatCircleRay(
   for (let i = 0; i <= steps; i += 1) {
     const theta = (total * i) / steps;
     const p = at(theta);
-    if (p[2] < 0) {
+    if (clipAtHorizon && p[2] < 0) {
       // Exact horizon crossing: from[2] * cos(theta) + t[2] * sin(theta) = 0.
       let cross = Math.atan2(-from[2], t[2]);
       while (cross < prevTheta - 1e-9) cross += Math.PI;
@@ -271,7 +273,7 @@ export function greatCircleRay(
     const theta = omega * (1 + k);
     if (theta > maxTheta + 1e-6) break;
     const c = at(theta);
-    if (c[2] < 0) break;
+    if (clipAtHorizon && c[2] < 0) break;
     // Unit tangent along the great circle at theta: dp/dtheta.
     const dir: Vec3 = [
       -Math.sin(theta) * from[0] + Math.cos(theta) * t[0],
@@ -288,7 +290,11 @@ export function greatCircleRay(
     const end = (sign: number): Vec3 => {
       const ex = c[0] + sign * halfTick * side[0];
       const ey = c[1] + sign * halfTick * side[1];
-      const ez = Math.max(0, c[2] + sign * halfTick * side[2]);
+      const ez = c[2] + sign * halfTick * side[2];
+      if (clipAtHorizon && ez < 0) {
+        const el = Math.hypot(ex, ey);
+        return [ex / el, ey / el, 0];
+      }
       const el = Math.hypot(ex, ey, ez);
       return [ex / el, ey / el, ez / el];
     };

@@ -2,6 +2,24 @@
 
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
+**2026-11-30 (turning figures and nightly paths, IMP-026, owner request).**
+- Every frame where a figure's place matters now turns: the helper figures (after their
+  guide is shown on a still sky), al-Naẓm, the Southern Cross of al-Shamārīkh and Suhayl.
+  A `DAILY_PATH` overlay draws one star's circle about the pole with "Rises here",
+  "Highest" and "Sets here"; the texts give the rising and setting directions, the highest
+  point and the hours up from the scenario's own sky.
+- Guides stay correct while turning: whole rays cut at the moving horizon, al-Naẓm's
+  vertical recomputed and hidden above 60°, the Southern Cross ray hidden while α Cru is
+  below 8° (over a whole turn it then stays within about 11° of south; near the horizon it
+  reaches about 24°).
+- Phase 1 adds outdoor tips (rising point fixed, mirror setting point, rooftop test, one
+  fist per 40 minutes, four minutes earlier each night, the anwāʾ watcher).
+- **Verification (2026-11-30):** `npm run check` passed; `npm run test` 342/342;
+  `npm run build` and `exports:check` passed; `npm run data:generate -- --check`
+  byte-identical (21 artifacts); `npm run test:e2e` 10/10 Chromium (ports 4183/4184);
+  `npm run test:integration` 9/9 on the local MySQL 8.4. Checked in the browser on a
+  private preview (4193/4194): the Banāt Naʿsh and Southern Cross turning frames.
+
 **2026-11-29 (accurate guides and a phase list without scores, IMP-026, owner request).**
 - **Guides:** Banāt Naʿsh Merak → Dubhe 5.3 gaps (1.9° from al-Jady). Dhāt al-Kursī: the outer
   strokes β→α and ε→δ Cas meet, then one ray through γ Cas, ending 0.7° from al-Jady

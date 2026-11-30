@@ -5,10 +5,14 @@
  */
 import type { Vec3 } from './projection.js';
 
-/** A turning sky: the axis (unit, east-north-up) and the animation speed. */
+/**
+ * A turning sky: the axis (unit, east-north-up) and the animation speed. A speed of 0
+ * holds the sky where it has turned to (paused); a new startKey starts again from tonight.
+ */
 export interface SkyTurn {
   readonly axis: Vec3;
   readonly radiansPerSecond: number;
+  readonly startKey?: string;
 }
 
 /** The north celestial pole in east-north-up for a geodetic latitude in degrees. */

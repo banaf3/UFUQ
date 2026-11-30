@@ -27,6 +27,42 @@ export interface SkyLine {
   readonly drawMs?: number;
   /** Stays put while the sky turns (horizon items such as the compass ring). */
   readonly fixed?: boolean;
+  /**
+   * Straight down from the star at points[0] to the horizon, recomputed as the sky turns,
+   * and drawn only while that star is above the horizon and at most maxAltitude high.
+   */
+  readonly vertical?: { readonly maxAltitude?: number };
+  /** Drawn only while this star (turning with the sky) is within the altitude range (rad). */
+  readonly showWhile?: {
+    readonly anchor: Vec3;
+    readonly minAltitude?: number;
+    readonly maxAltitude?: number;
+  };
+}
+
+/**
+ * Inserts the exact horizon point wherever a line crosses the horizon, so a line that
+ * dips below the ground ends cleanly on the horizon however the sky has turned.
+ */
+export function withHorizonCrossings(points: readonly Vec3[]): readonly Vec3[] {
+  let crosses = false;
+  for (let i = 1; i < points.length && !crosses; i += 1)
+    crosses = (points[i - 1] as Vec3)[2] >= 0 !== (points[i] as Vec3)[2] >= 0;
+  if (!crosses) return points;
+  const out: Vec3[] = [];
+  points.forEach((point, i) => {
+    const previous = points[i - 1];
+    if (previous && previous[2] >= 0 !== point[2] >= 0) {
+      const t = previous[2] / (previous[2] - point[2]);
+      const e = previous[0] + (point[0] - previous[0]) * t;
+      const n = previous[1] + (point[1] - previous[1]) * t;
+      const length = Math.hypot(e, n);
+      // Just above the ground cut-off, so the point is drawn.
+      if (length > 1e-9) out.push([e / length, n / length, 0]);
+    }
+    out.push(point);
+  });
+  return out;
 }
 
 /** The part of a polyline drawn after a fraction of its time (by point count, then lerp). */

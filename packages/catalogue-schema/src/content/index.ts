@@ -239,7 +239,15 @@ export interface LessonRouteStep {
 export type WalkthroughFocus =
   | { readonly kind: 'PATTERN'; readonly patternId: string }
   | { readonly kind: 'CULTURE_FIGURE'; readonly figureId: string }
-  | { readonly kind: 'CULTURE_STAR'; readonly hip: number }
+  | {
+      readonly kind: 'CULTURE_STAR';
+      readonly hip: number;
+      /**
+       * Turn the sky and draw the star's nightly path with its rising and setting points,
+       * so the learner sees where it is up and that it sets (a southern marker).
+       */
+      readonly dailyPath?: boolean;
+    }
   | { readonly kind: 'RELATIONSHIP'; readonly relationshipId: string }
   | { readonly kind: 'DIRECTION'; readonly directionId: string }
   /**
@@ -264,11 +272,14 @@ export type WalkthroughFocus =
       readonly title: string;
       /** The guide drawn from the figure, which turns with it. */
       readonly relationshipId?: string;
+      /** A bright member whose nightly path, rising and setting points are drawn. */
+      readonly pathHip?: number;
     }
   /**
    * A walkthrough-only way to recover a direction when facing away from the north: bright
    * stars of a sky-culture figure, a guide drawn from them to the horizon, and the compass
-   * ring. Display only (SkyDisplayPolicyV1 positions); never scored.
+   * ring. The sky turns, so the learner sees where the figure rises and sets and that the
+   * guide holds only while it is up. Display only (SkyDisplayPolicyV1 positions); never scored.
    */
   | {
       readonly kind: 'BACKUP_DIRECTION';
@@ -287,6 +298,11 @@ export type WalkthroughFocus =
             readonly fromHip: number;
             readonly throughHip: number;
             readonly extensionRatio: number;
+            /**
+             * The ray is shown only while the through star is at least this high: close to
+             * the horizon the line meets it far from south.
+             */
+            readonly minimumAltitudeDegrees: number;
           };
     };
 
@@ -304,8 +320,12 @@ export const WALKTHROUGH_PLACEHOLDERS = [
   'qiblaBearing',
   'qiblaTurn',
   'qiblaWestOfNorth',
-  'equatorStarSide',
-  'equatorStarTurn',
+  /** Frames with a nightly path: where its star rises, is highest and sets, and for how long. */
+  'pathRises',
+  'pathSets',
+  'pathHighest',
+  'pathHours',
+  'pathNow',
 ] as const;
 
 export type LearningPhaseKind = 'ORIENTATION' | 'SKILL' | 'CAPSTONE';
@@ -668,10 +688,19 @@ export function validateLessonContent(
         if (
           guide.kind === 'RAY_TO_SOUTH_HORIZON' &&
           (guide.fromHip === guide.throughHip ||
-            !(guide.extensionRatio > 0 && guide.extensionRatio <= 10))
+            !(guide.extensionRatio > 0 && guide.extensionRatio <= 10) ||
+            !(guide.minimumAltitudeDegrees >= 0 && guide.minimumAltitudeDegrees < 90))
         )
-          errors.push(`${label} needs two different stars and an extensionRatio in (0, 10].`);
+          errors.push(
+            `${label} needs two different stars, an extensionRatio in (0, 10] and a minimumAltitudeDegrees in [0, 90).`,
+          );
       }
+      if (
+        focus.kind === 'FIGURE_TURNING' &&
+        focus.pathHip !== undefined &&
+        !(Number.isInteger(focus.pathHip) && focus.pathHip > 0)
+      )
+        errors.push(`${label} pathHip must be a Hipparcos number.`);
       if (focus.kind === 'CULTURE_STAR' && culture && !culture.starHips.has(focus.hip))
         errors.push(`${label} names a star missing from the sky culture.`);
       if (frame.instruction.trim().length === 0) errors.push(`${label} has no instruction.`);

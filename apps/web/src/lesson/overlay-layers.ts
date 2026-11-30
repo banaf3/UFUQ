@@ -7,6 +7,7 @@ import type { SkyOverlayV2 } from '@ufuq/contracts';
 
 import { NAME_FONT } from '../explorer/sky-layers.js';
 import { qiblaBeamLayers } from './compass-ring.js';
+import { applyTurn, turnMatrix } from '../sky/sky-turn.js';
 import { horizonPointBelow } from '../scene/mapping.js';
 import {
   directionFromAltAz,
@@ -32,6 +33,8 @@ export const LESSON_COLOURS = {
   guide: 'rgba(127, 227, 255, 0.95)',
   vertical: 'rgba(166, 247, 200, 0.95)',
   qibla: 'rgba(255, 196, 120, 0.95)',
+  path: 'rgba(255, 214, 140, 0.8)',
+  pathLabel: 'rgb(255 222 165)',
 } as const;
 
 export interface LayerOptions {
@@ -40,6 +43,11 @@ export interface LayerOptions {
   readonly drawMs?: number;
   /** Earlier walkthrough frames stay on the sky, dimmer. */
   readonly past?: boolean;
+  /**
+   * The sky turns: guide rays keep their whole length (the ground hides what is below)
+   * instead of being cut where the horizon is at the start.
+   */
+  readonly turning?: boolean;
 }
 
 const font = (weight: number, size: number) => `${weight} ${size}px ${NAME_FONT}`;
@@ -104,6 +112,7 @@ export function overlayLayers(
     if (from && to) line(greatCircle(from, to), style);
   };
   const past = options.past === true;
+  const clip = options.turning !== true;
   for (const overlay of overlays) {
     if (overlay.kind === 'FIGURE_LINES') {
       for (const [a, b] of overlay.segments)
@@ -175,18 +184,33 @@ export function overlayLayers(
       const from = enuOf(overlay.fromHandle);
       const through = enuOf(overlay.throughHandle);
       if (from && through) {
-        const ray = greatCircleRay(from, through, overlay.extensionRatio, overlay.stepMarks);
+        const ray = greatCircleRay(
+          from,
+          through,
+          overlay.extensionRatio,
+          overlay.stepMarks,
+          undefined,
+          clip,
+        );
+        // A backup ray holds only while its stars are high enough; the renderer hides it
+        // at other times as the sky turns.
+        const showWhile =
+          overlay.minimumAltitudeRadians === undefined
+            ? {}
+            : { showWhile: { anchor: through, minAltitude: overlay.minimumAltitudeRadians } };
         if (ray.points.length >= 2) {
           line(ray.points, {
             color: LESSON_COLOURS.guide,
             width: 1.8,
             dash: [8, 6],
+            ...showWhile,
           });
         }
         for (const [a, b] of ray.ticks) {
           line([a, b], {
             color: LESSON_COLOURS.guide,
             width: 1.4,
+            ...showWhile,
           });
         }
       }
@@ -204,7 +228,14 @@ export function overlayLayers(
               dash: [4, 5],
             });
           line(smallCircle(meet, 0.7 * DEG), { color: LESSON_COLOURS.guide, width: 1.4 });
-          const ray = greatCircleRay(meet, through, overlay.extensionRatio, overlay.stepMarks);
+          const ray = greatCircleRay(
+            meet,
+            through,
+            overlay.extensionRatio,
+            overlay.stepMarks,
+            undefined,
+            clip,
+          );
           if (ray.points.length >= 2)
             line(ray.points, { color: LESSON_COLOURS.guide, width: 1.8, dash: [8, 6] });
           for (const [a, b] of ray.ticks) line([a, b], { color: LESSON_COLOURS.guide, width: 1.4 });
@@ -218,12 +249,60 @@ export function overlayLayers(
       });
     } else if (overlay.kind === 'VERTICAL_TO_HORIZON') {
       const from = enuOf(overlay.fromHandle);
+      // Recomputed from where the star is as the sky turns; a backup vertical is drawn
+      // only while its star is low enough to give the direction.
       if (from)
         arc(from, horizonPointBelow(from), {
           color: LESSON_COLOURS.vertical,
           width: 1.8,
           dash: [6, 6],
+          vertical:
+            overlay.maximumAltitudeRadians === undefined
+              ? {}
+              : { maxAltitude: overlay.maximumAltitudeRadians },
         });
+    } else if (overlay.kind === 'DAILY_PATH') {
+      const star = enuOf(overlay.handle);
+      if (star) {
+        // The circle the star travels around the pole; it stays put as the sky turns, so
+        // the star runs along it, and the ground hides the part below the horizon.
+        const axis = overlay.axisEnu as Vec3;
+        const steps = 180;
+        line(
+          Array.from({ length: steps + 1 }, (_, i) =>
+            applyTurn(turnMatrix(axis, (2 * Math.PI * i) / steps), star),
+          ),
+          { color: LESSON_COLOURS.path, width: 1.5, dash: [5, 5], fixed: true },
+        );
+        const mark = (azimuth: number, text: string) => {
+          line([directionFromAltAz(0, azimuth), directionFromAltAz(2.5 * DEG, azimuth)], {
+            color: LESSON_COLOURS.pathLabel,
+            width: 2,
+            fixed: true,
+          });
+          labels.push({
+            direction: directionFromAltAz(2.5 * DEG, azimuth),
+            text,
+            color: LESSON_COLOURS.pathLabel,
+            font: font(600, 13),
+            priority: -0.8,
+            offset: 14,
+            fixed: true,
+          });
+        };
+        if (overlay.risingAzimuthRadians !== null) mark(overlay.risingAzimuthRadians, 'Rises here');
+        if (overlay.settingAzimuthRadians !== null)
+          mark(overlay.settingAzimuthRadians, 'Sets here');
+        labels.push({
+          direction: overlay.highestEnu as Vec3,
+          text: 'Highest',
+          color: LESSON_COLOURS.pathLabel,
+          font: font(600, 13),
+          priority: -0.7,
+          offset: 14,
+          fixed: true,
+        });
+      }
     } else if (overlay.kind === 'QIBLA_MARK') {
       const beam = qiblaBeamLayers(overlay.azimuthRadians, false);
       lines.push(...beam.lines);

@@ -946,15 +946,30 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
   );
 
   it.skipIf(!realAvailable)(
-    'phases 2 and 3 teach one straight guide each, show it turning with its figure, and restrict eligible nights',
+    'phases 2 and 3 teach one straight guide each, then show it turning with its figure along its nightly path, and restrict eligible nights',
     async () => {
       const banat = await realWalk('scenario-2026-04-15-night', 'phase-2-banat-nash');
       expect(banat.status).toBe(201);
       const banatWalk = banat.body as WalkthroughV2;
-      const [banatFigure, banatTurning, banatGuide] = banatWalk.frames;
+      // The guide is learnt on a still sky first, then watched as the sky turns.
+      const [banatFigure, banatGuide, banatTurning] = banatWalk.frames;
       expect(banatFigure?.frameId).toBe('frame-banat-nash-al-kubra');
+      expect(banatGuide?.motion).toBeNull();
       expect(banatTurning?.motion?.kind).toBe('POLE_TURNING');
       expect(banatTurning?.overlays.some((o) => o.kind === 'GUIDE_RAY')).toBe(true);
+      // At Pekan the bier is not circumpolar: it rises in the north-east quarter and sets in
+      // the north-west, and the frame says so from its own nightly path.
+      const banatPath = banatTurning?.overlays.find((o) => o.kind === 'DAILY_PATH');
+      const rises =
+        banatPath && 'risingAzimuthRadians' in banatPath ? banatPath.risingAzimuthRadians : null;
+      const sets =
+        banatPath && 'settingAzimuthRadians' in banatPath ? banatPath.settingAzimuthRadians : null;
+      expect((rises ?? 0) * (180 / Math.PI)).toBeGreaterThan(20);
+      expect((rises ?? 0) * (180 / Math.PI)).toBeLessThan(40);
+      expect(((rises ?? 0) + (sets ?? 0)) * (180 / Math.PI)).toBeCloseTo(360, 0);
+      expect(banatTurning?.instruction).toMatch(
+        /rises in the north-north-east, is highest due north, about \d+° above the horizon and sets in the north-north-west\. Here it is up for only about 1[23] hours/,
+      );
       expect(banatGuide?.title.text).toBe('From Banāt Naʿsh al-Kubrā to al-Jady');
       const ray = banatGuide?.overlays.find((o) => o.kind === 'GUIDE_RAY');
       expect(ray).toMatchObject({ extensionRatio: 5.3, stepMarks: 5 });
@@ -968,7 +983,7 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       const kursiWalk = kursi.body as WalkthroughV2;
       expect(kursiWalk.routeTitle).toMatch(/Dhāt al-Kursī/);
       expect(kursiWalk.frames[0]?.frameId).toBe('frame-dhat-al-kursi');
-      const convergence = kursiWalk.frames[2]?.overlays.find((o) => o.kind === 'GUIDE_CONVERGENCE');
+      const convergence = kursiWalk.frames[1]?.overlays.find((o) => o.kind === 'GUIDE_CONVERGENCE');
       expect(convergence).toMatchObject({ extensionRatio: 5, stepMarks: 5 });
       expect(convergence && 'strokes' in convergence ? convergence.strokes.length : 0).toBe(2);
       // Only the five bright stars of the zigzag and al-Jady: no faint stepping stone.
@@ -989,17 +1004,34 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       const fourWalk = four.body as WalkthroughV2;
       const ring = fourWalk.frames.find((f) => f.frameId === 'frame-four-directions');
       expect(ring?.compassRing).toEqual({ qiblaAzimuthRadians: null });
-      // Al-Naẓm is low in the east that evening: its vertical gives east, and north is left.
+      // The backups turn with the sky: each shows where it rises and sets, and its guide is
+      // drawn only at heights where it gives the direction.
       const nazm = fourWalk.frames.find((f) => f.frameId === 'frame-nazm-east-west');
-      expect(nazm?.instruction).toContain('Tonight it is in the east.');
-      expect(nazm?.instruction).toContain('Turn a quarter circle to your left to face north.');
-      expect(nazm?.overlays.some((o) => o.kind === 'VERTICAL_TO_HORIZON')).toBe(true);
-      // The cross of al-Shamārīkh is below the horizon then, so its frame is skipped.
-      expect(fourWalk.skippedFrameIds).toContain('frame-shamarikh-south');
+      expect(nazm?.motion?.kind).toBe('POLE_TURNING');
+      expect(nazm?.overlays.find((o) => o.kind === 'VERTICAL_TO_HORIZON')).toMatchObject({
+        maximumAltitudeRadians: expect.closeTo((60 * Math.PI) / 180, 9),
+      });
+      const nazmPath = nazm?.overlays.find((o) => o.kind === 'DAILY_PATH');
+      expect(
+        nazmPath && 'risingAzimuthRadians' in nazmPath ? nazmPath.risingAzimuthRadians : 0,
+      ).toBeCloseTo(Math.PI / 2, 1);
+      expect(nazm?.instruction).toContain('north is a quarter turn to your left');
+      // The cross of al-Shamārīkh is below the horizon that evening; the turning sky brings it up.
+      const cross = fourWalk.frames.find((f) => f.frameId === 'frame-shamarikh-south');
+      expect(cross?.instruction).toMatch(
+        /rises in the south-south-east, stands upright and highest due south/,
+      );
+      expect(cross?.instruction).toContain('starts below the horizon');
+      expect(cross?.overlays.find((o) => o.kind === 'GUIDE_RAY')).toMatchObject({
+        minimumAltitudeRadians: expect.closeTo((8 * Math.PI) / 180, 9),
+      });
+      const suhayl = fourWalk.frames.find((f) => f.frameId === 'frame-suhayl');
+      expect(suhayl?.motion?.kind).toBe('POLE_TURNING');
+      expect(suhayl?.instruction).toMatch(/is highest due south, about 3[34]° above the horizon/);
       const april = (await realWalk('scenario-2026-04-15-night', 'phase-4-true-north'))
         .body as WalkthroughV2;
-      const cross = april.frames.find((f) => f.frameId === 'frame-shamarikh-south');
-      expect(cross?.overlays.some((o) => o.kind === 'GUIDE_RAY')).toBe(true);
+      const aprilCross = april.frames.find((f) => f.frameId === 'frame-shamarikh-south');
+      expect(aprilCross?.instruction).toContain('starts above the horizon');
     },
   );
 
@@ -1045,34 +1077,36 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
               expect(heights.get(h), `${night} ${f.frameId}`).toBeGreaterThan(0);
           }
           const frames = walk.frames.map((f) => f.frameId);
-          // Each helper phase shows the figure, the figure turning with its guide, the guide,
+          // Each helper phase shows the figure, its guide, the figure turning with its guide,
           // then al-Jady, on every one of its nights (no landmark that may be missing).
           if (phase.order === 2)
             expect(frames).toEqual([
               'frame-banat-nash-al-kubra',
-              'frame-banat-turning',
               'frame-guide-to-jady',
+              'frame-banat-turning',
               'frame-al-jady',
             ]);
           if (phase.order === 3)
             expect(frames).toEqual([
               'frame-dhat-al-kursi',
-              'frame-kursi-turning',
               'frame-guide-to-jady',
+              'frame-kursi-turning',
               'frame-al-jady',
             ]);
           if (phase.order === 4) {
-            expect(frames.slice(0, 3)).toEqual([
+            // The backups turn with the sky, so each is shown on every night, up or not.
+            expect(frames).toEqual([
               'frame-jady-again',
               'frame-true-north',
               'frame-four-directions',
+              'frame-nazm-east-west',
+              'frame-shamarikh-south',
+              'frame-suhayl',
             ]);
-            // A backup direction is drawn only from stars above the horizon, and al-Naẓm only
-            // while it is low enough for its vertical to point east or west.
-            for (const f of walk.frames.filter((frame) => frame.frameId.startsWith('frame-nazm')))
-              expect(f.instruction).toMatch(
-                /due (east|west)\. Turn a quarter circle to your (left|right)/,
-              );
+            for (const f of walk.frames.slice(3)) {
+              expect(f.motion?.kind, `${night} ${f.frameId}`).toBe('POLE_TURNING');
+              expect(f.overlays.some((o) => o.kind === 'DAILY_PATH')).toBe(true);
+            }
           }
           if (phase.order === 6) {
             const assessed = await createLesson(preview, learner, night, {
