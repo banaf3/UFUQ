@@ -792,7 +792,7 @@ function CardButtons({
 }
 
 /** Star card: the name and what the sources tell of it, then the modern origin. */
-function StarCard({
+export function StarCard({
   details,
   onClose,
   onBack,
@@ -862,7 +862,7 @@ function StarCard({
 }
 
 /** Figure card: names, what the sources tell of it, its larger and smaller figures, its stars. */
-function FigureCard({
+export function FigureCard({
   details,
   sky,
   onClose,

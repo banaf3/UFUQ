@@ -99,6 +99,7 @@ export interface SkyCanvasProps {
   readonly onPickLabel?: (id: string) => boolean;
   readonly onViewChange?: (view: ViewState) => void;
   readonly ariaLabel: string;
+  readonly maxDpr?: number;
   readonly className?: string;
   /** Animates the sky's daily turning; null or absent keeps the sky still. */
   readonly turn?: SkyTurn | null;
@@ -486,7 +487,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
         const canvas = overlay.current;
         const p = latest.current;
         if (!canvas) return false;
-        const ratio = window.devicePixelRatio || 1;
+        const ratio = Math.min(window.devicePixelRatio || 1, p.maxDpr ?? Infinity);
         const width = controller.width;
         const height = controller.height;
         if (
@@ -770,6 +771,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
           { x: number; y: number },
           { x: number; y: number },
         ];
+        gesture.current.moved = true;
         gesture.current.pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
         gesture.current.pinchFov = controller.view.fov;
       }
@@ -810,7 +812,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
       pointers.current.delete(event.pointerId);
       if (pointers.current.size > 0) return;
       controller.endDrag(performance.now() - gesture.current.lastTime <= 80);
-      if (!gesture.current.moved) pick(event.clientX, event.clientY);
+      if (event.type === 'pointerup' && !gesture.current.moved) pick(event.clientX, event.clientY);
       controller.requestFrame();
     };
 
@@ -841,7 +843,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
       >
         <Canvas
           frameloop="demand"
-          dpr={[1, 2]}
+          dpr={[1, props.maxDpr ?? 2]}
           gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }}
           aria-hidden="true"
         >
