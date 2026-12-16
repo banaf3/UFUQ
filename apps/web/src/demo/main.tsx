@@ -397,7 +397,7 @@ export function Demo({ data }: { data: Catalogue }) {
           <strong>Portfolio demo</strong>
           <span aria-hidden="true"> · </span>More lessons planned
         </span>
-        <span>{fake ? 'Synthetic test sky' : 'Approximate sky · Daylight hidden'}</span>
+        {fake && <span>Synthetic test sky</span>}
       </div>
       <div className="zoom">
         <button className="view" onClick={() => setPanel('View')} title="Projection and reset view">
