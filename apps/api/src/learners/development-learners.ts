@@ -93,6 +93,7 @@ export class DevelopmentLearnerRegistry implements LearnerStore {
       return Promise.resolve('STALE_MASTERY_REVISION');
     learner.chains.set(chainKey, nextState);
     learner.attempts.push(attempt);
+    if (attempt.completedPhaseId) learner.completedPhases.add(attempt.completedPhaseId);
     return Promise.resolve('COMMITTED');
   }
 

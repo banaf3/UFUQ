@@ -28,6 +28,7 @@ import { WalkthroughView } from './lesson/WalkthroughView.js';
 import {
   nextPhase,
   scenarioForPractice,
+  suggestedPhase,
   type SkillRecords,
   skillRecordsFromProgress,
   withTrace,
@@ -77,6 +78,7 @@ export function App() {
   // The phase rings: per-skill records and watched orientation phases. A signed-in account
   // reloads them from its stored progress; every answer updates them from its trace at once.
   // The records belong to one learner: another account (or signing out) sees empty rings.
+  const [progressError, setProgressError] = useState(false);
   const [ringState, setRingState] = useState<RingState>(EMPTY_RINGS);
 
   useEffect(() => {
@@ -113,16 +115,20 @@ export function App() {
   useEffect(() => {
     if (!user) return undefined;
     let active = true;
+    if (screen.kind === 'LESSON') return undefined;
     getProgress()
       .then((progress) => {
         if (!active) return;
+        setProgressError(false);
         setRingState({
           owner: user.learnerId,
           records: skillRecordsFromProgress(progress.skills),
           completedPhaseIds: new Set(progress.completedPhaseIds ?? []),
         });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setProgressError(true);
+      });
     return () => {
       active = false;
     };
@@ -132,11 +138,13 @@ export function App() {
     records: ownRings.records,
     completedPhaseIds: ownRings.completedPhaseIds,
     note:
-      accountsAvailable && !user
-        ? 'Sign in to keep your progress.'
-        : !accountsAvailable
-          ? 'Progress is kept only until the page is reloaded.'
-          : null,
+      user && progressError
+        ? 'Couldn’t refresh progress. Reload to try again.'
+        : accountsAvailable && !user
+          ? 'Sign in to keep your progress.'
+          : !accountsAvailable
+            ? 'Progress is kept only until the page is reloaded.'
+            : null,
   };
 
   const [pendingPhase, setPendingPhase] = useState<{
@@ -165,13 +173,13 @@ export function App() {
   };
 
   const startLesson = async (choice: Choice) => {
-    setLastChoice(choice);
     const walkthrough = await createWalkthrough(
       choice.datasetId,
       choice.scenarioId,
       choice.scope,
       choice.phaseId,
     );
+    setLastChoice(choice);
     setOpened((n) => n + 1);
     setScreen({ kind: 'WALKTHROUGH', walkthrough, choice });
   };
@@ -201,6 +209,18 @@ export function App() {
   const currentPhaseId = lastChoice?.phaseId ?? null;
   const following = nextPhase(phasesOf(lastChoice), currentPhaseId);
 
+  const suggested = suggestedPhase(
+    phasesOf(lastChoice),
+    ownRings.records,
+    ownRings.completedPhaseIds,
+  );
+  const afterAssessment =
+    lastChoice?.scope === 'SYNTHETIC_TECHNICAL_FIXTURE'
+      ? following
+      : suggested?.phaseId === currentPhaseId
+        ? null
+        : suggested;
+
   /** Opens another phase from the phase list or the next-phase button. */
   const openPhase = (choice: Choice, phase: LearningPhaseV2) =>
     startPhase({ datasetId: choice.datasetId, scope: choice.scope, phase });
@@ -208,16 +228,16 @@ export function App() {
   /** The orientation phase has no assessment: record it as done, then go on. */
   const finishOrientation = async (choice: Choice) => {
     const phaseId = choice.phaseId;
-    if (phaseId)
-      updateRings((current) => ({
-        completedPhaseIds: new Set([...current.completedPhaseIds, phaseId]),
-      }));
-    if (choice.phaseId && learnerId) {
+    if (phaseId && learnerId) {
       setStarting(true);
       try {
-        await completePhase(choice.phaseId, user ? null : learnerId);
+        const saved = await completePhase(phaseId, user ? null : learnerId);
+        updateRings((current) => ({
+          completedPhaseIds: new Set([...current.completedPhaseIds, ...saved.completedPhaseIds]),
+        }));
       } catch {
-        // The record is optional; the learner goes on either way.
+        window.alert('Your progress could not be saved. Try the next phase button again.');
+        return;
       } finally {
         setStarting(false);
       }
@@ -282,7 +302,7 @@ export function App() {
         </button>
       </div>
     ) : (
-      <button type="button" className="primary account-signin" onClick={() => setSigningIn(true)}>
+      <button type="button" className="secondary account-signin" onClick={() => setSigningIn(true)}>
         Sign in / Register
       </button>
     )
@@ -346,11 +366,19 @@ export function App() {
               .finally(() => setStarting(false));
           }}
           onExit={() => setScreen({ kind: 'SKY' })}
-          nextPhaseTitle={following?.title ?? null}
-          onNextPhase={() => following && openPhase(screen.choice, following)}
+          nextPhaseTitle={afterAssessment?.title ?? null}
+          onNextPhase={() => afterAssessment && openPhase(screen.choice, afterAssessment)}
           onAnswered={(result) => {
             const trace = result.trace;
-            if (trace) updateRings((current) => ({ records: withTrace(current.records, trace) }));
+            const id = screen.choice.phaseId;
+            if (trace)
+              updateRings((current) => ({
+                records: withTrace(current.records, trace),
+                completedPhaseIds:
+                  result.completed && id
+                    ? new Set([...current.completedPhaseIds, id])
+                    : current.completedPhaseIds,
+              }));
           }}
         />
       )}

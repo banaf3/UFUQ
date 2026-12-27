@@ -63,7 +63,7 @@ export interface ProgressV1 {
     /** True when the session completed with zero visual hints shown (unaided / INDEPENDENT). */
     readonly unaided?: boolean;
   }[];
-  /** Completion-only walkthrough/orientation phases completed by this learner. */
+  /** Watched orientations and phases with a completed assessment, distinct from BKT mastery. */
   readonly completedPhaseIds?: readonly string[];
   readonly attempts: readonly {
     readonly time: string;

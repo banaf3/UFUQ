@@ -81,6 +81,7 @@ export interface SkyCanvasHandle {
   setView(change: Partial<ViewState>, animate?: boolean): void;
   /** A smooth van Wijk and Nuij flight to a view (fly-to.ts). */
   flyTo(change: Partial<ViewState>): void;
+  isFlying(): boolean;
   zoomBy(factor: number): void;
   panBy(deltaAzimuth: number, deltaAltitude: number): void;
 }
@@ -465,6 +466,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
         getView: () => controller.view,
         getTarget: () => controller.target,
         setView: setTarget,
+        isFlying: () => controller.flying,
         flyTo: (change) => {
           controller.flyTo(change);
           controller.requestFrame();

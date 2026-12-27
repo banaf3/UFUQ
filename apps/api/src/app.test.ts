@@ -903,7 +903,7 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
     });
 
   it.skipIf(!realAvailable)(
-    'phase 1 turns the sky, resolves predict-and-reveal, and completes without scoring KC-03',
+    'phase 1 turns the sky, teaches without questions, and completes without scoring KC-03',
     async () => {
       const response = await realWalk('scenario-2025-12-15-evening', 'phase-1-turning-sky');
       expect(response.status).toBe(201);
@@ -918,9 +918,10 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
         'POLE_TURNING',
         null,
       ]);
-      expect(walkthrough.frames[3]?.predict?.answerIndex).toBe(0);
-      // In December evenings Dhāt al-Kursī (index 1) is the complete northern helper.
-      expect(walkthrough.frames[4]?.predict?.answerIndex).toBe(1);
+      for (const item of walkthrough.frames) {
+        expect(item).not.toHaveProperty('predict');
+        expect(item.instruction).not.toContain('?');
+      }
       expect(walkthrough.observerLatitudeDegrees).toBeCloseTo(3.5, 0);
       // The globe looks at the celestial pole: altitude equal to the latitude.
       const pole = walkthrough.frames[2]?.focusEnu[0] as readonly number[];
@@ -1079,6 +1080,8 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
           expect(walk.frames.length).toBeGreaterThan(1);
           for (const f of walk.frames) {
             expect(f.instruction).not.toMatch(/\{\w+\}/);
+            expect(f.instruction).not.toContain('?');
+            expect(f).not.toHaveProperty('predict');
             for (const h of f.focusHandles)
               expect(heights.get(h), `${night} ${f.frameId}`).toBeGreaterThan(0);
           }

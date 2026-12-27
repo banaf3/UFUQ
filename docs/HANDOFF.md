@@ -6,7 +6,7 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-30.
 ## Current phase
 
 **Phase 5 learning path, accurate guides, turning figures and phase skill rings
-(IMP-026 and IMP-027).** Six phases at UMPSA Pekan keep the five report skills.
+(IMP-026 through IMP-028).** Six phases at UMPSA Pekan keep the five report skills.
 [Learning path](LEARNING_PATH.md)
 - Every guide is one straight line from bright stars of this sky culture, checked on the
   Hipparcos rows. Banāt Naʿsh: Merak → Dubhe, 5.3 gaps, 1.9° from al-Jady. Dhāt al-Kursī:
@@ -18,7 +18,9 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-30.
   hide at heights where they would mislead. [Turning figures](LEARNING_PATH.md#turning-figures-and-nightly-paths)
 - Phase 4 adds backups for a learner facing the wrong way: al-Naẓm → due east or west
   (1.2–4.2°), the cross of al-Shamārīkh → south (1.4–7.6°), and Suhayl.
-- Learn the sky suggests a phase. During an activity, Phases opens the list.
+- The path stays on the left. Sign in on the MySQL review preview to save
+  progress. Only assessments ask questions. Checks mark completed phases,
+  rings track shared skills. Review the first unmastered skill after a full pass.
   Review the accepted answer before advancing. A correct answer and mastery
   are separate. Next, review the six phases with beginner tasks and check the
   transfer of the tracing cues to other skies.

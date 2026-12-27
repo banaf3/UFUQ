@@ -50,6 +50,10 @@ export class ViewController {
     return this.size.height;
   }
 
+  get flying(): boolean {
+    return this.flight !== null;
+  }
+
   get settled(): boolean {
     return this.current === this.goal && this.flight === null;
   }

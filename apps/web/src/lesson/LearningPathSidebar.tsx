@@ -74,8 +74,7 @@ function PhaseRingIcon({
  * The phases of the learning path (docs/LEARNING_PATH.md), shown beside the sky in the
  * explorer and while learning. Each phase has a ring with one segment per skill it
  * assesses: not yet, finished, or mastered (no percentages). The list marks the current
- * phase, can be hidden (remembered on this device) and offers the next phase. Any phase can
- * be opened; it starts with its taught walkthrough.
+ * phase. The narrow rail expands for details. The technical fixture keeps its test controls.
  */
 export function LearningPathSidebar({
   phases,
@@ -96,15 +95,193 @@ export function LearningPathSidebar({
   readonly rings: PhaseRingData;
   readonly onStartPhase: (phase: LearningPhaseV2) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState(() => technical && initiallyOpen());
   if (phases.length === 0) return null;
   const ordered = [...phases].sort((a, b) => a.order - b.order);
   const suggestion = suggestedPhase(ordered, rings.records, rings.completedPhaseIds);
+  if (!technical) {
+    const done = ordered.filter((p) => rings.completedPhaseIds.has(p.phaseId)).length;
+    const skillIds = [...new Set(ordered.flatMap((p) => p.ringSkillIds))].sort();
+    const mastered = skillIds.filter((id) => rings.records.get(id)?.mastered).length;
+    const active = ordered.find((p) => p.phaseId === currentPhaseId);
+    const allDone = done === ordered.length;
+    const recommendation =
+      compact && active && (!rings.completedPhaseIds.has(active.phaseId) || active === suggestion)
+        ? null
+        : suggestion;
+    const start = (phase: LearningPhaseV2) => {
+      if (compact && !expanded && window.matchMedia('(max-width:1080px)').matches) {
+        setExpanded(true);
+        return;
+      }
+      setExpanded(false);
+      onStartPhase(phase);
+    };
+    return (
+      <nav
+        className={`course-path${expanded ? ' expanded' : ''}`}
+        aria-label="Learning path"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setExpanded(false);
+        }}
+      >
+        <header>
+          <button
+            type="button"
+            className="rail-toggle"
+            aria-label={expanded ? 'Close progress' : 'Show progress'}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? (
+              '×'
+            ) : (
+              <svg
+                width="23"
+                height="23"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden="true"
+              >
+                <path d="M9 5h12M9 12h12M9 19h12M2 5l2 2 3-4M2 12l2 2 3-4M2 19h4" />
+              </svg>
+            )}
+          </button>
+          <strong>Learning path</strong>
+          <span className="phase-count" aria-live="polite">
+            {done}/{ordered.length}
+            <span> complete</span>
+          </span>
+        </header>
+        <ol>
+          {ordered.map((phase) => {
+            const ring = phaseRing(phase, rings.records, rings.completedPhaseIds, rings.labels);
+            const complete = rings.completedPhaseIds.has(phase.phaseId);
+            const current = compact && phase === active;
+            const next = phase === recommendation;
+            const status = current
+              ? 'Now'
+              : !phase.scenarioIds.length
+                ? 'Unavailable'
+                : next
+                  ? allDone
+                    ? mastered === skillIds.length
+                      ? 'Repeat'
+                      : 'Review'
+                    : done === 0
+                      ? 'Start →'
+                      : 'Next →'
+                  : complete
+                    ? 'Done'
+                    : '';
+            const title = phase.title;
+            return (
+              <li key={phase.phaseId}>
+                <button
+                  type="button"
+                  className={`course-step${current ? ' active' : ''}${next ? ' suggested' : ''}${complete ? ' done' : ''}`}
+                  aria-label={`Phase ${phase.order}: ${title}. ${status} ${complete ? 'Completed' : ''}`}
+                  aria-current={current ? 'step' : undefined}
+                  disabled={busy || !phase.scenarioIds.length}
+                  title={current ? 'Current phase' : phase.goal}
+                  onClick={() => {
+                    if (!current) start(phase);
+                    else if (window.matchMedia('(max-width:1080px)').matches)
+                      setExpanded(!expanded);
+                  }}
+                >
+                  <span className="step-orbit">
+                    <PhaseRingIcon segments={ring.segments} complete={false} order={phase.order} />
+                    {complete && <i aria-hidden="true">✓</i>}
+                  </span>
+                  <span className="step-text">
+                    {title}
+                    {status && <small>{status}</small>}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button
+          type="button"
+          className="rail-summary"
+          aria-label="Show skill progress"
+          onClick={() => setExpanded(true)}
+        >
+          <span>
+            {mastered}/{skillIds.length}
+          </span>
+          skills
+          {recommendation && (
+            <small>
+              {allDone ? 'Review' : 'Next'}
+              <b>{recommendation.order}</b>
+            </small>
+          )}
+        </button>
+        <div className="path-details">
+          <h2>
+            Skills{' '}
+            <span>
+              {mastered}/{skillIds.length} mastered
+            </span>
+          </h2>
+          {skillIds.map((id) => {
+            const record = rings.records.get(id);
+            const relevant =
+              (compact ? active : suggestion)?.ringSkillIds.includes(id) || record?.attempted;
+            const practice = ordered.find(
+              (phase) => phase.scenarioIds.length && phase.ringSkillIds.includes(id),
+            );
+            const selectable = !compact && !!practice;
+            const Row = selectable ? 'button' : 'div';
+            return (
+              <Row
+                key={id}
+                {...(selectable && practice
+                  ? {
+                      type: 'button' as const,
+                      disabled: busy,
+                      title: `Practise in phase ${practice.order}: ${practice.title}`,
+                      onClick: () => start(practice),
+                    }
+                  : {})}
+                className={`path-skill${record?.mastered ? ' mastered' : relevant ? ' priority' : ''}`}
+              >
+                <span>{rings.labels[id] ?? 'Practice'}</span>
+                <small>
+                  {record?.mastered
+                    ? 'Mastered'
+                    : record?.finished
+                      ? 'Correct · practise'
+                      : record?.attempted
+                        ? 'Practise'
+                        : 'Not tried'}
+                </small>
+              </Row>
+            );
+          })}
+          <p>
+            {rings.note ??
+              (compact
+                ? expanded
+                  ? 'Choosing another phase leaves this activity.'
+                  : 'Only assessment answers update skills.'
+                : 'A check marks a completed phase. Select a skill to practise it again.')}
+          </p>
+        </div>
+      </nav>
+    );
+  }
   const next = nextPhase(ordered, currentPhaseId);
   const toggle = () =>
     setOpen((was) => {
       try {
-        if (technical) window.localStorage.setItem(HIDDEN_KEY, was ? '1' : '0');
+        window.localStorage.setItem(HIDDEN_KEY, was ? '1' : '0');
       } catch {
         // Storage may be unavailable (private mode); the toggle still works for this page.
       }
@@ -112,43 +289,14 @@ export function LearningPathSidebar({
     });
   return (
     <nav
-      className={`learning-path${technical ? ' technical' : ''}${open ? '' : ' collapsed'}${compact ? ' compact' : ''}`}
+      className={`learning-path technical${open ? '' : ' collapsed'}${compact ? ' compact' : ''}`}
       aria-label="Learning path"
     >
       <button type="button" className="learning-path-toggle" aria-expanded={open} onClick={toggle}>
-        {technical
-          ? open
-            ? 'Phases ‹'
-            : 'Phases ›'
-          : open
-            ? 'Close path ×'
-            : compact
-              ? 'Phases'
-              : 'Learn the sky →'}
+        {open ? 'Phases ‹' : 'Phases ›'}
       </button>
       {open && (
         <ol>
-          {!technical && (
-            <li className="path-intro">
-              {compact
-                ? 'Choose a phase to leave this activity and open its example.'
-                : 'Choose a phase. Watch the example, then try it yourself.'}
-            </li>
-          )}
-          {!technical && !compact && suggestion && (
-            <li>
-              <button
-                className="primary suggestion"
-                disabled={busy}
-                onClick={() => {
-                  setOpen(false);
-                  onStartPhase(suggestion);
-                }}
-              >
-                Suggested · {suggestion.title} →
-              </button>
-            </li>
-          )}
           {ordered.map((phase) => {
             const current = phase.phaseId === currentPhaseId;
             const ring = phaseRing(phase, rings.records, rings.completedPhaseIds, rings.labels);
@@ -165,7 +313,6 @@ export function LearningPathSidebar({
                   aria-current={current ? 'step' : undefined}
                   aria-label={`Phase ${phase.order}: ${phase.title}${current ? ' (current)' : ''}. ${skills}.`}
                   onClick={() => {
-                    if (!technical) setOpen(false);
                     onStartPhase(phase);
                   }}
                 >
@@ -175,13 +322,7 @@ export function LearningPathSidebar({
                     order={phase.order}
                   />
                   <span className="phase-text">
-                    <span className="phase-title">
-                      {phase.title}
-                      {!technical &&
-                        phase.ringSkillIds.length === 0 &&
-                        ring.complete &&
-                        ' · Watched'}
-                    </span>
+                    <span className="phase-title">{phase.title}</span>
                     {!compact && <span className="phase-goal">{phase.goal}</span>}
                     {!compact && phase.ringSkillIds.length > 0 && (
                       <span className="phase-skills" aria-hidden="true">
@@ -193,17 +334,6 @@ export function LearningPathSidebar({
                           >
                             <span className="skill-mark" />
                             {segment.label}
-                            {!technical && (
-                              <small>
-                                {' '}
-                                ·{' '}
-                                {segment.status === 'FINISHED'
-                                  ? 'Correct'
-                                  : segment.status === 'MASTERED'
-                                    ? 'Mastered'
-                                    : 'To practise'}
-                              </small>
-                            )}
                           </span>
                         ))}
                       </span>
@@ -223,7 +353,7 @@ export function LearningPathSidebar({
           </span>
           <span className="legend-item seg-finished">
             <span className="skill-mark" />
-            {technical ? 'Finished' : 'Correct or watched'}
+            Finished
           </span>
           <span className="legend-item seg-mastered">
             <span className="skill-mark" />
@@ -238,7 +368,7 @@ export function LearningPathSidebar({
           {rings.note && <span className="legend-hint">{rings.note}</span>}
         </div>
       )}
-      {open && next && technical && (
+      {open && next && (
         <button
           type="button"
           className="primary next-phase"

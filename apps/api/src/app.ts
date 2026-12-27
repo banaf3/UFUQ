@@ -147,8 +147,17 @@ export function createApp(options: AppOptions = {}): express.Express {
   const sky = new SkyService(datasets);
   const accountService = accounts ? new AccountService(accounts.accountStore) : null;
   const reportContext = (): ReportContext => {
-    const learning = datasets.get('profile-v1-umpsa-pekan')?.dataset.learning;
+    const profile = datasets.get('profile-v1-umpsa-pekan');
+    const learning = profile?.dataset.learning;
     return {
+      ...(profile
+        ? {
+            path: {
+              datasetId: profile.datasetId,
+              phases: profile.dataset.content.value?.learningPath ?? [],
+            },
+          }
+        : {}),
       configurationSha256: learning?.payloadSha256 ?? null,
       masteryThreshold: learning?.value?.masteryThreshold?.threshold ?? null,
       masteryThresholdPolicy: learning?.value?.masteryThreshold ?? null,

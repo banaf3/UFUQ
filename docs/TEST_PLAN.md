@@ -241,6 +241,13 @@ generator (mulberry32; CPython `random.Random` for the oracle) and case counts.
 
 ## Phase 5 tests
 
+- IMP-028 checks question-free walkthroughs across the real phase/night matrix,
+  orientation-only completion requests, phase completion on a successful
+  commit, no completion for stale revisions and unique legacy route matching.
+  Check the suggested phase before and after the first pass. Check opposite
+  horizons for stable altitude. Verify signed-in reload, the mobile progress
+  rail, View and projection reset in the MySQL review preview.
+
 - IMP-027 checks the accepted handle on correct pointing and its absence on
   misses and direction submissions. Check the held sky, first-try and retry
   summary, and suggested phase with shared skills and empty scenario pools.

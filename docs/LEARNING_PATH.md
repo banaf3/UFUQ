@@ -8,14 +8,14 @@ Each phase teaches one new idea, in the order a learner needs it outdoors. It st
 
 | Phase | Walkthrough | Assessment |
 | --- | --- | --- |
-| 1. The turning sky | Stars rise in the east (each at the same point every night) and set at the mirror point in the west, with how to tell rising from setting outdoors. The globe turns. Everything circles one point near al-Jady. Al-Jady is low at Pekan. Two unscored predictions: where the sky stays still, and which helper is up tonight. | None. The phase ends with the next phase. |
+| 1. The turning sky | Stars rise in the east (each at the same point every night) and set at the mirror point in the west, with how to tell rising from setting outdoors. The globe turns. Everything circles one point near al-Jady. Al-Jady is low at Pekan. The example shows where the sky appears nearly still and identifies the helper visible that night. | None. The phase ends with the next phase. |
 | 2. Banāt Naʿsh | The seven stars (four-star bier, three daughters). The guide on a still sky. The figure **turning around al-Jady** along its nightly path, with the guide. Al-Jady. | Point to Banāt Naʿsh (KC-01), then al-Jady (KC-03). |
 | 3. Dhāt al-Kursī | The five-star zigzag. The guide on a still sky. The zigzag **turning around al-Jady** along its nightly path, with the guide. Al-Jady. | Point to the zigzag (KC-02), then al-Jady (KC-03). |
 | 4. True North | Al-Jady. Straight down to the horizon is True North. The four directions. **Facing the wrong way:** al-Naẓm, the Southern Cross of al-Shamārīkh, and Suhayl, each **turning** along its nightly path, so the learner sees where it rises and sets and when its guide helps. | Estimate True North (KC-04) from a random starting direction. |
 | 5. The Qibla | True North, then turn 292° 07′ clockwise (67° 53′ left of north). | True North (KC-04), then the Qibla (KC-05). |
 | 6. The whole way | A short review of whichever helper is up, or straight to the assessment. | Identify the helper that is up, reach al-Jady, face north, then the Qibla. |
 
-The phase list stays beside the sky while learning. It marks the current phase, can be hidden (remembered on the device), and offers the next phase.
+The path stays beside the sky during exploration, instruction and assessment. A narrow rail retains phase numbers, checkmarks and totals. Open the list icon for skill names on small screens.
 
 ### Phase rings
 
@@ -33,17 +33,23 @@ The mastered decision comes from the server (`meetsMasteryThreshold` in `/api/v2
 
 ## Learner experience in the full app
 
-The public Riyadh demo remains a separate static experience. In the full Pekan preview, open **Learn the sky**. The suggestion picks the earliest available unwatched orientation or phase with a skill still missing a correct answer. When all are covered it offers the last available phase. This is a practice suggestion. A shared skill can be answered correctly elsewhere, so the suggestion cannot prove that a particular phase was completed. An ungraded direction alone cannot fill a skill segment. Every available phase remains selectable.
+The Riyadh demo remains a separate static experience. For the full Pekan path, use `npm run preview:review` with the local MySQL database configured. Sign in to load the account’s history. Selecting a phase while signed out opens sign-in and continues to the selected example. The technical fixture retains developer controls.
+
+**Progress has two meanings.** A check means the orientation was watched to the end or a phase assessment finished. The ring segments show the skills shared across phases. Completing a phase is independent of meeting each skill’s BKT threshold. Opening an example never updates mastery. Only assessment answers enter the existing observation and update policies.
+
+**Choosing what to do next.** Start with the earliest available unfinished phase. Once every phase is complete, review the first phase with a skill below the server threshold. When all skills meet it, repeat the final mixed exercise. This is a navigation suggestion, never an eligibility gate. On the explorer, selecting a skill opens the first available phase that teaches it. During a lesson, follow the highlighted step control. The compact rail opens the phase list before switching activities.
 
 | Moment | What the learner sees | Why |
 | --- | --- | --- |
 | Example | Sky beside the instructions, or above them on a phone. Replay recentres the example. | Keep the object visible while reading and give control over pacing. |
-| Prediction | The chosen option, the right option and its explanation | A comparison without a score |
+| Teaching | A demonstration with optional replay, pause and time comparison. Questions appear only during assessment. | Learners can watch without needing to answer. |
 | Incorrect | Feedback about this task, the same sky, an editable answer and a way back to the example | The learner can act on feedback before moving on. Returning to the example leaves the round. |
 | Correct | The submitted view holds. A gold ring identifies the accepted star, or the chosen set remains highlighted. A direction stays in view. | The learner can connect the answer to what they saw before advancing. |
 | Ungraded | The submitted direction holds and is explicitly labelled ungraded | A measurement alone does not establish success. |
 | Round end | One result per step, a distinction between first try and retry, and a separate server mastery decision when met | Choose the next phase, repeat practice or review the example. |
 | Connection or concurrent change | An error or a reissued question. No local success assumption. | The server remains authoritative. |
+
+Scope changes between a globe and a local view are immediate. On longer turns, the camera moves around the horizon without flipping through the zenith. Traces and accelerated sky rotation wait until the camera settles or the learner interrupts it. Reduced motion skips flights and begins turning examples paused.
 
 ### Design evidence and limits
 
@@ -52,6 +58,8 @@ The public Riyadh demo remains a separate static experience. In the full Pekan p
 - [Shute's formative feedback review](https://onlinelibrary.wiley.com/doi/10.1002/j.2333-8504.2007.tb02053.x) informs the use of task-specific guidance and another attempt. The retry result is distinguished from independent first-try evidence.
 - [EEF's mastery learning evidence summary](https://educationendowmentfoundation.org.uk/education-evidence/teaching-learning-toolkit/mastery-learning) describes varying time to reach learning outcomes and rates the evidence as limited. UFUQ does not use speed to establish mastery. A learner may spend time panning, reading Arabic or using a keyboard.
 - [W3C guidance on obscured focus](https://www.w3.org/WAI/WCAG22/Techniques/failures/F110.html) motivates reserving scroll space around the controls. Browser checks do not establish accessibility equivalence.
+
+The [Moodle completion guide](https://docs.moodle.org/502/en/course/report/progress/index) and [Khan Academy mastery design](https://support.khanacademy.org/hc/en-us/articles/115002552631-What-are-Course-and-Unit-Mastery) informed the separate activity and skill displays. The camera design follows the use of easing and completion in [Cesium](https://cesium.com/learn/cesiumjs-learn/cesiumjs-camera/) and the motion preferences in [MapLibre](https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/) and [W3C guidance](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions). UFUQ keeps its own renderer. The exact movement timings and recommendation order are local design choices.
 
 These are implementation hypotheses. A usability review should check whether a beginner can point out the accepted star, explain a retry, distinguish a correct answer from mastery and choose a next step unaided. Transfer to a real sky remains unevaluated.
 
@@ -75,7 +83,7 @@ A still picture suggests that a figure always sits where it was shown. Learners 
 - **Order.** Each helper's guide is first learnt on a still sky (one new idea at a time), then shown turning with its figure, so the learner sees that the same construction works at every hour the figure is up. The Phase 4 backups and Suhayl turn as well.
 - **The nightly path.** One bright star of the turning figure draws its path: a dotted circle around the pole that stays put while the star runs along it. Three fixed marks show **Rises here**, **Highest** and **Sets here**; the ground hides the part below the horizon, so the learner sees the figure disappear. The text gives the same facts from the scenario's own sky (`{pathRises}`, `{pathHighest}`, `{pathSets}`, `{pathHours}`, `{pathNow}`), for example that at Pekan Banāt Naʿsh rises in the north-north-east, is highest due north at about 32° and is up for about 13 hours of each turn.
 - **Guides that turn.** A guide keeps its whole length while the sky turns and is cut cleanly where it meets the horizon at each moment. A backup guide is drawn only at heights where it gives the direction: al-Naẓm's vertical while its star is above the horizon and at most 60° up, the Southern Cross ray while α Cru is at least 8° up.
-- **Time and speed.** **Pause** holds the sky where it is, and **Back to tonight** starts again from the scenario's sky. A **Slow / Normal / Fast** choice sets the turning speed (half, once and twice the frame's speed; each button's tooltip gives the seconds per turn). The choice is kept across steps and visits, and starts at Slow when the system asks for reduced motion. The controls keep a fixed size, so nothing below them moves (the hours-passed label was removed for that reason, owner request 2026-11-30). The hint says that daylight hides the stars for part of each turn outdoors.
+- **Time and speed.** **Pause** holds the sky where it is, and **Restart the sky** starts again from the scenario's sky. A **Slow / Normal / Fast** choice sets the turning speed (half, once and twice the frame's speed; each button's tooltip gives the seconds per turn). The choice is kept across steps and visits, and starts at Slow when the system asks for reduced motion. The controls keep a fixed size, so nothing below them moves (the hours-passed label was removed for that reason, owner request 2026-11-30). The hint says that daylight hides the stars for part of each turn outdoors.
 - **Tips for outdoors** (Phase 1 and the turning frames): every star rises at the same point on the horizon each night and sets at the mirror point (one that rises due east sets due west); halfway between the rising and setting points is due north or due south, where the star is highest. To tell whether a low star is rising or setting, line it up with a rooftop or treetop and watch for a few minutes. The sky turns about 15° an hour, about one fist at arm's length every 40 minutes. A star rises about four minutes earlier each night, two hours a month, so the hours when a figure is up change through the year. The anwāʾ rest on the same idea: at dawn, as one mansion sets in the west, its watcher (*raqīb*) rises in the east (anwāʾ synthesis GK-11 and GK-12).
 
 Sources for the tips: [star compass: rising and setting points](https://www.sciencelearn.org.nz/resources/622-the-star-compass-kapehu-whetu) · [stars rise four minutes earlier each night](https://openstax.org/books/astronomy/pages/4-3-keeping-time) · [a fist at arm's length is about 10°](https://earthsky.org/astronomy-essentials/sky-measurements-degrees-arc-minutes-arc-seconds/) · [the Southern Cross circles the south pole](https://earthsky.org/sky-archive/signpost-of-southern-skies/) · [Plummer: planetarium learning of celestial motion](https://deepblue.lib.umich.edu/handle/2027.42/84389)

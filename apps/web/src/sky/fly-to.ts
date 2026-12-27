@@ -68,7 +68,20 @@ export function flyPath(from: ViewState, to: ViewState, maximumFov = Math.PI): F
     if (t <= 0) return from;
     if (t >= 1) return to;
     const { u, w } = progress(easeInOutCubic(t) * length);
-    const centre = slerp(a, b, u1, u1 < EPSILON ? 0 : Math.min(1, Math.max(0, u / u1)));
+    const fraction = u1 < EPSILON ? 0 : Math.min(1, Math.max(0, u / u1));
+    // A great circle between opposite horizons passes through the zenith and flips
+    // the camera. Keep the horizon level and take the shorter turn instead.
+    if (u1 > Math.PI * 0.55) {
+      const delta = to.azimuth - from.azimuth;
+      const p = t * t * (3 - 2 * t);
+      return {
+        projection: to.projection,
+        azimuth: from.azimuth + Math.atan2(Math.sin(delta), Math.cos(delta)) * p,
+        altitude: from.altitude + (to.altitude - from.altitude) * p,
+        fov: Math.min(maximumFov, w, Math.max(w0, w1) * 1.55),
+      };
+    }
+    const centre = slerp(a, b, u1, fraction);
     const { altitude, azimuth } = altAz(centre);
     // Near the zenith the azimuth is undefined; keep the start's to avoid a spin.
     const steady = Math.cos(altitude) < 1e-4;
@@ -82,6 +95,6 @@ export function flyPath(from: ViewState, to: ViewState, maximumFov = Math.PI): F
   return {
     at,
     length,
-    durationMs: Math.min(4000, Math.max(700, 900 * length)),
+    durationMs: Math.min(1750, Math.max(380, 350 + 460 * length)),
   };
 }

@@ -106,6 +106,7 @@ interface IssuedTask {
 }
 
 interface Session {
+  readonly requestedPhaseId: string | null;
   readonly lessonId: string;
   readonly learnerId: string;
   readonly purpose: SessionPurposeV2;
@@ -743,6 +744,7 @@ export class LessonService {
     const route = context.route;
     const handles = allocateHandles(this.allStarIds(context));
     const session: Session = {
+      requestedPhaseId: request.phaseId ?? null,
       lessonId,
       learnerId: request.learnerId,
       purpose: request.sessionPurpose,
@@ -1164,12 +1166,13 @@ export class LessonService {
         skipped.push(frame.frameId);
         continue;
       }
-      const predict = resolvePredictPrompt(frame.predict, context, fill);
+
       frames.push({
         frameId: frame.frameId,
-        instruction: fill(frameText),
+        instruction: fill(frameText)
+          .replace('Facing the wrong way?', 'Use the eastern or western horizon.')
+          .replace('Facing south?', 'Face south.'),
         ...built,
-        ...(predict ? { predict } : {}),
       });
     }
     const registration = context.registration;
@@ -1312,6 +1315,11 @@ export class LessonService {
           hintsShown: issued.cues.cueIds.length > 0,
           helperRouteId: route.stableId,
           skyBucket: session.context.scenario.skyBucket ?? null,
+          ...(outcome !== 'INCORRECT' &&
+          session.stepIndex + 1 === route.steps.length &&
+          session.requestedPhaseId
+            ? { completedPhaseId: session.requestedPhaseId }
+            : {}),
           attemptedAt: new Date().toISOString(),
         },
       );
@@ -1391,6 +1399,17 @@ export class LessonService {
     const store = this.store();
     if (!(await store.learnerExists(learnerId)))
       throw new LessonError(404, 'UNKNOWN_LEARNER', 'Unknown learner.');
+    const orientation = [...this.datasets.values()].some(({ dataset }) =>
+      dataset.content.value?.learningPath.some(
+        (p) => p.phaseId === phaseId && p.phaseKind === 'ORIENTATION',
+      ),
+    );
+    if (!orientation)
+      throw new LessonError(
+        400,
+        'BAD_REQUEST',
+        'Only an orientation can be marked watched. Finish the assessment for other phases.',
+      );
     await store.completePhase?.(learnerId, phaseId, new Date().toISOString());
     return { completedPhaseIds: (await store.completedPhases?.(learnerId)) ?? [phaseId] };
   }
@@ -1814,35 +1833,6 @@ function guideOverlay(
     handles: instructionStarIds(instruction).map(handle),
     layer: relationship.layer,
     explanation: relationship.explanation,
-  };
-}
-
-function resolvePredictPrompt(
-  predict: import('@ufuq/catalogue-schema').WalkthroughPredictPrompt | undefined,
-  context: SkyContext,
-  fill: (text: string) => string,
-): import('@ufuq/contracts').WalkthroughPredictV2 | null {
-  if (!predict) return null;
-  let answerIndex = predict.answerIndex ?? 0;
-  if (predict.dynamicAnswer === 'ACTIVE_NORTHERN_HELPER') {
-    const banat = context.content.patterns.find(
-      (p) => p.stableId === 'pattern-banat-nash-al-kubra',
-    );
-    const kursi = context.content.patterns.find((p) => p.stableId === 'pattern-al-kaff-al-khadib');
-    const banatUp =
-      banat !== undefined &&
-      figureHorizon(banat.memberStarIds, (id) => context.directions.get(id)?.enu[2]) === 'ABOVE';
-    const kursiUp =
-      kursi !== undefined &&
-      figureHorizon(kursi.memberStarIds, (id) => context.directions.get(id)?.enu[2]) === 'ABOVE';
-    // Choices order: [Banat Na'sh, Dhat al-Kursi, Neither]
-    answerIndex = banatUp ? 0 : kursiUp ? 1 : Math.min(2, predict.choices.length - 1);
-  }
-  return {
-    question: fill(predict.question),
-    choices: predict.choices.map(fill),
-    answerIndex,
-    reveal: fill(predict.reveal),
   };
 }
 

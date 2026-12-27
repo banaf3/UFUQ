@@ -154,6 +154,7 @@ export function ExplorerPage({
   const [showLines, setShowLines] = useState(true);
   const [showNames, setShowNames] = useState(true);
   const [showGround, setShowGround] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
   const [projection, setProjection] = useState<ProjectionId>(INITIAL_VIEW.projection);
   const [view, setView] = useState<ViewState>(INITIAL_VIEW);
   const [picked, setPicked] = useState<number | null>(null);
@@ -288,8 +289,11 @@ export function ExplorerPage({
         : pickedFigure !== null
           ? { kind: 'figure', figureId: pickedFigure }
           : null;
-    if (current)
-      setCardHistory((steps) => [...steps, { target: current, view: handle.getTarget() }]);
+    if (current) {
+      // Capture before lookAt moves the controller. React may run the updater later.
+      const before = handle.getTarget();
+      setCardHistory((steps) => [...steps, { target: current, view: before }]);
+    }
     show(target);
     const figure =
       target.kind === 'figure'
@@ -664,27 +668,64 @@ export function ExplorerPage({
         </button>
       </div>
 
-      <div className="view-controls" role="group" aria-label="View">
-        <label className="field">
-          <span>Projection</span>
-          <select
-            value={projection}
-            onChange={(event) => {
-              const next = event.target.value as ProjectionId;
-              setProjection(next);
-              canvas.current?.setView({
-                projection: next,
-                fov: Math.min(view.fov, PROJECTIONS[next].maxFov),
-              });
-            }}
+      <div
+        className="view-controls"
+        role="group"
+        aria-label="View"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setViewOpen(false);
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setViewOpen(false);
+        }}
+      >
+        {!technical && (
+          <button
+            type="button"
+            className="ghost view-toggle"
+            aria-expanded={viewOpen}
+            onClick={() => setViewOpen(!viewOpen)}
           >
-            {Object.values(PROJECTIONS).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            View
+          </button>
+        )}
+        {(technical || viewOpen) && (
+          <div className="projection-settings">
+            <label className="field">
+              <span>Projection</span>
+              <select
+                value={projection}
+                onChange={(event) => {
+                  const next = event.target.value as ProjectionId;
+                  setProjection(next);
+                  canvas.current?.setView({
+                    projection: next,
+                    fov: Math.min(view.fov, PROJECTIONS[next].maxFov),
+                  });
+                }}
+              >
+                {Object.values(PROJECTIONS).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!technical && (
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  canvas.current?.setView(INITIAL_VIEW);
+                  setProjection(INITIAL_VIEW.projection);
+                  setViewOpen(false);
+                }}
+              >
+                Reset view
+              </button>
+            )}
+          </div>
+        )}
         <button
           type="button"
           className="ghost"

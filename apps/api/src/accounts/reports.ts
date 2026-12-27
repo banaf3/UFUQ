@@ -17,6 +17,14 @@ import type { UserRecord } from './account-store.js';
 const iso = (value: unknown) => (value instanceof Date ? value.toISOString() : null);
 
 export interface ReportContext {
+  readonly path?: {
+    readonly datasetId: string;
+    readonly phases: readonly {
+      readonly phaseId: string;
+      readonly routeIds: readonly string[];
+      readonly scenarioIds: readonly string[];
+    }[];
+  };
   /** The current learning configuration's payload hash and threshold. */
   readonly configurationSha256: string | null;
   readonly masteryThreshold: number | null;
@@ -60,6 +68,24 @@ export class MySqlReportStore implements ReportStore {
       `SELECT phase_id FROM phase_completion WHERE user_id = ? ORDER BY completed_at`,
       [user.userId],
     );
+    const completedIds = new Set(completedPhases.map((row) => String(row.phase_id)));
+    // Legacy assessments recorded the issued route and sky before phase completion
+    // was persisted. Count only closed sessions with evidence and one unique phase.
+    if (context.path) {
+      const [closed] = await this.pool.query<RowDataPacket[]>(
+        `SELECT DISTINCT x.route_id,x.scenario_id FROM assessment_session x
+           WHERE x.user_id=? AND x.dataset_id=? AND x.end_time IS NOT NULL
+           AND EXISTS(SELECT 1 FROM assessment_attempt a WHERE a.session_id=x.session_id)`,
+        [user.userId, context.path.datasetId],
+      );
+      for (const row of closed) {
+        const matches = context.path.phases.filter(
+          (phase) =>
+            phase.routeIds.includes(row.route_id) && phase.scenarioIds.includes(row.scenario_id),
+        );
+        if (matches.length === 1 && matches[0]) completedIds.add(matches[0].phaseId);
+      }
+    }
     const [attempts] = await this.pool.query<RowDataPacket[]>(
       `SELECT a.attempt_timestamp, s.kc_code, a.step_id, a.response_status, a.hints_shown,
               a.scaffold_state, a.bkt_state_before, a.bkt_state_after, a.time_taken
@@ -109,7 +135,7 @@ export class MySqlReportStore implements ReportStore {
             hintedCount === 0,
         };
       }),
-      completedPhaseIds: completedPhases.map((row) => String(row.phase_id)),
+      completedPhaseIds: [...completedIds],
       attempts: attempts.map((row) => ({
         time: iso(row.attempt_timestamp) as string,
         knowledgeComponentId: row.kc_code,

@@ -905,3 +905,19 @@ results. The synthetic fixture retains diagnostic controls and model trace.
 The path suggestion is advisory and does not grant phase completion. See
 [design evidence and limits](LEARNING_PATH.md#design-evidence-and-limits).
 Educational review remains open.
+
+## IMP-028 — Account progress and a persistent learning path
+
+This revises IMP-026 and IMP-027 in the full preview. The phase order, five KCs,
+mastery policy and scoring stay unchanged. The server no longer issues prediction
+questions in the walkthrough. Existing optional catalogue fields remain readable.
+The sidebar distinguishes finished phases from mastered skills. Its sequence and
+review suggestion are described in [the learning path](LEARNING_PATH.md).
+
+The existing orientation endpoint accepts orientation IDs only. For an explicit
+assessed phase, the server attaches the phase ID to the final advancing attempt.
+The MySQL adapter writes the phase completion in the same transaction as that
+attempt and BKT state. Legacy closed sessions with at least one attempt also
+contribute to the account view when the recorded dataset, route and scenario
+identify a unique phase. No historical rows or BKT parameters are rewritten.
+This is local preview functionality. Educational validation remains open.

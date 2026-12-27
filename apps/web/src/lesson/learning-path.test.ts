@@ -35,8 +35,14 @@ describe('learning path navigation', () => {
     const watched = new Set(['phase-1']);
     expect(suggestedPhase(path, new Map(), new Set())?.order).toBe(1);
     expect(suggestedPhase(path, new Map(), watched)?.order).toBe(2);
+    const oneCorrect = skillRecordsFromProgress([skill('KC-01', 1, false)]);
+    expect(suggestedPhase(path, oneCorrect, watched)?.order).toBe(2);
+    watched.add('phase-2');
+    expect(suggestedPhase(path, oneCorrect, watched)?.order).toBe(3);
+    watched.add('phase-3');
+    expect(suggestedPhase(path, oneCorrect, watched)?.order).toBe(2);
     expect(
-      suggestedPhase(path, skillRecordsFromProgress([skill('KC-01', 1, false)]), watched)?.order,
+      suggestedPhase(path, skillRecordsFromProgress([skill('KC-01', 2, true)]), watched)?.order,
     ).toBe(3);
     expect(suggestedPhase([], new Map(), watched)).toBeNull();
   });
@@ -129,15 +135,15 @@ describe('phase rings', () => {
 
   it('follows each answer: a correct one finishes the skill, the threshold decides mastery', () => {
     let records = withTrace(new Map(), trace('KC-01', 'SCORED_INCORRECT', 'BELOW_THRESHOLD'));
-    expect(records.get('KC-01')).toEqual({ finished: false, mastered: false });
+    expect(records.get('KC-01')).toEqual({ attempted: true, finished: false, mastered: false });
     records = withTrace(records, trace('KC-01', 'SCORED_CORRECT', 'BELOW_THRESHOLD'));
-    expect(records.get('KC-01')).toEqual({ finished: true, mastered: false });
+    expect(records.get('KC-01')).toEqual({ attempted: true, finished: true, mastered: false });
     records = withTrace(records, trace('KC-01', 'SCORED_CORRECT', 'MEETS_THRESHOLD'));
     records = withTrace(records, trace('KC-03', 'SCORED_CORRECT', 'MEETS_THRESHOLD'));
     expect(phaseRing(banat, records, new Set(), labels).complete).toBe(true);
     // Mastery can fall again after errors; the skill stays finished.
     records = withTrace(records, trace('KC-01', 'SCORED_INCORRECT', 'BELOW_THRESHOLD'));
-    expect(records.get('KC-01')).toEqual({ finished: true, mastered: false });
+    expect(records.get('KC-01')).toEqual({ attempted: true, finished: true, mastered: false });
   });
 
   it('gives the orientation phase one segment, finished once watched', () => {

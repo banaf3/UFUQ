@@ -1,5 +1,10 @@
 # Implementation status
 
+**Phase 5 • IMP-028.** The account-backed preview keeps progress beside the sky,
+shows View and reset controls, separates demonstrations from questions and waits
+for camera movement to finish before tracing. Completed assessments and shared
+BKT skill status are displayed separately. The Riyadh static site is unchanged.
+
 **Phase 5 • IMP-027.** The full preview now offers a suggested phase,
 separate sky and instruction areas, review of the submitted view, a gold
 marker on correct pointing and named round results. The static Riyadh demo

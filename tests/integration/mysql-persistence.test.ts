@@ -224,17 +224,42 @@ describe('learner models (IMP-015 transaction)', () => {
     };
     const lesson = '00000000-0000-4000-8000-000000000001';
     expect(
-      await store.commit(learnerId, CHAIN, 'KC-02', 0, next, attemptOf(lesson, 0.2, 0.576)),
+      await store.commit(learnerId, CHAIN, 'KC-02', 0, next, {
+        ...attemptOf(lesson, 0.2, 0.576),
+        completedPhaseId: 'synthetic-phase-1',
+      }),
     ).toBe('COMMITTED');
     expect(
-      await store.commit(learnerId, CHAIN, 'KC-02', 0, next, attemptOf(lesson, 0.2, 0.576)),
+      await store.commit(learnerId, CHAIN, 'KC-02', 0, next, {
+        ...attemptOf(lesson, 0.2, 0.576),
+        completedPhaseId: 'synthetic-phase-2',
+      }),
     ).toBe('STALE_MASTERY_REVISION');
+    expect(await new MySqlLearnerStore(pool).completedPhases(learnerId)).toEqual([
+      'synthetic-phase-1',
+    ]);
     const reloaded = await new MySqlLearnerStore(pool).chain(learnerId, CHAIN, configuration);
     expect(reloaded?.['KC-02'].mastery).toMatchObject({
       masteryProbability: 0.576,
       masteryRevision: 1,
     });
     expect(await store.attempts(learnerId)).toHaveLength(1);
+    const user = await new MySqlAccountStore(pool).findByEmail('model@example.test');
+    if (!user) throw Error('Missing learner');
+    const report = new MySqlReportStore(pool);
+    const legacy = { phaseId: 'prior-phase', routeIds: ['route-test'], scenarioIds: ['test'] };
+    const progress = (phases: (typeof legacy)[]) =>
+      report.progress(user, {
+        configurationSha256: CHAIN,
+        masteryThreshold: null,
+        path: { datasetId: 'test', phases },
+      });
+    expect((await progress([legacy])).completedPhaseIds).not.toContain('prior-phase');
+    await store.closeSession(lesson, new Date().toISOString());
+    expect((await progress([legacy])).completedPhaseIds).toContain('prior-phase');
+    expect(
+      (await progress([legacy, { ...legacy, phaseId: 'another' }])).completedPhaseIds,
+    ).not.toContain('prior-phase');
   });
 
   it('lets exactly one of two concurrent commits on the same revision win', async () => {
@@ -334,6 +359,9 @@ describe('HTTP: accounts, lessons, progress and analytics (UC-101, UC-103, UC-10
     ).toMatchObject({ correct: 1, meetsMasteryThreshold: expect.any(Boolean) });
 
     expect((await agent.get('/api/v2/admin/analytics')).status).toBe(403);
+    expect((await agent.post('/api/v2/phases/synthetic-phase-1/complete').send({})).status).toBe(
+      400,
+    );
     const done = await agent.post('/api/v2/phases/phase-1-turning-sky/complete').send({});
     expect(done.status).toBe(200);
     expect(done.body.completedPhaseIds).toEqual(['phase-1-turning-sky']);

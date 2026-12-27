@@ -143,7 +143,7 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
       {empty && (
         <section className="empty">
           <p>Your first practice answers will appear here.</p>
-          <p>Go back to the sky and choose Learn the sky to open your first example.</p>
+          <p>Go back to the sky and choose the highlighted phase on the left.</p>
         </section>
       )}
       {progress && (

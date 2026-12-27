@@ -180,6 +180,12 @@ export class MySqlLearnerStore implements LearnerStore {
           mysqlTime(attempt.attemptedAt),
         ],
       );
+      if (attempt.completedPhaseId) {
+        await connection.query(
+          'INSERT IGNORE INTO phase_completion (user_id, phase_id, completed_at) VALUES (?, ?, ?)',
+          [userId, attempt.completedPhaseId, mysqlTime(attempt.attemptedAt)],
+        );
+      }
       return 'COMMITTED' as const;
     });
   }

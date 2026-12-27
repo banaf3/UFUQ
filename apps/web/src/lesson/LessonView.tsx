@@ -417,7 +417,11 @@ export function LessonView({
                         ? 'Correct after practice'
                         : 'Correct first try'}
                   </strong>
-                  {item.mastered && <span>Mastered</span>}
+                  {item.mastered ? (
+                    <span>Mastered</span>
+                  ) : (
+                    item.result === 'CORRECT' && <span className="hint">Keep practising</span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -429,7 +433,8 @@ export function LessonView({
             {nextPhaseTitle && onNextPhase && (
               <div className="lesson-next">
                 <button type="button" className="primary" disabled={starting} onClick={onNextPhase}>
-                  Next phase: {nextPhaseTitle} →
+                  {synthetic ? 'Next phase: ' : 'Continue with '}
+                  {nextPhaseTitle} →
                 </button>
               </div>
             )}

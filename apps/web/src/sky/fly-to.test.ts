@@ -46,6 +46,14 @@ describe('van Wijk and Nuij flights on the sky', () => {
     }
   });
 
+  it('turns between opposite horizons without spinning through the zenith', () => {
+    const path = flyPath(view(90, 14, 80), view(270, 14, 80));
+    for (let i = 1; i < 20; i++) {
+      expect(path.at(i / 20).altitude).toBeCloseTo(14 * DEG, 8);
+      expect(path.at(i / 20).fov).toBeLessThanOrEqual(124 * DEG + 1e-8);
+    }
+  });
+
   it('handles a pure zoom and gives longer flights more time', () => {
     const zoom = flyPath(view(0, 30, 80), view(0, 30, 20));
     expect(zoom.at(0.5).fov).toBeLessThan(80 * DEG);

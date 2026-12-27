@@ -25,21 +25,16 @@ export function scenarioForPractice(phase: LearningPhaseV2): string | null {
   return phase.scenarioIds[Math.floor(Math.random() * phase.scenarioIds.length)] ?? null;
 }
 
-/** Suggest the earliest skill needing practice. This neither gates phases nor awards mastery. */
+/** Follow the sequence first. After the first pass, revisit skills below mastery. */
 export function suggestedPhase(
   phases: readonly LearningPhaseV2[],
   records: SkillRecords,
-  watched: ReadonlySet<string>,
+  completed: ReadonlySet<string>,
 ) {
-  const ordered = [...phases]
-    .filter((p) => p.scenarioIds.length > 0)
-    .sort((a, b) => a.order - b.order);
+  const ordered = [...phases].filter((p) => p.scenarioIds.length).sort((a, b) => a.order - b.order);
   return (
-    ordered.find((p) =>
-      p.ringSkillIds.length === 0
-        ? !watched.has(p.phaseId)
-        : p.ringSkillIds.some((id) => !records.get(id)?.finished),
-    ) ??
+    ordered.find((p) => !completed.has(p.phaseId)) ??
+    ordered.find((p) => p.ringSkillIds.some((id) => !records.get(id)?.mastered)) ??
     ordered.at(-1) ??
     null
   );
@@ -51,6 +46,7 @@ export type SkillStatus = 'NOT_YET' | 'FINISHED' | 'MASTERED';
 export interface SkillRecord {
   /** At least one correct answer for the skill in an assessment. */
   readonly finished: boolean;
+  readonly attempted?: boolean;
   /** The server's mastery decision (BKT mastery at or above the configured threshold). */
   readonly mastered: boolean;
 }
@@ -65,6 +61,7 @@ export function skillRecordsFromProgress(
     skills.map((skill) => [
       skill.knowledgeComponentId,
       {
+        attempted: skill.attempts > 0,
         finished: skill.correct > 0 || skill.meetsMasteryThreshold,
         mastered: skill.meetsMasteryThreshold,
       },
@@ -77,6 +74,7 @@ export function withTrace(records: SkillRecords, trace: TutoringTraceV2): Map<st
   const next = new Map(records);
   const before = records.get(trace.knowledgeComponentId);
   next.set(trace.knowledgeComponentId, {
+    attempted: true,
     finished: (before?.finished ?? false) || trace.responseStatus === 'SCORED_CORRECT',
     mastered: trace.masteryThresholdStatus === 'MEETS_THRESHOLD',
   });
