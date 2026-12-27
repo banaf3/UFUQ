@@ -162,9 +162,17 @@ describe('phase rings', () => {
 
   it('asks for another round until every skill of the phase is mastered', () => {
     const helped = new Map([['KC-01', { finished: true, mastered: false, nextWithoutHelp: true }]]);
-    expect(anotherRound(banat, helped)).toEqual({ withoutHelp: true });
-    expect(anotherRound(banat, new Map())).toEqual({ withoutHelp: false });
+    // One skill missed: the round is mixed, never announced as without help.
+    expect(anotherRound(banat, helped)).toEqual({ withoutHelp: ['KC-01'], withHelp: ['KC-03'] });
+    expect(anotherRound(banat, new Map())).toEqual({
+      withoutHelp: [],
+      withHelp: ['KC-01', 'KC-03'],
+    });
     const done = { finished: true, mastered: true };
+    expect(anotherRound(banat, new Map([...helped, ['KC-03', done]]))).toEqual({
+      withoutHelp: ['KC-01', 'KC-03'],
+      withHelp: [],
+    });
     const all = new Map([
       ['KC-01', done],
       ['KC-03', done],

@@ -102,7 +102,7 @@
     },
     {
       "stableId": "pattern-banat-nash-al-kubra",
-      "contentVersion": "1",
+      "contentVersion": "2",
       "patternKind": "ASTERISM",
       "labels": [
         {
@@ -170,10 +170,6 @@
         {
           "fromStarId": "ufuq-star-007",
           "toStarId": "ufuq-star-008"
-        },
-        {
-          "fromStarId": "ufuq-star-008",
-          "toStarId": "ufuq-star-010"
         }
       ],
       "lineSegmentLayer": "MODERN_PEDAGOGICAL",

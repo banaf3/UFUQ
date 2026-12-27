@@ -27,6 +27,7 @@ import { frameDirections } from '../explorer/sky-layers.js';
 import { SkyCanvas, type SkyCanvasHandle, type SkyCanvasStar } from '../sky/SkyCanvas.js';
 import { compassRingLayers, directionLineLayers } from './compass-ring.js';
 import { LessonHeader, StepProgress } from './LessonHeader.js';
+import type { NextRound } from './learning-path.js';
 import { guideTexts, overlayLayers } from './overlay-layers.js';
 
 const DEG = Math.PI / 180;
@@ -57,13 +58,15 @@ function supportText(step: LessonStepPromptV2, technical: boolean): string {
   if (technical) return TECHNICAL_SUPPORT_TEXT[state];
   if (step.taskKind === 'INDICATE_DIRECTION')
     return state !== 'INDEPENDENT'
-      ? ''
+      ? step.support.cueIds.includes('FIGURE_LINES')
+        ? 'With help this time: the star figures are drawn.'
+        : ''
       : step.directionLines
         ? 'Without help this time: no star figures and no hint.'
         : 'Without help this time: only the stars.';
   // Say what this sky really shows, from the cues the server issued with it.
   return step.support.cueIds.includes('FIGURE_LINES')
-    ? 'The star figures are drawn, without their names.'
+    ? 'With help this time: the star figures are drawn, without their names.'
     : 'Without help this time: only the stars, no lines and no names.';
 }
 
@@ -116,7 +119,7 @@ export function LessonView({
   /** A phase with a skill tried but not mastered, offered beside the next phase. */
   practise?: { readonly title: string; readonly onStart: () => void } | null;
   /** Skills of this phase not mastered yet: another round comes before the next phase. */
-  moreRounds?: { readonly withoutHelp: boolean } | null;
+  moreRounds?: NextRound | null;
   phaseLine?: string;
   phaseTitle?: string | null;
   journey?: ((close: () => void) => ReactNode) | null;
@@ -172,6 +175,9 @@ export function LessonView({
       .querySelector<HTMLElement>(latest ? '.result-card h3' : 'h2')
       ?.focus({ preventScroll: true });
   }, [step, latest, error]);
+
+  const allWithoutHelp = moreRounds?.withHelp.length === 0;
+  const names = (ids: readonly string[]) => ids.map((id) => labels[id] ?? id).join(', ');
 
   const directionStep = step?.taskKind === 'INDICATE_DIRECTION';
   const selectAllStep = step?.taskKind === 'SELECT_ALL_PATTERN_MEMBERS';
@@ -554,12 +560,20 @@ export function LessonView({
               </ul>
               {moreRounds && (
                 <p>
-                  {moreRounds.withoutHelp
+                  {allWithoutHelp
                     ? round.every((item) => item.withoutHelp)
                       ? 'Good. To master it, find it without help once more, on another night.'
                       : 'You found it with help. To master it, find it again on another night with no lines and no help.'
-                    : 'Practise once more on another night, with the lines to help you.'}
+                    : moreRounds.withoutHelp.length === 0
+                      ? 'Practise once more on another night, with the lines to help you.'
+                      : 'Practise once more on another night. Help goes away for each skill once your first try at it is right.'}
                 </p>
+              )}
+              {moreRounds && !allWithoutHelp && moreRounds.withoutHelp.length > 0 && (
+                <ul className="next-help">
+                  <li>Without help: {names(moreRounds.withoutHelp)}</li>
+                  <li>With help: {names(moreRounds.withHelp)}</li>
+                </ul>
               )}
               {lowered.map((name) => (
                 <p key={name}>
@@ -719,7 +733,7 @@ export function LessonView({
                   <button type="button" className="primary" disabled={starting} onClick={onRepeat}>
                     {starting
                       ? 'Preparing…'
-                      : moreRounds.withoutHelp
+                      : allWithoutHelp
                         ? 'Now without help'
                         : 'Practise again'}
                   </button>

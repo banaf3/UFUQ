@@ -97,7 +97,19 @@ export const STAR_BASE_RADIUS = 1.0;
 export const FADE_RANGE_MAGNITUDES = 2.5;
 export const FAINTEST_OPACITY = 0.35;
 
-/** Disc radius (CSS px) and opacity; the shader in SkyCanvas implements the same rule. */
+/** Pixels per radian at which stars have their full size: the opening sky on a computer. */
+const FULL_SIZE_SCALE = 384;
+
+/**
+ * How large stars, lines and marks are drawn for a map scale (px per radian at the middle).
+ * In a wide view or on a small screen the same stars share fewer pixels, so they shrink with
+ * the square root of the scale: slower than the distances, which keeps bright stars visible.
+ */
+export function zoomFactor(scale: number): number {
+  return Math.min(1.3, Math.max(0.45, Math.sqrt(scale / FULL_SIZE_SCALE)));
+}
+
+/** Disc radius (CSS px) at full size, and opacity; the shader in SkyCanvas implements the same rule. */
 export function starSprite(
   visualMagnitude: number,
   limitingMagnitude = 6.5,

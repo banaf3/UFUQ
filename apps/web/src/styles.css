@@ -1152,6 +1152,11 @@ summary {
   pointer-events: none;
 }
 
+.next-help {
+  padding-left: 20px;
+  color: var(--soft);
+}
+
 .motion-controls {
   display: flex;
   align-items: center;

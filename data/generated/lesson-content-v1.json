@@ -370,7 +370,7 @@
         "stableId": "pattern-al-kaff-al-khadib"
       },
       {
-        "contentVersion": "1",
+        "contentVersion": "2",
         "labels": [
           {
             "citations": [
@@ -422,10 +422,6 @@
           {
             "fromStarId": "ufuq-star-007",
             "toStarId": "ufuq-star-008"
-          },
-          {
-            "fromStarId": "ufuq-star-008",
-            "toStarId": "ufuq-star-010"
           }
         ],
         "memberStarIds": [
@@ -1884,6 +1880,6 @@
       "payloadSha256": "52c9bf424e30334c89ca082d87a22b34aae9f1640772e1f8ef33edc83b36231c"
     }
   },
-  "payloadSha256": "14d835b85fa1d49155c2498767a19225ee2e696052a9103eb887e32dfe3b647c",
+  "payloadSha256": "78078592981ad018d883142e3ac37f932317ca074c026a32d800098209d56771",
   "schemaVersion": 1
 }

@@ -22,6 +22,7 @@ import { compassRingLayers } from './compass-ring.js';
 import { poleAxis, type SkyTurn } from '../sky/sky-turn.js';
 import { viewAngle } from '../sky/steady-pan.js';
 import { LessonHeader, StepProgress } from './LessonHeader.js';
+import { usePhone } from '../ui/use-phone.js';
 import { LESSON_COLOURS, overlayLayers } from './overlay-layers.js';
 
 const DEG = Math.PI / 180;
@@ -373,6 +374,8 @@ export function WalkthroughView({
     }
   }, [safeIndex, walkthrough.walkthroughId]);
   const last = safeIndex === frames.length - 1;
+  // The sky of a phone is small: words about the night stand with the lesson, not over it.
+  const phone = usePhone();
   const hasAssessment = walkthrough.hasAssessment !== false;
   return (
     <div className="lesson walkthrough">
@@ -403,7 +406,7 @@ export function WalkthroughView({
         />
       </div>
 
-      {note && safeIndex === 0 && (
+      {note && !phone && safeIndex === 0 && (
         <p className="sky-note" role="note">
           {note}
         </p>
@@ -514,6 +517,12 @@ export function WalkthroughView({
                   <Trees aria-hidden="true" />
                   <span>{frame.tip}</span>
                 </p>
+              )}
+              {note && phone && safeIndex === 0 && (
+                <details className="more">
+                  <summary>Shown on a random night</summary>
+                  <p>{note}</p>
+                </details>
               )}
               {(frame.about || frame.layerNote || frame.references.length > 0) && (
                 <details key={frame.frameId} className="more" open={technical}>

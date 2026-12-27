@@ -1,13 +1,18 @@
 # Session handoff
 
 Read this first. Keep it short and current: replace, do not append history (history
-belongs in `docs/STATUS.md` and Git). Updated 2026-12-27.
+belongs in `docs/STATUS.md` and Git). Updated 2026-12-28.
 
 ## Current phase
 
 The full-app container and same-origin entry point are prepared for a hosting
 trial. See [deployment](DEPLOYMENT.md) for runtime settings and release checks.
 The portfolio release is separate and has not changed.
+
+**Phone fixes (IMP-034, 2026-12-28).** After the owner's first try on a phone: stars, lines
+and marks shrink in wide views, the note about a replaced night left the sky, the taught
+Banāt Naʿsh stays open like the explorer's figure, and the end of a round names which skills
+come with and without help. Next: push the branch, which redeploys the hosted app.
 
 **Phase 5, teaching and interface revision (IMP-029 to IMP-033, owner requests 2026-12-27).**
 Branch `feature/cities-live-teaching`, merged into `main` on 2026-12-28.
