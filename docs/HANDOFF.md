@@ -6,7 +6,7 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-30.
 ## Current phase
 
 **Phase 5 learning path, accurate guides, turning figures and phase skill rings
-(2026-11-30, IMP-026), branch `feat/phase-skill-rings-turn-speed`.** Six phases at UMPSA Pekan keep the five report skills.
+(IMP-026 and IMP-027).** Six phases at UMPSA Pekan keep the five report skills.
 [Learning path](LEARNING_PATH.md)
 - Every guide is one straight line from bright stars of this sky culture, checked on the
   Hipparcos rows. Banāt Naʿsh: Merak → Dubhe, 5.3 gaps, 1.9° from al-Jady. Dhāt al-Kursī:
@@ -18,11 +18,12 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-30.
   hide at heights where they would mislead. [Turning figures](LEARNING_PATH.md#turning-figures-and-nightly-paths)
 - Phase 4 adds backups for a learner facing the wrong way: al-Naẓm → due east or west
   (1.2–4.2°), the cross of al-Shamārīkh → south (1.4–7.6°), and Suhayl.
-- The phase list stays beside every walkthrough and lesson (it can be hidden), marks the
-  current phase and offers the next one. Each phase has a ring with one segment per
-  assessed skill: not yet, finished or mastered (server decision), no percentages.
+- Learn the sky suggests a phase. During an activity, Phases opens the list.
+  Review the accepted answer before advancing. A correct answer and mastery
+  are separate. Next, review the six phases with beginner tasks and check the
+  transfer of the tracing cues to other skies.
   [Phase rings](LEARNING_PATH.md#phase-rings)
-- Turning steps have Pause, Back to tonight and a Slow / Normal / Fast speed choice.
+- Turning steps have Pause, Restart the sky and a Slow / Normal / Fast speed choice.
 - All real content remains `REVIEW_REQUIRED` in review preview.
 
 **Phase 4 (2026-11-15) is implemented, pending review.** Later the same day the owner asked

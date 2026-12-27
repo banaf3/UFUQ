@@ -241,6 +241,12 @@ generator (mulberry32; CPython `random.Random` for the oracle) and case counts.
 
 ## Phase 5 tests
 
+- IMP-027 checks the accepted handle on correct pointing and its absence on
+  misses and direction submissions. Check the held sky, first-try and retry
+  summary, and suggested phase with shared skills and empty scenario pools.
+  Inspect small-screen layouts for a clear view of the target and reachable
+  controls. Ungraded directions must never be described as correct.
+
 - Exercise all 55 configured phase/night pairs in the local real-sky preview. Confirm
   every focused star is present and above the geometric horizon, including the March
   split-pair and September cluster omissions. Check the eleven capstones ask learners

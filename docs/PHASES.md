@@ -374,6 +374,7 @@ production claim is made until release security/privacy policy is approved.
 The six-phase learner path now includes anwāʾ companion figures and randomised
 assessment nights at Pekan (2026-11-29, IMP-026). The Phase 4 account session records
 the actual issued night. Cultural, astronomical and educational reviews remain open.
+IMP-027 adds review before advancing, named results and a suggested phase in the full preview.
 See [the learning path](LEARNING_PATH.md).
 
 **Goal:** complete approved lesson content, learner/admin views, accessibility,

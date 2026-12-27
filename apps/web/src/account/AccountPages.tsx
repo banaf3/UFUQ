@@ -119,13 +119,7 @@ export function SignInDialog({
 }
 
 /** The learner's own progress (report UC-104). */
-export function ProgressPage({
-  onStartLesson,
-  onBack,
-}: {
-  onStartLesson: () => void;
-  onBack: () => void;
-}) {
+export function ProgressPage({ onBack }: { onBack: () => void }) {
   const [progress, setProgress] = useState<ProgressV1 | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -148,27 +142,23 @@ export function ProgressPage({
       {!progress && !error && <p>Loading…</p>}
       {empty && (
         <section className="empty">
-          <p>No data available yet.</p>
-          <button type="button" className="primary" onClick={onStartLesson}>
-            Start your first lesson
-          </button>
+          <p>Your first practice answers will appear here.</p>
+          <p>Go back to the sky and choose Learn the sky to open your first example.</p>
         </section>
       )}
       {progress && (
         <>
           <p className="hint">
-            Mastery is the tutor’s estimate that you have learned a skill (Bayesian Knowledge
-            Tracing), not a grade.
-            {progress.masteryThreshold !== null &&
-              ` At ${percent(progress.masteryThreshold)} or more, the lines are removed for that skill.`}
+            A correct answer shows what you found. Mastery is the tutor’s estimate across attempts.
+            Ungraded practice has no pass mark.
           </p>
           <table className="data-table" aria-label="Skills">
             <thead>
               <tr>
                 <th scope="col">Skill</th>
-                <th scope="col">Estimated mastery</th>
+                <th scope="col">Progress</th>
                 <th scope="col">Support now</th>
-                <th scope="col">Answers (correct)</th>
+                <th scope="col">Correct / attempts</th>
                 <th scope="col">Updated</th>
               </tr>
             </thead>
@@ -177,14 +167,17 @@ export function ProgressPage({
                 <tr key={skill.knowledgeComponentId}>
                   <th scope="row">{skill.name}</th>
                   <td>
-                    <span className="meter" aria-hidden="true">
-                      <span style={{ width: percent(skill.masteryProbability ?? 0) }} />
-                    </span>{' '}
-                    {percent(skill.masteryProbability)}
+                    {skill.meetsMasteryThreshold
+                      ? 'Mastered'
+                      : skill.correct > 0
+                        ? 'Answered correctly'
+                        : skill.attempts
+                          ? 'Keep practising'
+                          : 'Not tried'}
                   </td>
                   <td>{skill.scaffoldState ? SCAFFOLD_TEXT[skill.scaffoldState] : '—'}</td>
                   <td>
-                    {skill.attempts} ({skill.correct})
+                    {skill.correct} / {skill.attempts}
                   </td>
                   <td>{when(skill.lastUpdated)}</td>
                 </tr>
@@ -201,21 +194,23 @@ export function ProgressPage({
                     <th scope="col">Skill</th>
                     <th scope="col">Result</th>
                     <th scope="col">Support</th>
-                    <th scope="col">Mastery before → after</th>
-                    <th scope="col">Seconds</th>
                   </tr>
                 </thead>
                 <tbody>
                   {progress.attempts.map((attempt) => (
                     <tr key={`${attempt.time}-${attempt.stepId}`}>
                       <td>{when(attempt.time)}</td>
-                      <td>{attempt.knowledgeComponentId}</td>
+                      <td>
+                        {progress.skills.find(
+                          (skill) => skill.knowledgeComponentId === attempt.knowledgeComponentId,
+                        )?.name ?? 'Practice'}
+                      </td>
                       <td>
                         {attempt.responseStatus === 'SCORED_CORRECT'
                           ? 'Correct'
                           : attempt.responseStatus === 'SCORED_INCORRECT'
                             ? 'Incorrect'
-                            : 'Measured'}
+                            : 'Ungraded'}
                       </td>
                       <td>
                         {attempt.scaffoldState
@@ -224,10 +219,6 @@ export function ProgressPage({
                             ? 'Hints'
                             : 'None'}
                       </td>
-                      <td>
-                        {percent(attempt.masteryBefore)} → {percent(attempt.masteryAfter)}
-                      </td>
-                      <td>{attempt.timeTakenSeconds}</td>
                     </tr>
                   ))}
                 </tbody>

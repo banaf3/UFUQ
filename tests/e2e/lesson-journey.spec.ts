@@ -165,6 +165,8 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
   await expect.poll(() => seen.helper).not.toBeNull();
   let at = await moveCircleTo(page, empty, place(seen.helper as number[]));
   await confirmCircle(page);
+  await expect(page.getByLabel('Feedback')).toContainText('The gold ring marks the star');
+  await expect(page.locator('.reviewing')).toHaveAttribute('inert', '');
   await expect(page.getByText('Step 1 of 4')).toBeVisible(); // waits for Next
   await next(page);
   await expect(page.getByText('Step 2 of 4')).toBeVisible();
@@ -191,6 +193,9 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
   await expect(page.getByLabel('Feedback')).toContainText('You are facing the Qibla');
   await next(page, 'Finish');
   await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible();
+  await expect(page.locator('.round-list li')).toHaveCount(4);
+  await expect(page.locator('.round-list li').first()).toContainText('Correct after practice');
+  await expect(page.locator('.round-list li').nth(1)).toContainText('Correct first try');
   await page.getByTestId('model-trace').locator('summary').click();
   await expect(page.getByTestId('model-trace')).toContainText('TRANSITION_ONLY');
 

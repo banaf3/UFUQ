@@ -1,5 +1,10 @@
 # Implementation status
 
+**Phase 5 • IMP-027.** The full preview now offers a suggested phase,
+separate sky and instruction areas, review of the submitted view, a gold
+marker on correct pointing and named round results. The static Riyadh demo
+is unchanged. Educational review and outdoor transfer testing remain open.
+
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
 **2026-11-30 (phase skill rings, turning speed and a BKT check, IMP-026, owner request).**

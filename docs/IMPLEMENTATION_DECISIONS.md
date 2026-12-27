@@ -893,3 +893,15 @@ Historical report/deviation/authority status remains in `governance/`.
   `WalkthroughView`, `LessonView`, the phase list (`LearningPathSidebar`).
 - **Validation required:** educational review of the order, texts and scenarios; a further
   observer needs its own sourced observer record before its scenarios exist.
+
+## IMP-027 — Review an answer before moving on
+
+The full Phase 5 preview separates example, practice, feedback and round summary.
+The server may return an optional `StepFeedbackV2.acceptedStarHandle` only for a
+correct pointing answer, using the scorer's accepted star and the existing
+lesson handle map. No target is added to misses or future questions. No scoring,
+timing, BKT, replay or database rule changes. The learner sees skill names and
+results. The synthetic fixture retains diagnostic controls and model trace.
+The path suggestion is advisory and does not grant phase completion. See
+[design evidence and limits](LEARNING_PATH.md#design-evidence-and-limits).
+Educational review remains open.

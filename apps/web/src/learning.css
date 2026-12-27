@@ -1,0 +1,488 @@
+/* The lesson sky and its controls never share the same piece of screen. */
+:root {
+  --gold: #ffd695;
+  --panel: #091628;
+  --line: #899bb045;
+  color-scheme: dark;
+}
+button,
+select,
+input {
+  min-height: 44px;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+button.primary,
+.learning-path:not(.technical).collapsed:not(.compact) button {
+  background: var(--gold);
+  color: #0a1829;
+  border: 0;
+  box-shadow: none;
+  font-weight: 650;
+  padding: 0 16px;
+}
+button.primary:hover:not(:disabled) {
+  background: #ffe6bb;
+}
+.top-bar {
+  padding: 10px 16px;
+  gap: 16px;
+  background: linear-gradient(#050c18fa, #050c1870);
+  border: 0;
+}
+.brand {
+  font-size: 20px;
+  color: white;
+  letter-spacing: 0.19em;
+}
+.atlas .top-bar {
+  flex-wrap: nowrap;
+}
+.atlas .field > span,
+.atlas .view-controls .readout,
+.atlas .top-bar > button:disabled {
+  display: none;
+}
+.atlas .top-bar .field select {
+  background: transparent;
+  border: 0;
+  max-width: 20vw;
+  color: #acdfff;
+}
+.atlas .find {
+  margin-left: auto;
+  order: 2;
+}
+.atlas .find input {
+  width: clamp(195px, 23vw, 340px);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: #08132590;
+  border-radius: 0;
+}
+.atlas .toggle-group {
+  gap: 0;
+  left: 12px;
+  bottom: 30px;
+}
+.atlas .toggle-group button {
+  font-size: 13px;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 74px;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+}
+.atlas .toggle-group [aria-pressed='true'] {
+  color: var(--accent);
+  opacity: 1;
+}
+.atlas .view-controls {
+  bottom: 102px;
+  right: 12px;
+  flex-direction: column;
+  background: transparent;
+  backdrop-filter: none;
+  align-items: flex-end;
+}
+.atlas .view-controls select {
+  max-width: 119px;
+  font-size: 13px;
+}
+.atlas .view-controls button {
+  font-size: 22px;
+  width: 46px;
+}
+.atlas .sky-notice details[open] {
+  background: var(--panel);
+  padding: 16px;
+  max-width: 100%;
+  overflow: auto;
+}
+.atlas .sky-notice select {
+  max-width: 90%;
+}
+.atlas .sky-notice > span {
+  max-width: 95vw;
+}
+.learning-path:not(.technical) {
+  top: auto;
+  bottom: 32px;
+  right: 12px;
+  left: auto;
+  width: min(390px, calc(100vw - 24px));
+  background: var(--panel);
+  max-height: calc(100% - 110px);
+  z-index: 6;
+  box-shadow: 0 16px 48px #0008;
+  overscroll-behavior: contain;
+}
+.learning-path:not(.technical).compact {
+  bottom: auto;
+  top: 76px;
+  left: 12px;
+  right: auto;
+}
+.learning-path:not(.technical).collapsed {
+  width: auto;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.learning-path:not(.technical) .learning-path-toggle {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+  padding-inline: 14px;
+}
+.learning-path:not(.technical) .phase-skill {
+  font-size: 13px;
+  white-space: normal;
+}
+.phase-skill small {
+  font-size: inherit;
+}
+.path-intro {
+  padding: 10px;
+  font-size: 14px;
+  color: #bad0e4;
+}
+.lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(370px, 38vw);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.lesson .top-bar {
+  position: relative;
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  background: #070f1c;
+}
+.lesson .sky-stage,
+.lesson .sky-stage.globe-stage {
+  position: relative;
+  inset: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.lesson .lesson-panel {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  padding: 22px;
+  gap: 12px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  scroll-padding-block: 12px 78px;
+  overscroll-behavior: contain;
+}
+.lesson-panel > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lesson-panel h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.lesson-panel p {
+  line-height: 1.5;
+  margin: 0.45rem 0;
+}
+.lesson-panel .eyebrow {
+  color: var(--gold);
+}
+.lesson-panel progress {
+  display: block;
+  margin: 8px 0 16px;
+  height: 4px;
+  width: 100%;
+  accent-color: var(--gold);
+}
+.lesson-panel .primary {
+  width: 100%;
+  min-height: 48px;
+}
+.lesson-panel .feedback:empty {
+  display: none;
+}
+.lesson-panel .result-card {
+  margin: 0;
+  background: #102237;
+  border: 0;
+  border-radius: 4px;
+}
+.lesson-panel .result-correct h3,
+.round-list strong {
+  color: var(--ok);
+}
+.lesson-panel .result-incorrect h3 {
+  color: var(--warn);
+}
+.lesson-panel .correct-aim,
+.reticle.correct-aim {
+  border-color: var(--ok);
+  box-shadow: 0 0 0 2px var(--ok);
+}
+.lesson-panel summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.walkthrough .lesson-panel {
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  gap: 4px;
+}
+.example-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 4px;
+}
+.lesson-panel .walkthrough-buttons {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  background: var(--panel);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  z-index: 1;
+}
+.round-list {
+  padding: 0;
+  margin: 0 0 16px;
+  list-style: none;
+}
+.round-list li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.round-list strong {
+  font-size: 14px;
+}
+.round-list span {
+  color: var(--gold);
+}
+.lesson-panel button.link {
+  margin-inline: 6px;
+}
+.lesson .reviewing canvas {
+  cursor: default;
+}
+@media (max-width: 860px) {
+  .lesson {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr) 45dvh;
+  }
+  .lesson .lesson-panel {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+  }
+  .lesson .top-bar {
+    gap: 6px;
+    padding: 6px 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .lesson .top-bar .brand,
+  .lesson .top-bar .spacer,
+  .lesson .top-bar .eyebrow {
+    display: none;
+  }
+  .lesson .top-bar button:last-child {
+    grid-area: 1/2;
+  }
+  .lesson .top-bar .chip {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .lesson .top-bar button {
+    font-size: 13px;
+    padding: 4px 9px;
+  }
+  .lesson-panel h2 {
+    font-size: 17px;
+  }
+  .lesson-panel progress {
+    margin: 6px 0 10px;
+  }
+  .learning-path:not(.technical).compact {
+    top: 116px;
+    left: 6px;
+    max-height: calc(100% - 134px);
+  }
+  .atlas .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 8px 12px;
+  }
+  .atlas .top-bar .field select {
+    max-width: 42vw;
+  }
+  .atlas .find {
+    width: 100%;
+  }
+  .atlas .find input {
+    width: 100%;
+    font-size: 16px;
+  }
+  .atlas .info-card {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 62dvh;
+    z-index: 7;
+  }
+  .atlas .account-menu {
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .atlas .account-menu > span {
+    display: none;
+  }
+  .atlas .toggle-group button {
+    width: clamp(54px, 16vw, 72px);
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .learning-path:not(.technical).collapsed:not(.compact) button {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+  .atlas .view-controls {
+    bottom: 110px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .lesson {
+    grid-template-columns: 1fr 42vw;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .lesson .lesson-bar {
+    display: flex;
+  }
+  .lesson .lesson-bar .chip {
+    display: none;
+  }
+  .learning-path:not(.technical).compact {
+    top: 70px;
+  }
+}
+.lesson .top-bar {
+  grid-row: 1;
+}
+.lesson .lesson-panel {
+  grid-column: 2;
+  grid-row: 2;
+}
+.lesson .sky-stage {
+  grid-column: 1;
+  grid-row: 2;
+}
+@media (max-width: 860px) and (orientation: portrait), (max-width: 860px) and (min-height: 521px) {
+  .lesson .lesson-panel {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .atlas .top-bar .field select {
+    max-width: 90vw;
+  }
+}
+.lesson-panel .answer-action {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding: 4px 0;
+}
+.lesson-panel progress::-webkit-progress-bar {
+  background: #243751;
+}
+.lesson-panel progress::-webkit-progress-value {
+  background: var(--gold);
+}
+.lesson-panel progress {
+  appearance: none;
+}
+.find {
+  position: relative;
+}
+.matches {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(580px, calc(100vw - 24px));
+  max-height: min(48dvh, 420px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 16px 48px #0008;
+  padding: 6px;
+  z-index: 4;
+}
+.matches button {
+  background: transparent;
+  border: 0;
+  text-align: left;
+  line-height: 1.45;
+}
+.matches button:is(:hover, :focus-visible) {
+  background: #183552;
+  color: #fff;
+}
+.matches p {
+  padding: 10px;
+  grid-column: 1/-1;
+}
+.atlas .top-bar:has(.matches) {
+  z-index: 8;
+}
+.learning-path .suggestion {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 10px;
+}
+@media (max-width: 860px) {
+  .matches {
+    grid-template-columns: 1fr;
+  }
+  .atlas .top-bar .field select {
+    max-width: calc(100vw - 32px);
+  }
+  .atlas .top-bar .chip {
+    flex: 1;
+    min-width: 130px;
+  }
+  .atlas .top-bar > .field:not(.find) {
+    order: 1;
+  }
+  .atlas .top-bar .account-menu {
+    flex-wrap: nowrap;
+  }
+  .atlas .top-bar .account-menu button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .atlas .top-bar .account-signin {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .atlas .find {
+    order: 3;
+  }
+  .account-page .data-table {
+    display: block;
+    overflow: auto;
+    max-width: 100%;
+  }
+}

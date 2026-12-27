@@ -31,6 +31,30 @@ When every segment is mastered (or Phase 1 has been watched) the number becomes 
 
 The mastered decision comes from the server (`meetsMasteryThreshold` in `/api/v2/progress`, and `masteryThresholdStatus` in each answer's trace). The rings follow each answer at once, and reload from the stored progress of a signed-in account; without accounts they last until the page is reloaded.
 
+## Learner experience in the full app
+
+The public Riyadh demo remains a separate static experience. In the full Pekan preview, open **Learn the sky**. The suggestion picks the earliest available unwatched orientation or phase with a skill still missing a correct answer. When all are covered it offers the last available phase. This is a practice suggestion. A shared skill can be answered correctly elsewhere, so the suggestion cannot prove that a particular phase was completed. An ungraded direction alone cannot fill a skill segment. Every available phase remains selectable.
+
+| Moment | What the learner sees | Why |
+| --- | --- | --- |
+| Example | Sky beside the instructions, or above them on a phone. Replay recentres the example. | Keep the object visible while reading and give control over pacing. |
+| Prediction | The chosen option, the right option and its explanation | A comparison without a score |
+| Incorrect | Feedback about this task, the same sky, an editable answer and a way back to the example | The learner can act on feedback before moving on. Returning to the example leaves the round. |
+| Correct | The submitted view holds. A gold ring identifies the accepted star, or the chosen set remains highlighted. A direction stays in view. | The learner can connect the answer to what they saw before advancing. |
+| Ungraded | The submitted direction holds and is explicitly labelled ungraded | A measurement alone does not establish success. |
+| Round end | One result per step, a distinction between first try and retry, and a separate server mastery decision when met | Choose the next phase, repeat practice or review the example. |
+| Connection or concurrent change | An error or a reissued question. No local success assumption. | The server remains authoritative. |
+
+### Design evidence and limits
+
+- [PhET's implicit scaffolding framework](https://arxiv.org/abs/1306.6544) identifies cueing, feedback, affordances and constraints in interactive simulations. UFUQ uses one active task at a time and delays the accepted-star marker until success. The exact colour and layout are design choices.
+- [The IES practice guide on organising instruction](https://ies.ed.gov/ncee/wwc/Docs/PracticeGuide/20072004.pdf) recommends alternating worked examples with problems and using retrieval. The example leads to independent action on a server-issued sky. A new attempt may repeat a sky.
+- [Shute's formative feedback review](https://onlinelibrary.wiley.com/doi/10.1002/j.2333-8504.2007.tb02053.x) informs the use of task-specific guidance and another attempt. The retry result is distinguished from independent first-try evidence.
+- [EEF's mastery learning evidence summary](https://educationendowmentfoundation.org.uk/education-evidence/teaching-learning-toolkit/mastery-learning) describes varying time to reach learning outcomes and rates the evidence as limited. UFUQ does not use speed to establish mastery. A learner may spend time panning, reading Arabic or using a keyboard.
+- [W3C guidance on obscured focus](https://www.w3.org/WAI/WCAG22/Techniques/failures/F110.html) motivates reserving scroll space around the controls. Browser checks do not establish accessibility equivalence.
+
+These are implementation hypotheses. A usability review should check whether a beginner can point out the accepted star, explain a retry, distinguish a correct answer from mastery and choose a next step unaided. Transfer to a real sky remains unevaluated.
+
 ## The guide lines
 
 Every guide is one straight great circle drawn from bright stars of the figures in this sky culture. It is clipped at the horizon and never bent toward its target. The numbers below were checked on the Hipparcos rows with proper motion to 2026, and in the issued Pekan skies. Learner text states the method only.

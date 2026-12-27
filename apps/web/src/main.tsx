@@ -7,6 +7,7 @@ import '@fontsource/tajawal/700.css';
 
 import { App } from './App.js';
 import './styles.css';
+import './learning.css';
 
 const root = document.getElementById('root');
 

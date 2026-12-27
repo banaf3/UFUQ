@@ -1354,6 +1354,9 @@ export class LessonService {
       attempt,
       result: outcome === 'UNCLASSIFIED' ? 'MEASURED_NO_TOLERANCE' : outcome,
       feedback: scored.feedback(outcome),
+      ...(outcome === 'CORRECT' && 'nearestStarId' in scored.score && scored.score.nearestStarId
+        ? { acceptedStarHandle: session.handles.handleOf.get(scored.score.nearestStarId) as string }
+        : {}),
       measurement: scored.measurement,
       overlays: [
         ...(completed ? this.summary(session) : []),
@@ -1442,8 +1445,8 @@ export class LessonService {
           outcome === 'UNCLASSIFIED'
             ? `${step.successFeedback} No pass mark is set yet.`
             : outcome === 'CORRECT'
-              ? `You are facing ${name}. ${step.successFeedback}`
-              : `You are not facing ${name} yet. ${step.retryFeedback} Turn and confirm again.`,
+              ? `You are facing ${name}.`
+              : `You are not facing ${name} yet.`,
       };
     }
     const pattern = patterns.get(step.patternId as string) as SkyPattern;

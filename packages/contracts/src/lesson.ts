@@ -480,6 +480,8 @@ export interface StepFeedbackV2 {
    */
   readonly result: 'CORRECT' | 'INCORRECT' | 'MEASURED_NO_TOLERANCE';
   readonly feedback: string;
+  /** Only after a correct pointing answer. Opaque handle in the current lesson. */
+  readonly acceptedStarHandle?: string;
   readonly measurement: {
     readonly angularDifferenceRadians: number;
     readonly targetCueAzimuthRadians: number | null;

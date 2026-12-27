@@ -161,17 +161,14 @@ export function WalkthroughView({
     const { altitude, azimuth } = altAz(target.centre);
     // Directions on the horizon: look a little above it so the ground and sky both show.
     const onHorizon = frames[i]?.focusHandles.length === 0;
-    // The side panel covers the right of the sky: shift the view so the focus sits in the
-    // middle of the open part (about a fifth of the field to the left).
     const turning = frames[i]?.motion !== null && frames[i]?.motion !== undefined;
     const fov = turning
       ? Math.max(target.fov, 80 * DEG)
       : onHorizon
         ? Math.max(target.fov, 70 * DEG)
         : target.fov;
-    const shift = (0.2 * fov) / Math.max(Math.cos(altitude), 0.3);
     canvas.current?.flyTo({
-      azimuth: azimuth + shift,
+      azimuth,
       altitude: onHorizon ? Math.max(altitude, 14 * DEG) : altitude,
       fov,
     });
@@ -250,6 +247,14 @@ export function WalkthroughView({
     return { lines, labels: unique };
   }, [safeIndex, drawFrom, frames, walkthrough.figureLines, enuByHandle, heading]);
 
+  const technical = walkthrough.provenance.executionScope === 'SYNTHETIC_TECHNICAL_FIXTURE';
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (panel.current) {
+      panel.current.scrollTop = 0;
+      panel.current.querySelector<HTMLElement>('#frame-title')?.focus({ preventScroll: true });
+    }
+  }, [safeIndex, walkthrough.walkthroughId]);
   const last = safeIndex === frames.length - 1;
   const hasAssessment = walkthrough.hasAssessment !== false;
   const predict = frame?.predict ?? null;
@@ -292,7 +297,7 @@ export function WalkthroughView({
           <button
             type="button"
             className="secondary"
-            disabled={comparing}
+            disabled={comparing || starting}
             title={`Switch to ${walkthrough.compareScenario.label} to see how the stars tilt at another time`}
             onClick={() => {
               setDrawFrom(performance.now() + DRAW_DELAY_MS);
@@ -309,184 +314,206 @@ export function WalkthroughView({
       </header>
 
       <aside className="lesson-panel" aria-live="polite">
-        {walkthrough.provenance.executionScope === 'SYNTHETIC_TECHNICAL_FIXTURE' && (
-          <div className="notice" role="note">
-            {walkthrough.provenance.notices[0]}
-          </div>
-        )}
-        {frame ? (
-          <section aria-labelledby="frame-title">
-            <p className="eyebrow">
-              Step {safeIndex + 1} of {frames.length}
-            </p>
-            <h2 id="frame-title" className="name-title">
-              {frame.title.text}
-              {frame.title.arabic && (
-                <span className="arabic" lang="ar">
-                  {' '}
-                  {frame.title.arabic}
-                </span>
-              )}
-            </h2>
-            <p className="instruction">{frame.instruction}</p>
-            <div className="walkthrough-tools">
-              {motion && (
-                <button
-                  type="button"
-                  className="secondary turn-toggle"
-                  aria-pressed={paused}
-                  onClick={() => setPaused((v) => !v)}
-                >
-                  {paused ? '▶ Resume' : '❚❚ Pause'}
-                </button>
-              )}
-              {motion && (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setRestarts((n) => n + 1)}
-                >
-                  Back to tonight
-                </button>
-              )}
-              {motion && (
-                <div className="speed-control" role="radiogroup" aria-label="Turning speed">
-                  {TURN_SPEEDS.map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={speed === option.id}
-                      className={speed === option.id ? 'selected' : ''}
-                      title={`One whole turn in about ${Math.round((2 * Math.PI) / (motion.radiansPerSecond * option.factor))} seconds`}
-                      onClick={() => {
-                        setSpeed(option.id);
-                        try {
-                          window.localStorage.setItem(SPEED_KEY, option.id);
-                        } catch {
-                          // The choice still applies to this page.
-                        }
-                      }}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {!motion && hasTraceOverlay && (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setDrawFrom(performance.now() + 80)}
-                >
-                  Replay trace
-                </button>
-              )}
+        <div className="example-body" ref={panel}>
+          {walkthrough.provenance.executionScope === 'SYNTHETIC_TECHNICAL_FIXTURE' && (
+            <div className="notice" role="note">
+              {walkthrough.provenance.notices[0]}
             </div>
-            {motion && (
-              <p className="hint">
-                Time is sped up: choose the speed, or pause and drag to look around. Outdoors,
-                daylight hides the stars for part of each turn.
+          )}
+          {frame ? (
+            <section aria-labelledby="frame-title">
+              <p className="eyebrow">
+                Step {safeIndex + 1} of {frames.length}
               </p>
-            )}
-            {predict && (
-              <div className="predict-box" role="group" aria-label="Unscored prediction check">
-                <p className="predict-question">{predict.question}</p>
-                <div className="predict-choices">
-                  {predict.choices.map((choice, idx) => {
-                    const selected = chosenPrediction === idx;
-                    const revealed = chosenPrediction !== undefined;
-                    const isRight = idx === predict.answerIndex;
-                    return (
+              <progress value={safeIndex + 1} max={frames.length} aria-label="Example step" />
+              <h2 tabIndex={-1} id="frame-title" className="name-title">
+                {frame.title.text}
+                {frame.title.arabic && (
+                  <span className="arabic" lang="ar">
+                    {' '}
+                    {frame.title.arabic}
+                  </span>
+                )}
+              </h2>
+              <p className="instruction">{frame.instruction}</p>
+              <div className="walkthrough-tools">
+                {motion && (
+                  <button
+                    type="button"
+                    className="secondary turn-toggle"
+                    aria-pressed={paused}
+                    onClick={() => setPaused((v) => !v)}
+                  >
+                    {paused ? '▶ Resume' : '❚❚ Pause'}
+                  </button>
+                )}
+                {motion && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setRestarts((n) => n + 1)}
+                  >
+                    Restart the sky
+                  </button>
+                )}
+                {motion && (
+                  <div className="speed-control" role="radiogroup" aria-label="Turning speed">
+                    {TURN_SPEEDS.map((option) => (
                       <button
-                        key={choice}
+                        key={option.id}
                         type="button"
-                        className={`secondary predict-choice${selected ? ' selected' : ''}${revealed && isRight ? ' right' : ''}`}
-                        aria-pressed={selected}
-                        onClick={() =>
-                          setPredictions((prev) => ({
-                            ...prev,
-                            [`${walkthrough.walkthroughId}:${frame.frameId}`]: idx,
-                          }))
-                        }
+                        role="radio"
+                        aria-checked={speed === option.id}
+                        className={speed === option.id ? 'selected' : ''}
+                        title={`One whole turn in about ${Math.round((2 * Math.PI) / (motion.radiansPerSecond * option.factor))} seconds`}
+                        onClick={() => {
+                          setSpeed(option.id);
+                          try {
+                            window.localStorage.setItem(SPEED_KEY, option.id);
+                          } catch {
+                            // The choice still applies to this page.
+                          }
+                        }}
                       >
-                        {choice}
+                        {option.label}
                       </button>
-                    );
-                  })}
-                </div>
-                {chosenPrediction !== undefined && (
-                  <p className="predict-reveal">
-                    <strong>
-                      {chosenPrediction === predict.answerIndex ? 'Good eye. ' : 'Check the sky: '}
-                    </strong>
-                    {predict.reveal}
-                  </p>
+                    ))}
+                  </div>
+                )}
+                {!motion && hasTraceOverlay && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      flyToFrame(safeIndex);
+                      setDrawFrom(performance.now() + DRAW_DELAY_MS);
+                    }}
+                  >
+                    Replay trace
+                  </button>
                 )}
               </div>
-            )}
-            {frame.about && <p className="about">{frame.about}</p>}
-            {frame.layerNote && <p className="hint">{frame.layerNote}</p>}
-            {frame.references.length > 0 && (
-              <details className="references">
-                <summary>References ({frame.references.length})</summary>
-                <ul>
-                  {frame.references.map((reference) => (
-                    <li key={`${reference.title}-${reference.detail}`}>
-                      {reference.title}
-                      {reference.detail ? `, ${reference.detail}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </section>
-        ) : (
-          <p>No figure of this route is above the horizon in this scenario.</p>
-        )}
+              {motion && (
+                <p className="hint">
+                  Time is sped up: choose the speed, or pause and drag to look around. Outdoors,
+                  daylight hides the stars for part of each turn.
+                </p>
+              )}
+              {predict && (
+                <div className="predict-box" role="group" aria-label="Unscored prediction check">
+                  <p className="predict-question">{predict.question}</p>
+                  <div className="predict-choices">
+                    {predict.choices.map((choice, idx) => {
+                      const selected = chosenPrediction === idx;
+                      const revealed = chosenPrediction !== undefined;
+                      const isRight = idx === predict.answerIndex;
+                      return (
+                        <button
+                          key={choice}
+                          type="button"
+                          className={`secondary predict-choice${selected ? ' selected' : ''}${revealed && isRight ? ' right' : ''}`}
+                          aria-pressed={selected}
+                          onClick={() =>
+                            setPredictions((prev) => ({
+                              ...prev,
+                              [`${walkthrough.walkthroughId}:${frame.frameId}`]: idx,
+                            }))
+                          }
+                        >
+                          {choice}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {chosenPrediction !== undefined && (
+                    <p className="predict-reveal">
+                      <strong>
+                        {chosenPrediction === predict.answerIndex
+                          ? 'Correct. '
+                          : `Answer · ${predict.choices[predict.answerIndex]}. `}
+                      </strong>
+                      {predict.reveal}
+                    </p>
+                  )}
+                </div>
+              )}
+              {frame.about && (
+                <details key={frame.frameId} open={technical || !!frame.compassRing}>
+                  <summary>About this view</summary>
+                  <p className="about">{frame.about}</p>
+                </details>
+              )}
+              {frame.layerNote && <p className="hint">{frame.layerNote}</p>}
+              {frame.references.length > 0 && (
+                <details className="references">
+                  <summary>References ({frame.references.length})</summary>
+                  <ul>
+                    {frame.references.map((reference) => (
+                      <li key={`${reference.title}-${reference.detail}`}>
+                        {reference.title}
+                        {reference.detail ? `, ${reference.detail}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+          ) : (
+            <p>No figure of this route is above the horizon in this scenario.</p>
+          )}
+          {(!safeIndex || last) && (
+            <p className="hint">
+              {hasAssessment
+                ? last
+                  ? 'Now try it yourself. The time and your starting view can change.'
+                  : 'Follow the example first. Then find your way on your own.'
+                : 'Watch how the sky turns. Take your time. This part is ungraded.'}
+            </p>
+          )}
+        </div>
         <div className="walkthrough-buttons">
           <button
             type="button"
             className="secondary"
-            disabled={safeIndex === 0}
+            disabled={safeIndex === 0 || comparing || starting}
             onClick={() => goTo(safeIndex - 1)}
           >
             ← Previous
           </button>
           {!last && frames.length > 0 ? (
-            <button type="button" className="primary" onClick={() => goTo(safeIndex + 1)}>
-              Next →
+            <button
+              type="button"
+              className="primary"
+              disabled={comparing || starting}
+              onClick={() => goTo(safeIndex + 1)}
+            >
+              {technical ? 'Next →' : 'Next step →'}
             </button>
           ) : hasAssessment ? (
             <button
               type="button"
               className="primary"
-              disabled={starting}
+              disabled={starting || comparing}
               onClick={onStartAssessment}
             >
-              {starting ? 'Preparing…' : 'Start the assessment'}
+              {starting ? 'Preparing…' : technical ? 'Start the assessment' : 'Try it myself →'}
             </button>
           ) : (
             <button
               type="button"
               className="primary"
-              disabled={starting}
+              disabled={starting || comparing}
               onClick={onCompleteOrientation ?? onExit}
             >
               {nextPhaseTitle ? `Next phase: ${nextPhaseTitle} →` : 'Back to the sky'}
             </button>
           )}
         </div>
-        {!last && hasAssessment && (
+        {technical && !last && hasAssessment && (
           <button type="button" className="link" disabled={starting} onClick={onStartAssessment}>
             Skip to the assessment
           </button>
         )}
-        <p className="hint">
-          {hasAssessment
-            ? 'In the assessment, look for the same shapes. The date, time of night and your starting direction will vary.'
-            : 'Nothing here is scored: take your time watching how the sky turns.'}
-        </p>
       </aside>
     </div>
   );

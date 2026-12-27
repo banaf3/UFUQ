@@ -25,6 +25,26 @@ export function scenarioForPractice(phase: LearningPhaseV2): string | null {
   return phase.scenarioIds[Math.floor(Math.random() * phase.scenarioIds.length)] ?? null;
 }
 
+/** Suggest the earliest skill needing practice. This neither gates phases nor awards mastery. */
+export function suggestedPhase(
+  phases: readonly LearningPhaseV2[],
+  records: SkillRecords,
+  watched: ReadonlySet<string>,
+) {
+  const ordered = [...phases]
+    .filter((p) => p.scenarioIds.length > 0)
+    .sort((a, b) => a.order - b.order);
+  return (
+    ordered.find((p) =>
+      p.ringSkillIds.length === 0
+        ? !watched.has(p.phaseId)
+        : p.ringSkillIds.some((id) => !records.get(id)?.finished),
+    ) ??
+    ordered.at(-1) ??
+    null
+  );
+}
+
 export type SkillStatus = 'NOT_YET' | 'FINISHED' | 'MASTERED';
 
 /** What the learner has shown for one skill, as decided by the server. */

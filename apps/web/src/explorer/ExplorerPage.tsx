@@ -39,6 +39,7 @@ import {
   figureDetails,
   findOptions as buildFindOptions,
   frameDirections,
+  foldName,
   matchFind,
   STAR_LABEL_ID,
   type StarDetails,
@@ -159,6 +160,7 @@ export function ExplorerPage({
   const [pickedFigure, setPickedFigure] = useState<string | null>(null);
   /** The cards behind the current one, for Back (cleared by any other selection). */
   const [cardHistory, setCardHistory] = useState<readonly CardStep[]>([]);
+  const [searching, setSearching] = useState(false);
   const [findText, setFindText] = useState('');
   const [starting, setStarting] = useState(false);
   const canvas = useRef<SkyCanvasHandle>(null);
@@ -328,9 +330,18 @@ export function ExplorerPage({
 
   const findOptions = useMemo(() => (sky ? buildFindOptions(sky) : []), [sky]);
 
-  const find = () => {
-    const option = matchFind(findOptions, findText);
+  const matches = useMemo(() => {
+    if (!searching) return [];
+    const query = foldName(findText, true);
+    if (!query) return findOptions;
+    return findOptions.filter((option) => foldName(option.label, true).includes(query));
+  }, [searching, findOptions, findText]);
+  const find = (
+    option = matchFind(findOptions, findText) ?? (findText.trim() ? matches[0] : undefined),
+  ) => {
     if (!option || !sky) return;
+    setSearching(false);
+    setFindText(option.label);
     const members = option.indices.map((i) => stars[i]?.enu).filter((d) => d !== undefined);
     if (members.length === 0) return;
     lookAt(members, option.label, Math.min(view.fov, 70 * DEG));
@@ -383,8 +394,40 @@ export function ExplorerPage({
       : null;
   const facing = (((view.azimuth / DEG) % 360) + 360) % 360;
 
+  const technical = selection?.scope === 'SYNTHETIC_TECHNICAL_FIXTURE';
+  const dataPicker = selection && (
+    <label className="field">
+      <span>Data</span>
+      <select
+        value={`${selection.datasetId}|${selection.scope}`}
+        onChange={(event) => {
+          const [datasetId, scope] = event.target.value.split('|') as [
+            string,
+            LessonExecutionScope,
+          ];
+          const next = datasets.find((d) => d.datasetId === datasetId);
+          const scenario = next?.scenarios[0];
+          if (!scenario) return;
+          void load({
+            datasetId,
+            scope,
+            scenarioId: scenario.scenarioId,
+            customUtc: scenario.utc.slice(0, 16),
+          });
+        }}
+      >
+        {datasets.flatMap((d) =>
+          d.executionScopes.map((scope) => (
+            <option key={`${d.datasetId}|${scope}`} value={`${d.datasetId}|${scope}`}>
+              {SCOPE_BADGE[scope] ? `${d.title} · ${SCOPE_BADGE[scope]}` : d.title}
+            </option>
+          )),
+        )}
+      </select>
+    </label>
+  );
   return (
-    <div className="explorer">
+    <div className={technical ? 'explorer technical' : 'explorer atlas'}>
       <div
         className="sky-stage"
         tabIndex={0}
@@ -413,42 +456,15 @@ export function ExplorerPage({
         <span className="brand">UFUQ</span>
         {sky && (
           <span className="chip" title="Observer">
-            ⌖ {sky.observer.label}
+            {sky.observer.label}
+            {selection?.scope === 'REVIEW_PREVIEW' && <small> · Preview</small>}
           </span>
         )}
         {selection && (
           <>
+            {technical && dataPicker}
             <label className="field">
-              <span>Data</span>
-              <select
-                value={`${selection.datasetId}|${selection.scope}`}
-                onChange={(event) => {
-                  const [datasetId, scope] = event.target.value.split('|') as [
-                    string,
-                    LessonExecutionScope,
-                  ];
-                  const next = datasets.find((d) => d.datasetId === datasetId);
-                  const scenario = next?.scenarios[0];
-                  if (!scenario) return;
-                  void load({
-                    datasetId,
-                    scope,
-                    scenarioId: scenario.scenarioId,
-                    customUtc: scenario.utc.slice(0, 16),
-                  });
-                }}
-              >
-                {datasets.flatMap((d) =>
-                  d.executionScopes.map((scope) => (
-                    <option key={`${d.datasetId}|${scope}`} value={`${d.datasetId}|${scope}`}>
-                      {SCOPE_BADGE[scope] ? `${d.title} · ${SCOPE_BADGE[scope]}` : d.title}
-                    </option>
-                  )),
-                )}
-              </select>
-            </label>
-            <label className="field">
-              <span>Scenario</span>
+              <span>{technical ? 'Scenario' : 'Sky'}</span>
               <select
                 value={selection.scenarioId}
                 onChange={(event) => {
@@ -489,61 +505,88 @@ export function ExplorerPage({
             )}
             <form
               className="field find"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setSearching(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setSearching(false);
+              }}
               onSubmit={(event) => {
                 event.preventDefault();
                 find();
               }}
             >
               <input
-                list="sky-find"
-                placeholder="Find a star or figure (Arabic or transliteration)"
+                autoComplete="off"
+                onFocus={() => setSearching(true)}
+                onClick={() => setSearching(true)}
+                placeholder="Find a star or figure"
                 aria-label="Find a star or figure"
                 value={findText}
-                onChange={(event) => setFindText(event.target.value)}
+                onChange={(event) => {
+                  setFindText(event.target.value);
+                  setSearching(true);
+                }}
               />
-              <datalist id="sky-find">
-                {findOptions.map((option) => (
-                  <option key={`${option.label}-${option.indices[0]}`} value={option.label} />
-                ))}
-              </datalist>
+              {searching && (
+                <div className="matches">
+                  {!matches.length && (
+                    <p role="status">No matches. Try another spelling or an Arabic name.</p>
+                  )}
+                  {matches.map((option) => (
+                    <button
+                      type="button"
+                      key={option.label}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => find(option)}
+                    >
+                      <bdi>{option.label}</bdi>
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
           </>
         )}
         <span className="spacer" />
-        {selection && SCOPE_BADGE[selection.scope] && (
+        {selection && technical && SCOPE_BADGE[selection.scope] && (
           <span className={`badge badge-${selection.scope.toLowerCase()}`}>
             {SCOPE_BADGE[selection.scope]}
           </span>
         )}
         {accountSlot}
-        <button
-          type="button"
-          className="primary"
-          disabled={!selection || !!lessonBlocked || starting}
-          title={
-            lessonBlocked ??
-            (learnerId ? 'Start the guided lesson for this scenario' : 'Sign in to start a lesson')
-          }
-          onClick={() => void startLesson()}
-        >
-          {starting ? 'Preparing…' : 'Start lesson'}
-        </button>
+        {(technical || !dataset?.learningPath.length) && (
+          <button
+            type="button"
+            className="primary"
+            disabled={!selection || !!lessonBlocked || starting}
+            title={
+              lessonBlocked ??
+              (learnerId
+                ? 'Start the guided lesson for this scenario'
+                : 'Sign in to start a lesson')
+            }
+            onClick={() => void startLesson()}
+          >
+            {starting ? 'Preparing…' : 'Start lesson'}
+          </button>
+        )}
       </header>
 
       {learningPath && dataset && selection && (
         <LearningPathSidebar
+          key={selection.scope}
+          technical={technical}
           phases={dataset.learningPath}
           currentPhaseId={learningPath.currentPhaseId}
           busy={learningPath.busy || starting}
           rings={{ ...learningPath.rings, labels: dataset.skillLabels }}
           onStartPhase={(phase) =>
-            learnerId
-              ? learningPath.onStartPhase({
-                  datasetId: selection.datasetId,
-                  scope: selection.scope,
-                  phase,
-                })
-              : onRequireSignIn?.()
+            learningPath.onStartPhase({
+              datasetId: selection.datasetId,
+              scope: selection.scope,
+              phase,
+            })
           }
         />
       )}
@@ -555,7 +598,26 @@ export function ExplorerPage({
           aria-pressed={showLines}
           onClick={() => setShowLines((v) => !v)}
         >
-          <span aria-hidden="true">✶</span> Lines
+          <svg
+            viewBox="0 0 24 24"
+            width="23"
+            height="23"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M4 17 9 6l7 7 5-9" />
+            <g fill="currentColor">
+              <circle cx="4" cy="17" r="2" />
+              <circle cx="9" cy="6" r="2" />
+              <circle cx="16" cy="13" r="2" />
+              <circle cx="21" cy="4" r="2" />
+            </g>
+          </svg>{' '}
+          Lines
         </button>
         <button
           type="button"
@@ -563,7 +625,20 @@ export function ExplorerPage({
           aria-pressed={showNames}
           onClick={() => setShowNames((v) => !v)}
         >
-          <span aria-hidden="true">Aa</span> Names
+          <svg
+            viewBox="0 0 24 24"
+            width="23"
+            height="23"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 8V5h14v3M10 5v14m-4 0h8M17 12h5m-5 4h4" />
+          </svg>{' '}
+          Names
         </button>
         <button
           type="button"
@@ -571,7 +646,21 @@ export function ExplorerPage({
           aria-pressed={showGround}
           onClick={() => setShowGround((v) => !v)}
         >
-          <span aria-hidden="true">▁</span> Ground
+          <svg
+            viewBox="0 0 24 24"
+            width="23"
+            height="23"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M2 17h20M5 21h14M2 14l6-7 5 6 3-3 6 5" />
+            <circle cx="16" cy="5" r="2" />
+          </svg>{' '}
+          Ground
         </button>
       </div>
 
@@ -651,9 +740,9 @@ export function ExplorerPage({
         {sky && (
           <details>
             <summary>
-              {sky.utc} · {sky.stars.count} stars ·{' '}
-              {sky.provenance.profileId.replace(/ReviewPreview$/, '')}
+              {technical ? sky.utc : 'Sky details'} · {sky.stars.count} stars
             </summary>
+            {!technical && dataPicker}
             <ul>
               {sky.provenance.notices.map((n) => (
                 <li key={n}>{n}</li>

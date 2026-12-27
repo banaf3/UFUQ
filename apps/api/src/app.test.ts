@@ -164,6 +164,7 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
     const wrong = (await submit('step-1', { kind: 'STAR_SELECTION', starHandle: outsider }))
       .body as StepFeedbackV2;
     expect(wrong.result).toBe('INCORRECT');
+    expect(wrong).not.toHaveProperty('acceptedStarHandle');
     expect(wrong.trace).toMatchObject({
       knowledgeComponentId: 'KC-02',
       attemptKind: 'FIRST_ATTEMPT',
@@ -174,6 +175,7 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
     const retry = (await submit('step-1', { kind: 'STAR_SELECTION', starHandle: helper[0] }))
       .body as StepFeedbackV2;
     expect(retry.result).toBe('CORRECT');
+    expect(retry.acceptedStarHandle).toBe(helper[0]);
     expect(retry.trace).toMatchObject({
       attemptKind: 'RETRY_AFTER_FEEDBACK',
       modelDecision: 'NO_MODEL_UPDATE',
@@ -202,6 +204,7 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
 
     const far = (await submit('step-3', { kind: 'DIRECTION', azimuthRadians: 0.5 }))
       .body as StepFeedbackV2;
+    expect(far).not.toHaveProperty('acceptedStarHandle');
     expect(far.result).toBe('INCORRECT');
     expect(far.feedback).toContain('You are not facing True North yet');
     expect(far.feedback).not.toMatch(/\d degrees|°/);

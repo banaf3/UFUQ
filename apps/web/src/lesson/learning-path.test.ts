@@ -7,6 +7,7 @@ import {
   phaseRing,
   scenarioForPractice,
   segmentPath,
+  suggestedPhase,
   skillRecordsFromProgress,
   withTrace,
 } from './learning-path.js';
@@ -23,6 +24,22 @@ const phase = (order: number, scenarioIds: string[] = ['s']): LearningPhaseV2 =>
 describe('learning path navigation', () => {
   // Deliberately out of order: the path order is the phases' order field.
   const phases = [phase(3), phase(1), phase(2)];
+
+  it('suggests a worked example without treating shared skills as phase completions', () => {
+    const path: LearningPhaseV2[] = [
+      { ...phase(3), ringSkillIds: ['KC-02', 'KC-01'] },
+      { ...phase(2), ringSkillIds: ['KC-01'] },
+      phase(1),
+      phase(4, []),
+    ];
+    const watched = new Set(['phase-1']);
+    expect(suggestedPhase(path, new Map(), new Set())?.order).toBe(1);
+    expect(suggestedPhase(path, new Map(), watched)?.order).toBe(2);
+    expect(
+      suggestedPhase(path, skillRecordsFromProgress([skill('KC-01', 1, false)]), watched)?.order,
+    ).toBe(3);
+    expect(suggestedPhase([], new Map(), watched)).toBeNull();
+  });
 
   it('offers the first phase when none is current', () => {
     expect(nextPhase(phases, null)?.phaseId).toBe('phase-1');

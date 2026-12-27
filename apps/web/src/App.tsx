@@ -139,6 +139,11 @@ export function App() {
           : null,
   };
 
+  const [pendingPhase, setPendingPhase] = useState<{
+    datasetId: string;
+    scope: LessonExecutionScope;
+    phase: LearningPhaseV2;
+  } | null>(null);
   const startPhase = (choice: {
     readonly datasetId: string;
     readonly scope: LessonExecutionScope;
@@ -208,10 +213,13 @@ export function App() {
         completedPhaseIds: new Set([...current.completedPhaseIds, phaseId]),
       }));
     if (choice.phaseId && learnerId) {
+      setStarting(true);
       try {
         await completePhase(choice.phaseId, user ? null : learnerId);
       } catch {
         // The record is optional; the learner goes on either way.
+      } finally {
+        setStarting(false);
       }
     }
     const next = nextPhase(phasesOf(choice), choice.phaseId ?? null);
@@ -263,7 +271,11 @@ export function App() {
           type="button"
           className="secondary"
           onClick={() => {
-            void logout().then(() => setUser(null));
+            void logout().then(() => {
+              setUser(null);
+              setLastChoice(null);
+              setRingState(EMPTY_RINGS);
+            });
           }}
         >
           Sign out
@@ -297,20 +309,15 @@ export function App() {
             currentPhaseId,
             rings,
             busy: starting,
-            onStartPhase: startPhase,
+            onStartPhase: (choice) => {
+              if (learnerId) startPhase(choice);
+              else {
+                setPendingPhase(choice);
+                setSigningIn(true);
+              }
+            },
           }}
         />
-        {checked && accountsAvailable && screen.kind === 'SKY' && !user && (
-          <aside className="signin-callout" aria-label="Account">
-            <p>
-              <strong>Welcome to UFUQ.</strong> Sign in or register to take lessons and keep your
-              progress.
-            </p>
-            <button type="button" className="primary" onClick={() => setSigningIn(true)}>
-              Sign in / Register
-            </button>
-          </aside>
-        )}
       </div>
       {screen.kind === 'WALKTHROUGH' && (
         <WalkthroughView
@@ -327,7 +334,17 @@ export function App() {
       )}
       {screen.kind === 'LESSON' && (
         <LessonView
+          key={screen.lesson.lessonId}
           lesson={screen.lesson}
+          labels={datasets.find((d) => d.datasetId === screen.choice.datasetId)?.skillLabels ?? {}}
+          starting={starting}
+          onRepeat={() => void startAssessment(screen.choice)}
+          onReview={() => {
+            setStarting(true);
+            void startLesson(screen.choice)
+              .catch(() => window.alert('The example could not open. Please try again.'))
+              .finally(() => setStarting(false));
+          }}
           onExit={() => setScreen({ kind: 'SKY' })}
           nextPhaseTitle={following?.title ?? null}
           onNextPhase={() => following && openPhase(screen.choice, following)}
@@ -342,6 +359,7 @@ export function App() {
           phases={phasesOf(screen.choice)}
           currentPhaseId={screen.choice.phaseId}
           compact
+          technical={screen.choice.scope === 'SYNTHETIC_TECHNICAL_FIXTURE'}
           busy={starting || comparing}
           rings={{
             ...rings,
@@ -351,20 +369,20 @@ export function App() {
           onStartPhase={(phase) => openPhase(screen.choice, phase)}
         />
       )}
-      {screen.kind === 'PROGRESS' && (
-        <ProgressPage
-          onBack={() => setScreen({ kind: 'SKY' })}
-          onStartLesson={() =>
-            lastChoice ? void startLesson(lastChoice) : setScreen({ kind: 'SKY' })
-          }
-        />
-      )}
+      {screen.kind === 'PROGRESS' && <ProgressPage onBack={() => setScreen({ kind: 'SKY' })} />}
       {screen.kind === 'ANALYTICS' && <AnalyticsPage onBack={() => setScreen({ kind: 'SKY' })} />}
       {signingIn && (
         <SignInDialog
-          onClose={() => setSigningIn(false)}
+          onClose={() => {
+            setSigningIn(false);
+            setPendingPhase(null);
+          }}
           onSignedIn={(signedIn) => {
             setUser(signedIn);
+            if (pendingPhase) {
+              startPhase(pendingPhase);
+              setPendingPhase(null);
+            }
             setSigningIn(false);
           }}
         />
