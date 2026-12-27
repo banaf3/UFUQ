@@ -1,12 +1,12 @@
 {
   "curationType": "UFUQ_LESSON_ROUTE_CURATION",
   "schemaVersion": 1,
-  "note": "Routes are selected by the server from data: a route is eligible only when every required star has a valid pending-or-approved geometric direction that is not below the geometric horizon. Walkthroughs lead with bright anchors first, show one unbent horizon-clipped modern guide ray at a time, frame endpoints honestly around the low pole at UMPSA Pekan, use anwa framing, and place optional cultural landmarks after the trace.",
+  "note": "Routes are selected by the server from data: a route is eligible only when every required star has a valid pending-or-approved geometric direction that is not below the geometric horizon. Each walkthrough frame teaches one idea in plain words (no degrees): heights are given as a share of the way up the sky and sizes against the star figures themselves, never with the hand (IMP-032), directions by quarter turns and halves, and a figure that shows a direction is posed low in the east, low in the west or at its highest so it can be recognised in one still look (IMP-030). Evidence for each statement is in docs/LEARNING_PATH.md.",
   "knowledgeComponentMappingNote": "Each scored step credits one primary knowledge component (TUTORING_BKT_SPEC.md: one scored task, one KC). Phase 1 is completion-only orientation with zero scored steps. PROPOSED for EDU-002 review: Banat Na'sh to KC-01; Dhat al-Kursi (Cassiopeia; also al-Kaff al-Khadib) to KC-02; al-Jady to KC-03; True North to KC-04; Qibla to KC-05.",
   "routes": [
     {
       "stableId": "route-kaff-to-jady-to-north",
-      "routeVersion": "5",
+      "routeVersion": "6",
       "title": "The whole way",
       "selectionPriority": 1,
       "requiredStarIds": [
@@ -24,7 +24,7 @@
             "kind": "CULTURE_FIGURE",
             "figureId": "anwa-al-kaff-al-khadib"
           },
-          "instruction": "Find Dhāt al-Kursī: five bright stars in a zigzag, shaped like a W or an M depending on the time of night."
+          "instruction": "This is a new sky. First ask which helper is up. Here it is Dhāt al-Kursī, the zigzag of five stars."
         },
         {
           "frameId": "frame-guide-to-jady",
@@ -32,15 +32,14 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-kaff-to-jady"
           },
-          "instruction": "Extend the two outer strokes of the zigzag inward, past their inner stars, until they meet. From that meeting point draw a straight line through the middle star and keep going about five times that distance. The line reaches al-Jady, just above the north horizon."
-        },
-        {
-          "frameId": "frame-al-jady",
-          "focus": {
-            "kind": "CULTURE_STAR",
-            "hip": 11767
-          },
-          "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Every helper ends here."
+          "instruction": "Cross the two outer strokes, go through the middle star, and continue for about twice the length of the zigzag to al-Jady.",
+          "callouts": [
+            {
+              "hip": 4427,
+              "text": "middle star",
+              "tone": "GOLD"
+            }
+          ]
         },
         {
           "frameId": "frame-true-north",
@@ -48,7 +47,7 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-jady-to-true-north"
           },
-          "instruction": "Lower your gaze straight down from al-Jady to the horizon. That point is True North."
+          "instruction": "Straight down from al-Jady to the horizon is True North."
         },
         {
           "frameId": "frame-qibla",
@@ -56,7 +55,7 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-north-to-qibla"
           },
-          "instruction": "From {place}, the Qibla is {qiblaBearing} clockwise from True North. {qiblaTurn} The bearing is the same on every date at this place."
+          "instruction": "From north, turn to the Qibla. In {place} it is {qiblaBetween}."
         }
       ],
       "steps": [
@@ -67,10 +66,10 @@
           "patternId": "pattern-al-kaff-al-khadib",
           "directionId": null,
           "guidanceRelationshipId": null,
-          "soleHelperPrompt": "Which northern helper can you trace in full tonight? Place the circle on one of its stars.",
-          "prompt": "Find the five-star zigzag of Dhāt al-Kursī. Place the circle on one of its stars.",
-          "successFeedback": "The circle is on Dhāt al-Kursī.",
-          "retryFeedback": "The circle is not on Dhāt al-Kursī. Look for five bright stars in a W or M zigzag."
+          "soleHelperPrompt": "Only one of the two helpers is fully up in this sky. Find it and put the circle on it.",
+          "prompt": "Find Dhāt al-Kursī and put the circle on it.",
+          "successFeedback": "That is Dhāt al-Kursī, the zigzag of five.",
+          "retryFeedback": "That is not Dhāt al-Kursī. Look for five bright stars in a W or an M."
         },
         {
           "stepId": "step-2-find-jady",
@@ -79,9 +78,9 @@
           "patternId": "pattern-al-jady",
           "directionId": null,
           "guidanceRelationshipId": "guide-kaff-to-jady",
-          "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-          "successFeedback": "The circle is on al-Jady, the polar star.",
-          "retryFeedback": "The circle is not on al-Jady. Extend the two outer strokes of the zigzag until they meet, then go through the middle star about five times that distance."
+          "prompt": "Now go to al-Jady and put the circle on it.",
+          "successFeedback": "That is al-Jady, and the line shows how you reached it.",
+          "retryFeedback": "That is not al-Jady. Cross the two outer strokes, go through the middle star, and continue for about twice the length of the zigzag."
         },
         {
           "stepId": "step-3-face-north",
@@ -90,9 +89,9 @@
           "patternId": null,
           "directionId": "direction-true-north",
           "guidanceRelationshipId": "guide-jady-to-true-north",
-          "prompt": "Lower your gaze from al-Jady to estimate True North on the horizon, then confirm.",
-          "successFeedback": "Your direction has been recorded and compared with True North.",
-          "retryFeedback": "Your direction has been recorded and compared with True North."
+          "prompt": "Face True North: the point on the horizon straight below al-Jady.",
+          "successFeedback": "You are facing True North.",
+          "retryFeedback": "You are not facing True North yet."
         },
         {
           "stepId": "step-4-face-qibla",
@@ -101,9 +100,9 @@
           "patternId": null,
           "directionId": "direction-qibla",
           "guidanceRelationshipId": "guide-north-to-qibla",
-          "prompt": "Starting from True North, turn to face the Qibla for this place.",
-          "successFeedback": "Your direction has been recorded and compared with the Qibla.",
-          "retryFeedback": "Your direction has been recorded and compared with the Qibla."
+          "prompt": "Start from True North and turn to the Qibla of {place}.",
+          "successFeedback": "You are facing the Qibla.",
+          "retryFeedback": "You are not facing the Qibla yet."
         }
       ],
       "allowedAlternativeRouteIds": ["route-banat-to-jady-to-north"],
@@ -118,7 +117,7 @@
     },
     {
       "stableId": "route-banat-to-jady-to-north",
-      "routeVersion": "5",
+      "routeVersion": "6",
       "title": "The whole way",
       "selectionPriority": 2,
       "requiredStarIds": [
@@ -138,7 +137,7 @@
             "kind": "CULTURE_FIGURE",
             "figureId": "anwa-banat-nash-al-kubra"
           },
-          "instruction": "Find Banāt Naʿsh: four bright stars make the bier, and three daughters trail from one corner in a gentle curve."
+          "instruction": "This is a new sky. First ask which helper is up. Here it is Banāt Naʿsh, the box with its curved tail."
         },
         {
           "frameId": "frame-guide-to-jady",
@@ -146,15 +145,19 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-banat-to-jady"
           },
-          "instruction": "Take the two front stars of the bier, at the end away from the daughters. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap. The line reaches al-Jady, just above the north horizon."
-        },
-        {
-          "frameId": "frame-al-jady",
-          "focus": {
-            "kind": "CULTURE_STAR",
-            "hip": 11767
-          },
-          "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Every helper ends here."
+          "instruction": "Go from the fainter front star through the brighter one, and continue for five more gaps like the one between them to al-Jady.",
+          "callouts": [
+            {
+              "hip": 53910,
+              "text": "fainter",
+              "tone": "GOLD"
+            },
+            {
+              "hip": 54061,
+              "text": "brighter",
+              "tone": "GOLD"
+            }
+          ]
         },
         {
           "frameId": "frame-true-north",
@@ -162,7 +165,7 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-jady-to-true-north"
           },
-          "instruction": "Lower your gaze straight down from al-Jady to the horizon. That point is True North."
+          "instruction": "Straight down from al-Jady to the horizon is True North."
         },
         {
           "frameId": "frame-qibla",
@@ -170,7 +173,7 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-north-to-qibla"
           },
-          "instruction": "From {place}, the Qibla is {qiblaBearing} clockwise from True North. {qiblaTurn} The bearing is the same on every date at this place."
+          "instruction": "From north, turn to the Qibla. In {place} it is {qiblaBetween}."
         }
       ],
       "steps": [
@@ -181,10 +184,10 @@
           "patternId": "pattern-banat-nash-al-kubra",
           "directionId": null,
           "guidanceRelationshipId": null,
-          "soleHelperPrompt": "Which northern helper can you trace in full tonight? Place the circle on one of its stars.",
-          "prompt": "Find Greater Banāt Naʿsh. Place the circle on one of its seven stars.",
-          "successFeedback": "The circle is on Banāt Naʿsh.",
-          "retryFeedback": "The circle is not on Banāt Naʿsh. Look for four bier stars with three daughters trailing in a curve."
+          "soleHelperPrompt": "Only one of the two helpers is fully up in this sky. Find it and put the circle on it.",
+          "prompt": "Find Banāt Naʿsh and put the circle on it.",
+          "successFeedback": "That is Banāt Naʿsh: the bier and its three daughters.",
+          "retryFeedback": "That is not Banāt Naʿsh. Look for a box of four stars with a curved tail of three."
         },
         {
           "stepId": "step-2-find-jady",
@@ -193,9 +196,9 @@
           "patternId": "pattern-al-jady",
           "directionId": null,
           "guidanceRelationshipId": "guide-banat-to-jady",
-          "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-          "successFeedback": "The circle is on al-Jady, the polar star.",
-          "retryFeedback": "The circle is not on al-Jady. Follow the two front stars of the bier, from the fainter through the brighter, about five gaps toward the north horizon."
+          "prompt": "Now go to al-Jady and put the circle on it.",
+          "successFeedback": "That is al-Jady, and the line shows how you reached it.",
+          "retryFeedback": "That is not al-Jady. Go from the fainter front star through the brighter one, and continue for five more gaps like the one between them."
         },
         {
           "stepId": "step-3-face-north",
@@ -204,9 +207,9 @@
           "patternId": null,
           "directionId": "direction-true-north",
           "guidanceRelationshipId": "guide-jady-to-true-north",
-          "prompt": "Lower your gaze from al-Jady to estimate True North on the horizon, then confirm.",
-          "successFeedback": "Your direction has been recorded and compared with True North.",
-          "retryFeedback": "Your direction has been recorded and compared with True North."
+          "prompt": "Face True North: the point on the horizon straight below al-Jady.",
+          "successFeedback": "You are facing True North.",
+          "retryFeedback": "You are not facing True North yet."
         },
         {
           "stepId": "step-4-face-qibla",
@@ -215,9 +218,9 @@
           "patternId": null,
           "directionId": "direction-qibla",
           "guidanceRelationshipId": "guide-north-to-qibla",
-          "prompt": "Starting from True North, turn to face the Qibla for this place.",
-          "successFeedback": "Your direction has been recorded and compared with the Qibla.",
-          "retryFeedback": "Your direction has been recorded and compared with the Qibla."
+          "prompt": "Start from True North and turn to the Qibla of {place}.",
+          "successFeedback": "You are facing the Qibla.",
+          "retryFeedback": "You are not facing the Qibla yet."
         }
       ],
       "allowedAlternativeRouteIds": ["route-kaff-to-jady-to-north"],
@@ -232,7 +235,7 @@
     },
     {
       "stableId": "route-phase1-turning-sky",
-      "routeVersion": "3",
+      "routeVersion": "4",
       "title": "Phase 1: The turning sky",
       "selectionPriority": 11,
       "requiredStarIds": ["ufuq-star-006"],
@@ -244,44 +247,37 @@
             "motion": "RISING_EAST",
             "title": "Stars rise in the east"
           },
-          "instruction": "Face east and watch stars climb above the horizon. Each star rises at the same point on the horizon every night. To tell a rising star outdoors, line it up with a rooftop or treetop and wait a few minutes: it climbs away from the edge. The sky turns about one fist held at arm’s length every 40 minutes. Use Pause any time to inspect the sky."
+          "instruction": "Face east. New stars keep climbing over the horizon. {riseSlant} Each star comes up at its own place on the horizon, the same place every night.",
+          "tip": "Line a low star up with a rooftop and wait ten minutes. If it has climbed away from the roof, you are facing the eastern side of the sky."
         },
         {
           "frameId": "frame-setting",
           "focus": {
             "kind": "SKY_MOTION",
             "motion": "SETTING_WEST",
-            "title": "and set in the west"
+            "title": "They set in the west"
           },
-          "instruction": "Face west and watch stars sink below the horizon. A star sets at the mirror of the point where it rose: one that rose in the north-east sets in the north-west, and one that rose due east sets due west. A setting star sinks toward a rooftop or treetop. The anwāʾ were built on this: at dawn, as one lunar mansion sets in the west, its watcher, al-raqīb, rises in the east."
+          "instruction": "Now face west. Here the stars sink. {setSlant} A star that rose in the north-east goes down in the north-west, and one that rose due east goes down due west. That is true in every city.",
+          "tip": "Use the same rooftop test. A star that sinks behind the roof means you are facing the western side of the sky."
         },
         {
           "frameId": "frame-globe",
           "focus": {
             "kind": "SKY_MOTION",
             "motion": "GLOBE_TURNING",
-            "title": "The sky turns around one point"
+            "title": "The whole sky turns together"
           },
-          "instruction": "Earth turns eastward, so the whole sky appears to circle the end of its axis, the north celestial pole."
+          "instruction": "The Earth is turning under you, so the whole sky seems to turn the other way, like one great ball. Only one point in the north stays still: the pole of the sky. In {place} it is {poleHeight}.",
+          "tip": "Halfway up the sky means the middle between the horizon and the point over your head."
         },
         {
           "frameId": "frame-still-star",
           "focus": {
             "kind": "SKY_MOTION",
             "motion": "POLE_TURNING",
-            "title": "A star close to the pole"
+            "title": "One star hardly moves"
           },
-          "instruction": "Everything slowly circles one point low in the north. Al-Jady stays almost at that point—only about {jadyPoleOffset} from the pole.",
-          "predict": {
-            "question": "Predict before moving on: where does the sky seem to stay nearly still as the night passes?",
-            "choices": [
-              "Low in the north, right around al-Jady",
-              "Directly overhead at the zenith",
-              "Along the eastern horizon where stars rise"
-            ],
-            "answerIndex": 0,
-            "reveal": "Correct: everything circles the north celestial pole low in the north. At {place} (latitude {latitude}), al-Jady stays within about {jadyPoleOffset} of that still point."
-          }
+          "instruction": "Face north. The stars go round one still point, and al-Jady stands almost exactly there. Stars above it move left, to the west. Stars below it are on the way back round to the east, so they move right. Al-Jady stays, so it shows you the north at any hour of the night."
         },
         {
           "frameId": "frame-jady-here",
@@ -289,17 +285,7 @@
             "kind": "CULTURE_STAR",
             "hip": 11767
           },
-          "instruction": "At {place}, latitude {latitude}, al-Jady stands only about {jadyAltitude} above the north horizon. {jadyNote} Because it is so low, we use brighter northern helpers to find it. {helpersTonight}",
-          "predict": {
-            "question": "Which northern helper is completely above the horizon in this night’s sky?",
-            "choices": [
-              "Greater Banāt Naʿsh (seven stars: bier and three daughters)",
-              "Dhāt al-Kursī (five-star W or M zigzag)"
-            ],
-            "answerIndex": null,
-            "dynamicAnswer": "ACTIVE_NORTHERN_HELPER",
-            "reveal": "{helpersTonight} At Pekan these two helpers take turns across the night and year, so checking which one is up is always your first step."
-          }
+          "instruction": "In {place} al-Jady is {jadyHeight}. {jadyOutdoors} In a city farther north it stands higher, in one farther south lower, and south of the equator it cannot be seen. It is not very bright, so the next two phases each teach a brighter figure that leads to it."
         }
       ],
       "steps": [],
@@ -315,7 +301,7 @@
     },
     {
       "stableId": "route-phase2-banat",
-      "routeVersion": "3",
+      "routeVersion": "4",
       "title": "Phase 2: Banāt Naʿsh to north",
       "selectionPriority": 12,
       "requiredStarIds": [
@@ -335,7 +321,29 @@
             "kind": "CULTURE_FIGURE",
             "figureId": "anwa-banat-nash-al-kubra"
           },
-          "instruction": "Find Banāt Naʿsh: four bright stars make the bier, and three daughters trail from one corner in a gentle curve."
+          "instruction": "Look for seven bright stars. Four of them make a box, the bier, and three follow it in a curved tail, the daughters. The whole figure is almost as long as the way from it to al-Jady.",
+          "tip": "Six of the seven are about equally bright. The faint one is where the tail joins the box."
+        },
+        {
+          "frameId": "frame-front-stars",
+          "focus": {
+            "kind": "CULTURE_FIGURE",
+            "figureId": "anwa-banat-nash-al-kubra",
+            "title": "The two front stars"
+          },
+          "instruction": "Now find the two stars at the front of the box, on the side away from the tail. They are called al-Muqaddamān, the two in front. The gap between them is the measure you need for the next step.",
+          "callouts": [
+            {
+              "hip": 53910,
+              "text": "fainter",
+              "tone": "GOLD"
+            },
+            {
+              "hip": 54061,
+              "text": "brighter",
+              "tone": "GOLD"
+            }
+          ]
         },
         {
           "frameId": "frame-guide-to-jady",
@@ -343,26 +351,32 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-banat-to-jady"
           },
-          "instruction": "Take the two front stars of the bier, at the end away from the daughters. Draw a straight line from the fainter one through the brighter one and keep going about five times their gap. The line reaches al-Jady, just above the north horizon. Next you will watch this hold as the sky turns."
+          "instruction": "Start at the fainter front star, go through the brighter one, and keep going straight. After five more gaps like the one between them, you reach al-Jady. The line passes just beside it.",
+          "tip": "To be sure it is al-Jady, look around it. The stars close to it are all clearly fainter.",
+          "callouts": [
+            {
+              "hip": 53910,
+              "text": "fainter",
+              "tone": "GOLD"
+            },
+            {
+              "hip": 54061,
+              "text": "brighter",
+              "tone": "GOLD"
+            }
+          ]
         },
         {
           "frameId": "frame-banat-turning",
           "focus": {
             "kind": "FIGURE_TURNING",
             "figureId": "anwa-banat-nash-al-kubra",
-            "title": "Banāt Naʿsh turns around al-Jady",
+            "title": "It works at every hour",
             "relationshipId": "guide-banat-to-jady",
             "pathHip": 54061
           },
-          "instruction": "Now let the night pass. Banāt Naʿsh circles al-Jady: it rises in the {pathRises}, is highest {pathHighest} and sets in the {pathSets}. Here it is up for only about {pathHours} hours of each turn, so at some hours you cannot see it at all. Whenever it is up, standing, tilted or lying on its side, the same two front stars still point to al-Jady. The dotted curve is the path of the brighter front star. It rises about four minutes earlier each night, two hours a month, so the hours when it is up change through the year."
-        },
-        {
-          "frameId": "frame-al-jady",
-          "focus": {
-            "kind": "CULTURE_STAR",
-            "hip": 11767
-          },
-          "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Look back along the line to the two front stars, so you can judge five gaps without it."
+          "instruction": "Watch the night pass. Banāt Naʿsh goes round al-Jady and leans over as it goes, but its front stars always point to al-Jady. {pathStory}",
+          "tip": "In every city it comes up about four minutes earlier each night. In a month that makes two hours."
         }
       ],
       "steps": [
@@ -373,9 +387,9 @@
           "patternId": "pattern-banat-nash-al-kubra",
           "directionId": null,
           "guidanceRelationshipId": null,
-          "prompt": "Find Greater Banāt Naʿsh. Place the circle on one of its seven stars.",
-          "successFeedback": "The circle is on Banāt Naʿsh.",
-          "retryFeedback": "The circle is not on Banāt Naʿsh. Look for four bier stars with three daughters trailing in a curve."
+          "prompt": "Find Banāt Naʿsh and put the circle on it.",
+          "successFeedback": "That is Banāt Naʿsh: the bier and its three daughters.",
+          "retryFeedback": "That is not Banāt Naʿsh. Look for a box of four stars with a curved tail of three."
         },
         {
           "stepId": "step-2-find-jady",
@@ -384,9 +398,9 @@
           "patternId": "pattern-al-jady",
           "directionId": null,
           "guidanceRelationshipId": "guide-banat-to-jady",
-          "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-          "successFeedback": "The circle is on al-Jady, the polar star.",
-          "retryFeedback": "The circle is not on al-Jady. Follow the two front stars of the bier, from the fainter through the brighter, about five gaps toward the north horizon."
+          "prompt": "Now go to al-Jady and put the circle on it.",
+          "successFeedback": "That is al-Jady, and the line shows how you reached it.",
+          "retryFeedback": "That is not al-Jady. Go from the fainter front star through the brighter one, and continue for five more gaps like the one between them."
         }
       ],
       "allowedAlternativeRouteIds": [],
@@ -401,7 +415,7 @@
     },
     {
       "stableId": "route-phase3-dhat-al-kursi",
-      "routeVersion": "3",
+      "routeVersion": "4",
       "title": "Phase 3: Dhāt al-Kursī to north",
       "selectionPriority": 13,
       "requiredStarIds": [
@@ -419,7 +433,7 @@
             "kind": "CULTURE_FIGURE",
             "figureId": "anwa-al-kaff-al-khadib"
           },
-          "instruction": "Find Dhāt al-Kursī: five bright stars in a zigzag, shaped like a W or an M depending on the time of night."
+          "instruction": "Look for five bright stars in a zigzag, about half as long as Banāt Naʿsh. Depending on the hour it looks like a W, an M, or one of them standing on its side."
         },
         {
           "frameId": "frame-guide-to-jady",
@@ -427,26 +441,36 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-kaff-to-jady"
           },
-          "instruction": "Extend the two outer strokes of the zigzag inward, past their inner stars, until they meet. From that meeting point draw a straight line through the middle star and keep going about five times that distance. The line reaches al-Jady, just above the north horizon. Next you will watch this hold as the sky turns."
+          "instruction": "Draw the two outer strokes of the zigzag on, past its inner stars, until they cross. From the crossing go through the middle star and straight on for about twice the length of the zigzag. You reach al-Jady.",
+          "tip": "To be sure it is al-Jady, look around it. The stars close to it are all clearly fainter.",
+          "callouts": [
+            {
+              "hip": 4427,
+              "text": "middle star",
+              "tone": "GOLD"
+            }
+          ]
         },
         {
           "frameId": "frame-kursi-turning",
           "focus": {
             "kind": "FIGURE_TURNING",
             "figureId": "anwa-al-kaff-al-khadib",
-            "title": "Dhāt al-Kursī turns around al-Jady",
+            "title": "It works at every hour",
             "relationshipId": "guide-kaff-to-jady",
             "pathHip": 4427
           },
-          "instruction": "Now let the night pass. The zigzag circles al-Jady: it rises in the {pathRises}, is highest {pathHighest} and sets in the {pathSets}, up for only about {pathHours} hours of each turn. It turns from a W into an M and back, yet the same construction keeps leading to al-Jady whenever the zigzag is up. The dotted curve is the path of the middle star. It rises about four minutes earlier each night, so the hours when it is up change through the year."
+          "instruction": "Watch the night pass. The zigzag turns from a W into an M and back, but the way to al-Jady stays the same. {pathStory}"
         },
         {
-          "frameId": "frame-al-jady",
+          "frameId": "frame-two-helpers",
           "focus": {
-            "kind": "CULTURE_STAR",
-            "hip": 11767
+            "kind": "FIGURE_TURNING",
+            "figureId": "anwa-al-kaff-al-khadib",
+            "alsoFigureId": "anwa-banat-nash-al-kubra",
+            "title": "The two helpers take turns"
           },
-          "instruction": "This is al-Jady, about {jadyAltitude} above the north horizon here. So close to the horizon, haze can hide it, but the end of the line still marks its place. Look back along the line to the middle star of the zigzag, so you can find it again by eye."
+          "instruction": "Dhāt al-Kursī and Banāt Naʿsh stand on opposite sides of al-Jady. While one sinks, the other climbs. If you cannot find one of them, look on the other side for the second."
         }
       ],
       "steps": [
@@ -457,9 +481,9 @@
           "patternId": "pattern-al-kaff-al-khadib",
           "directionId": null,
           "guidanceRelationshipId": null,
-          "prompt": "Find the five-star zigzag of Dhāt al-Kursī. Place the circle on one of its stars.",
-          "successFeedback": "The circle is on Dhāt al-Kursī.",
-          "retryFeedback": "The circle is not on Dhāt al-Kursī. Look for five bright stars in a W or M zigzag."
+          "prompt": "Find Dhāt al-Kursī and put the circle on it.",
+          "successFeedback": "That is Dhāt al-Kursī, the zigzag of five.",
+          "retryFeedback": "That is not Dhāt al-Kursī. Look for five bright stars in a W or an M."
         },
         {
           "stepId": "step-2-find-jady",
@@ -468,9 +492,9 @@
           "patternId": "pattern-al-jady",
           "directionId": null,
           "guidanceRelationshipId": "guide-kaff-to-jady",
-          "prompt": "Find al-Jady near the northern pole point. Place the circle on the star, then confirm.",
-          "successFeedback": "The circle is on al-Jady, the polar star.",
-          "retryFeedback": "The circle is not on al-Jady. Extend the two outer strokes of the zigzag until they meet, then go through the middle star about five times that distance."
+          "prompt": "Now go to al-Jady and put the circle on it.",
+          "successFeedback": "That is al-Jady, and the line shows how you reached it.",
+          "retryFeedback": "That is not al-Jady. Cross the two outer strokes, go through the middle star, and continue for about twice the length of the zigzag."
         }
       ],
       "allowedAlternativeRouteIds": [],
@@ -485,71 +509,233 @@
     },
     {
       "stableId": "route-phase4-true-north",
-      "routeVersion": "3",
+      "routeVersion": "5",
       "title": "Phase 4: True North and the four directions",
       "selectionPriority": 14,
       "requiredStarIds": ["ufuq-star-006"],
       "walkthrough": [
-        {
-          "frameId": "frame-jady-again",
-          "focus": {
-            "kind": "CULTURE_STAR",
-            "hip": 11767
-          },
-          "instruction": "Find al-Jady low in the north, using whichever helper is up tonight. {helpersTonight}"
-        },
         {
           "frameId": "frame-true-north",
           "focus": {
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-jady-to-true-north"
           },
-          "instruction": "Lower your gaze straight down from al-Jady to the horizon. That point is True North."
+          "instruction": "Find al-Jady the way you learned. Point your arm at it, then lower it straight down to the horizon. The place it meets the horizon is True North.",
+          "tip": "Remember what stands there: a tower, a tree, the corner of a roof. It still marks north in daylight."
         },
         {
           "frameId": "frame-four-directions",
           "focus": {
             "kind": "FOUR_DIRECTIONS",
-            "title": "The four directions"
+            "title": "The other three directions"
           },
-          "instruction": "Face True North. East is on your right, west on your left and south behind you."
+          "instruction": "Face True North and stretch out both arms. Your right hand points east, your left hand points west, and south is behind your back."
         },
         {
-          "frameId": "frame-nazm-east-west",
+          "frameId": "frame-nazm",
           "focus": {
-            "kind": "BACKUP_DIRECTION",
+            "kind": "FIGURE_POSE",
             "figureId": "anwa-al-nazm",
+            "contextFigureIds": ["anwa-al-jawza"],
+            "poseHip": 25930,
+            "pose": "RISING"
+          },
+          "instruction": "If something hides the north, look for al-Naẓm: three stars close together in a short straight row, in the middle of al-Jawzāʾ. On one side of the row is an orange star and on the other side a blue-white one, each a little over three row-lengths away.",
+          "tip": "The orange star is always on the north side of the row.",
+          "callouts": [
+            {
+              "hip": 27989,
+              "text": "orange star",
+              "tone": "ORANGE"
+            },
+            {
+              "hip": 24436,
+              "text": "blue-white star",
+              "tone": "BLUE"
+            }
+          ]
+        },
+        {
+          "frameId": "frame-nazm-east",
+          "focus": {
+            "kind": "FIGURE_POSE",
+            "figureId": "anwa-al-nazm",
+            "contextFigureIds": ["anwa-al-jawza"],
+            "poseHip": 25930,
+            "pose": "RISING",
+            "title": "Al-Naẓm low in the east",
             "guide": {
-              "kind": "VERTICAL_FROM_EQUATOR_STAR",
-              "hip": 25930,
-              "maximumAltitudeDegrees": 60
+              "kind": "VERTICAL_TO_HORIZON"
             }
           },
-          "instruction": "Facing the wrong way? Al-Naẓm, three bright stars in a short straight row, rises due east and sets due west, so its leading star crosses the whole sky and is up for about {pathHours} hours of each turn. While that star is low, look straight down from it. As it rises, that point is east, and north is a quarter turn to your left. As it sets, that point is west, and north is a quarter turn to your right. Higher up the line no longer helps, so it disappears. {pathNow}"
+          "instruction": "You do not have to wait for it to move. The orange star is {firstSide} and the blue-white star is {secondSide}, so this is the east. {belowPose} When you face east, north is a quarter turn to your left.",
+          "tip": "Use this only while the row is low. The higher it climbs, the further the point below it moves from east.",
+          "callouts": [
+            {
+              "hip": 27989,
+              "text": "orange star",
+              "tone": "ORANGE"
+            },
+            {
+              "hip": 24436,
+              "text": "blue-white star",
+              "tone": "BLUE"
+            }
+          ]
+        },
+        {
+          "frameId": "frame-nazm-west",
+          "focus": {
+            "kind": "FIGURE_POSE",
+            "figureId": "anwa-al-nazm",
+            "contextFigureIds": ["anwa-al-jawza"],
+            "poseHip": 25930,
+            "pose": "SETTING",
+            "title": "Al-Naẓm low in the west",
+            "guide": {
+              "kind": "VERTICAL_TO_HORIZON"
+            }
+          },
+          "instruction": "Now the orange star is {firstSide} and the blue-white star is {secondSide}. They have changed places, so this is the west. {belowPose} When you face west, north is a quarter turn to your right.",
+          "tip": "Orange on the left is east. Orange on the right or above is west.",
+          "callouts": [
+            {
+              "hip": 27989,
+              "text": "orange star",
+              "tone": "ORANGE"
+            },
+            {
+              "hip": 24436,
+              "text": "blue-white star",
+              "tone": "BLUE"
+            }
+          ]
+        },
+        {
+          "frameId": "frame-nazm-moving",
+          "focus": {
+            "kind": "FIGURE_POSE",
+            "figureId": "anwa-al-nazm",
+            "contextFigureIds": ["anwa-al-jawza"],
+            "poseHip": 25930,
+            "pose": "RISING",
+            "title": "Al-Naẓm through the night",
+            "turning": true
+          },
+          "instruction": "Now watch it move. {pathStory} So it shows you east soon after it rises and west shortly before it sets. In between it only tells you that you are looking at the middle of its way."
         },
         {
           "frameId": "frame-shamarikh-south",
           "focus": {
-            "kind": "BACKUP_DIRECTION",
+            "kind": "FIGURE_POSE",
             "figureId": "anwa-al-shamarikh",
+            "highlightHips": [61084, 60718, 62434, 59747],
+            "poseHip": 60718,
+            "pose": "HIGHEST",
+            "title": "The cross that shows south",
             "guide": {
               "kind": "RAY_TO_SOUTH_HORIZON",
               "fromHip": 61084,
               "throughHip": 60718,
-              "extensionRatio": 4.5,
-              "minimumAltitudeDegrees": 8
-            }
+              "extensionRatio": 4.5
+            },
+            "minimumAltitudeDegrees": 8
           },
-          "instruction": "Facing south? Look for the bright cross of four stars, part of al-Shamārīkh. It circles a point just below the south horizon: it rises in the {pathRises}, stands upright and highest {pathHighest}, and sets in the {pathSets}, so it is up for only about {pathHours} hours of each turn. While it is clear of the horizon, follow its long bar from the orange head star through the bright foot star, about four and a half bar lengths, down to the horizon. Tilted left or right, the line still meets the horizon near south. Al-Jady and True North are straight behind you. Just after it rises and just before it sets the line is less exact, so it is hidden then. {pathNow}"
+          "instruction": "Among the stars of al-Shamārīkh there is a small, bright cross. When it stands upright, follow its long bar from the orange star at the top, through the bright star at the bottom, and down to the horizon. That is south, and north is behind you. In {place} you can use this. From about Makkah northward the cross is too low.",
+          "tip": "Check that two very bright stars stand to the left of it. A larger, fainter cross nearby does not have them.",
+          "callouts": [
+            {
+              "hip": 61084,
+              "text": "top",
+              "tone": "ORANGE"
+            },
+            {
+              "hip": 60718,
+              "text": "bottom",
+              "tone": "BLUE"
+            },
+            {
+              "hip": 68702,
+              "text": "bright star",
+              "tone": "GOLD"
+            },
+            {
+              "hip": 71683,
+              "text": "bright star",
+              "tone": "GOLD"
+            }
+          ]
+        },
+        {
+          "frameId": "frame-shamarikh-moving",
+          "focus": {
+            "kind": "FIGURE_POSE",
+            "figureId": "anwa-al-shamarikh",
+            "highlightHips": [61084, 60718, 62434, 59747],
+            "poseHip": 60718,
+            "pose": "HIGHEST",
+            "title": "The cross through the night",
+            "minimumAltitudeDegrees": 8,
+            "turning": true
+          },
+          "instruction": "Now watch the cross move. It comes up leaning to the left, stands upright in the south, and goes down leaning to the right. {pathStory}",
+          "tip": "Wait for the moment when it stands upright. Then its long bar points straight down to the south."
         },
         {
           "frameId": "frame-suhayl",
           "focus": {
-            "kind": "CULTURE_STAR",
-            "hip": 30438,
-            "dailyPath": true
+            "kind": "FIGURE_POSE",
+            "highlightHips": [32349, 30438],
+            "poseHip": 32349,
+            "pose": "HIGHEST",
+            "title": "Suhayl, in the south",
+            "minimumAltitudeDegrees": 6,
+            "guide": {
+              "kind": "VERTICAL_TO_HORIZON",
+              "throughHip": 30438
+            }
           },
-          "instruction": "Suhayl, the brightest star low in the south, rises in the {pathRises}, is highest {pathHighest} and sets in the {pathSets}. It stays in the southern part of the sky, but it is up for only about {pathHours} hours of each turn. Halfway between where it rises and where it sets is due south. If you can see it, al-Jady and the north are behind you. {pathNow}"
+          "instruction": "Al-Shiʿrā al-ʿAbūr is the brightest star of the night. Far below it is Suhayl, the second brightest. When Suhayl stands straight below al-Shiʿrā, it is almost exactly in the south and north is behind you. In {place} you can use this. From about Amman northward Suhayl is too low.",
+          "tip": "If Suhayl is to the right of that line, it has not reached the south yet. If it is to the left, it has passed it.",
+          "callouts": [
+            {
+              "hip": 32349,
+              "text": "al-Shiʿrā",
+              "tone": "BLUE"
+            },
+            {
+              "hip": 30438,
+              "text": "Suhayl",
+              "tone": "GOLD"
+            }
+          ]
+        },
+        {
+          "frameId": "frame-suhayl-moving",
+          "focus": {
+            "kind": "FIGURE_POSE",
+            "highlightHips": [32349, 30438],
+            "poseHip": 32349,
+            "pose": "HIGHEST",
+            "pathHip": 30438,
+            "title": "Suhayl through the night",
+            "minimumAltitudeDegrees": 6,
+            "turning": true
+          },
+          "instruction": "Now watch Suhayl move. It comes up on the left of south, crosses the south at its highest, and goes down on the right. {pathStory}",
+          "tip": "The highest place on its way is due south in every city where you can see it.",
+          "callouts": [
+            {
+              "hip": 32349,
+              "text": "al-Shiʿrā",
+              "tone": "BLUE"
+            },
+            {
+              "hip": 30438,
+              "text": "Suhayl",
+              "tone": "GOLD"
+            }
+          ]
         }
       ],
       "steps": [
@@ -560,9 +746,9 @@
           "patternId": null,
           "directionId": "direction-true-north",
           "guidanceRelationshipId": "guide-jady-to-true-north",
-          "prompt": "Lower your gaze from al-Jady to estimate True North on the horizon, then confirm.",
-          "successFeedback": "Your direction has been recorded and compared with True North.",
-          "retryFeedback": "Your direction has been recorded and compared with True North."
+          "prompt": "Face True North: the point on the horizon straight below al-Jady.",
+          "successFeedback": "You are facing True North.",
+          "retryFeedback": "You are not facing True North yet."
         }
       ],
       "allowedAlternativeRouteIds": [],
@@ -577,7 +763,7 @@
     },
     {
       "stableId": "route-phase5-qibla",
-      "routeVersion": "3",
+      "routeVersion": "4",
       "title": "Phase 5: The Qibla",
       "selectionPriority": 15,
       "requiredStarIds": ["ufuq-star-006"],
@@ -588,7 +774,25 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-jady-to-true-north"
           },
-          "instruction": "Start from True North, below al-Jady on the horizon."
+          "instruction": "Start at al-Jady and go straight down to the horizon. Face that point: this is True North, and every step to the Qibla begins here."
+        },
+        {
+          "frameId": "frame-qibla-sides",
+          "focus": {
+            "kind": "QIBLA_TURN",
+            "stage": "SIDES",
+            "title": "Which side is it on?"
+          },
+          "instruction": "{qiblaSides}"
+        },
+        {
+          "frameId": "frame-qibla-halves",
+          "focus": {
+            "kind": "QIBLA_TURN",
+            "stage": "HALVES",
+            "title": "Divide the space in half"
+          },
+          "instruction": "{qiblaHalving}"
         },
         {
           "frameId": "frame-qibla",
@@ -596,7 +800,17 @@
             "kind": "RELATIONSHIP",
             "relationshipId": "guide-north-to-qibla"
           },
-          "instruction": "From {place}, the Qibla is {qiblaBearing} clockwise from True North. {qiblaTurn} The bearing is the same on every date at this place. Facing the Qibla here, al-Jady is on your right, a little ahead of you."
+          "instruction": "From {place} the Qibla is {qiblaBetween}, on every night of the year. {qiblaCheck}"
+        },
+        {
+          "frameId": "frame-qibla-check",
+          "focus": {
+            "kind": "DIRECTION",
+            "directionId": "direction-qibla",
+            "title": "Keep al-Jady in the same place"
+          },
+          "instruction": "Now face the Qibla and notice where al-Jady is: {northFromQibla}. In {place} it is always there, so one look at al-Jady tells you whether you are facing the right way.",
+          "tip": "In another city the Qibla lies in a different direction, so start again from True North."
         }
       ],
       "steps": [
@@ -607,9 +821,9 @@
           "patternId": null,
           "directionId": "direction-true-north",
           "guidanceRelationshipId": "guide-jady-to-true-north",
-          "prompt": "Lower your gaze from al-Jady to estimate True North on the horizon, then confirm.",
-          "successFeedback": "Your direction has been recorded and compared with True North.",
-          "retryFeedback": "Your direction has been recorded and compared with True North."
+          "prompt": "Face True North: the point on the horizon straight below al-Jady.",
+          "successFeedback": "You are facing True North.",
+          "retryFeedback": "You are not facing True North yet."
         },
         {
           "stepId": "step-4-face-qibla",
@@ -618,9 +832,9 @@
           "patternId": null,
           "directionId": "direction-qibla",
           "guidanceRelationshipId": "guide-north-to-qibla",
-          "prompt": "Starting from True North, turn to face the Qibla for this place.",
-          "successFeedback": "Your direction has been recorded and compared with the Qibla.",
-          "retryFeedback": "Your direction has been recorded and compared with the Qibla."
+          "prompt": "Start from True North and turn to the Qibla of {place}.",
+          "successFeedback": "You are facing the Qibla.",
+          "retryFeedback": "You are not facing the Qibla yet."
         }
       ],
       "allowedAlternativeRouteIds": [],

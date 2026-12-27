@@ -1,7 +1,11 @@
+import { Check, CircleCheck, Eye, RotateCcw } from 'lucide-react';
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,9 +22,11 @@ import type {
 
 import { ApiError, submitAnswer } from '../api.js';
 import { describeEnu, normalizeHeading } from '../scene/mapping.js';
-import type { ViewState } from '../sky/projection.js';
+import { altAz, directionFromAltAz, type Vec3, type ViewState } from '../sky/projection.js';
+import { frameDirections } from '../explorer/sky-layers.js';
 import { SkyCanvas, type SkyCanvasHandle, type SkyCanvasStar } from '../sky/SkyCanvas.js';
-import { compassRingLayers } from './compass-ring.js';
+import { compassRingLayers, directionLineLayers } from './compass-ring.js';
+import { LessonHeader, StepProgress } from './LessonHeader.js';
 import { guideTexts, overlayLayers } from './overlay-layers.js';
 
 const DEG = Math.PI / 180;
@@ -32,56 +38,94 @@ const compassPoint = (degrees: number) => COMPASS[Math.round(degrees / 45) % 8];
 const LIST_MAGNITUDE_LIMIT = 3.5;
 const INITIAL_VIEW: ViewState = {
   azimuth: 90 * DEG,
-  altitude: 12 * DEG,
+  altitude: 20 * DEG,
   fov: 100 * DEG,
   projection: 'STEREOGRAPHIC',
 };
 
 /** The report's three presentation levels (storyboard figures 3-5 to 3-7). */
-const SUPPORT_TEXT = {
-  GUIDED: 'Guided: the figure lines are shown (you are still learning this skill).',
-  FADING: 'Lines only: the figure lines are shown without names.',
-  INDEPENDENT: 'From memory: no lines and no names.',
+const TECHNICAL_SUPPORT_TEXT = {
+  GUIDED: 'Guided',
+  FADING: 'Lines only',
+  INDEPENDENT: 'From memory',
 } as const;
 
-function supportText(step: LessonStepPromptV2): string {
-  if (step.support.mode === 'NON_ADAPTIVE')
-    return 'Fixed presentation: adaptive support is not configured yet (BKT-004 pending).';
+function supportText(step: LessonStepPromptV2, technical: boolean): string {
+  if (step.support.mode === 'NON_ADAPTIVE') return '';
   const state = step.support.scaffoldState;
-  return state ? SUPPORT_TEXT[state] : 'Support level: none.';
+  if (!state) return '';
+  if (technical) return TECHNICAL_SUPPORT_TEXT[state];
+  if (step.taskKind === 'INDICATE_DIRECTION')
+    return state !== 'INDEPENDENT'
+      ? ''
+      : step.directionLines
+        ? 'Without help this time: no star figures and no hint.'
+        : 'Without help this time: only the stars.';
+  // Say what this sky really shows, from the cues the server issued with it.
+  return step.support.cueIds.includes('FIGURE_LINES')
+    ? 'The star figures are drawn, without their names.'
+    : 'Without help this time: only the stars, no lines and no names.';
 }
 
-/** Accurate phase-specific completion message (never claims Qibla on shorter phases). */
-function completionSummary(routeSkillIds: readonly string[] | undefined): string {
-  const skills = new Set(routeSkillIds ?? []);
-  const hasHelper = skills.has('KC-01') || skills.has('KC-02');
-  const hasJady = skills.has('KC-03');
-  const hasNorth = skills.has('KC-04');
-  const hasQibla = skills.has('KC-05');
-  if (hasHelper && hasJady && hasNorth && hasQibla) {
-    return 'You completed the full navigation sequence: northern helper, al-Jady, True North and the Qibla. Your progress is saved and shapes the support of your next lesson.';
+/** The stars and directions an answer's overlays show, for pointing the camera at them. */
+function shownDirections(
+  overlays: readonly SkyOverlayV2[],
+  enuOf: (handle: string) => Vec3 | undefined,
+): Vec3[] {
+  // The Qibla is the end of the way: face it, not everything that led to it.
+  const qibla = overlays.find((overlay) => overlay.kind === 'QIBLA_MARK');
+  if (qibla)
+    return [
+      directionFromAltAz(0, qibla.azimuthRadians),
+      directionFromAltAz(24 * DEG, qibla.azimuthRadians),
+    ];
+  const handles = new Set<string>();
+  const directions: Vec3[] = [];
+  for (const overlay of overlays) {
+    if (overlay.kind === 'FIGURE_HIGHLIGHT' || overlay.kind === 'PATTERN_OUTLINE')
+      overlay.memberHandles.forEach((handle) => handles.add(handle));
+    else if (overlay.kind === 'VERTICAL_TO_HORIZON') {
+      handles.add(overlay.fromHandle);
+      const star = enuOf(overlay.fromHandle);
+      if (star) directions.push(directionFromAltAz(0, altAz(star).azimuth));
+    }
   }
-  if (hasHelper && hasJady) {
-    return 'You found the northern helper and traced it to al-Jady. Your progress is saved and shapes the support of your next lesson.';
+  for (const handle of handles) {
+    const star = enuOf(handle);
+    if (star) directions.push(star);
   }
-  if (hasNorth && hasQibla) {
-    return 'You estimated True North and turned to face the Qibla for this site. Your progress is saved and shapes your next lesson.';
-  }
-  if (hasNorth) {
-    return 'You used the northern pole region around al-Jady to estimate True North on the horizon. Your progress is saved and shapes your next lesson.';
-  }
-  return 'You completed this practice sky. Your progress for each practised skill is saved and shapes the support of your next lesson.';
+  return directions;
 }
 
 export function LessonView({
   lesson,
   onExit,
+  labels,
+  onRepeat,
+  onReview,
+  starting,
   nextPhaseTitle = null,
   onNextPhase,
+  practise = null,
+  moreRounds = null,
+  phaseLine = '',
+  phaseTitle = null,
+  journey = null,
   onAnswered,
 }: {
+  /** A phase with a skill tried but not mastered, offered beside the next phase. */
+  practise?: { readonly title: string; readonly onStart: () => void } | null;
+  /** Skills of this phase not mastered yet: another round comes before the next phase. */
+  moreRounds?: { readonly withoutHelp: boolean } | null;
+  phaseLine?: string;
+  phaseTitle?: string | null;
+  journey?: ((close: () => void) => ReactNode) | null;
   lesson: LessonSessionV2;
   onExit: () => void;
+  labels: Readonly<Record<string, string>>;
+  onRepeat: () => void;
+  onReview: () => void;
+  starting: boolean;
   /** Called with every scored answer (the phase rings follow the server's trace). */
   onAnswered?: (result: StepFeedbackV2) => void;
   /** The phase after this lesson's phase, offered when the lesson is complete. */
@@ -99,11 +143,35 @@ export function LessonView({
   /** The latest result, shown as a card; a correct one waits for Next. */
   const [latest, setLatest] = useState<StepFeedbackV2 | null>(null);
   const [awaiting, setAwaiting] = useState<StepFeedbackV2 | null>(null);
+  /** The answer shown as help after several misses, kept until the step is done. */
+  const [help, setHelp] = useState<readonly SkyOverlayV2[]>([]);
+  /** The view has left the learner's aim to show the whole answer. */
+  const [showing, setShowing] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canvas = useRef<SkyCanvasHandle>(null);
+
+  const panel = useRef<HTMLElement>(null);
+  const [round, setRound] = useState<
+    {
+      name: string;
+      result: StepFeedbackV2['result'];
+      retried: boolean;
+      mastered: boolean;
+      withoutHelp: boolean;
+    }[]
+  >([]);
+  /** Earlier skills that a miss in this round showed to need another look. */
+  const [lowered, setLowered] = useState<readonly string[]>([]);
+  useLayoutEffect(() => {
+    if (!panel.current) return;
+    panel.current.scrollTop = 0;
+    panel.current
+      .querySelector<HTMLElement>(latest ? '.result-card h3' : 'h2')
+      ?.focus({ preventScroll: true });
+  }, [step, latest, error]);
 
   const directionStep = step?.taskKind === 'INDICATE_DIRECTION';
   const selectAllStep = step?.taskKind === 'SELECT_ALL_PATTERN_MEMBERS';
@@ -112,10 +180,12 @@ export function LessonView({
     step?.taskKind === 'IDENTIFY_PATTERN_MEMBER' || step?.taskKind === 'IDENTIFY_TARGET_STAR';
   const synthetic = lesson.provenance.executionScope === 'SYNTHETIC_TECHNICAL_FIXTURE';
   // The scene shows only what the server issued for the current step.
-  // While a correct answer waits for Next, its result overlays (the Qibla line) show too.
+  // A correct answer shows the whole figure or line the learner has found, named and lit up,
+  // while it is confirmed; after several misses the same is shown as help.
+  const answer = useMemo(() => awaiting?.overlays ?? help, [awaiting, help]);
   const overlays = useMemo(
-    () => (step ? [...step.overlays, ...(awaiting?.overlays ?? [])] : summary),
-    [step, awaiting, summary],
+    () => (step ? [...step.overlays, ...answer] : summary),
+    [step, answer, summary],
   );
   const indexOf = useMemo(
     () => new Map(lesson.stars.map((star, index) => [star.handle, index])),
@@ -131,24 +201,64 @@ export function LessonView({
     [lesson.stars],
   );
   const ringOn = step?.compassRing ?? false;
+  const directionLines = step?.directionLines ?? false;
+  /** The way the learner faces, followed only while the compass ring shows it. */
+  const heading = ringOn ? normalizeHeading(view.azimuth) : 0;
   const layers = useMemo(() => {
     const base = overlayLayers(overlays, (handle) => lesson.stars[indexOf.get(handle) ?? -1]?.enu);
     if (!ringOn) return base;
     // The ring shows the facing bearing; the Qibla itself is never marked in an assessment.
     const ring = compassRingLayers({
-      headingAzimuth: normalizeHeading(view.azimuth),
+      headingAzimuth: heading,
+      ...(directionLines ? { markerTop: 24 * DEG } : {}),
       qiblaAzimuth: null,
-      numbered: false,
     });
-    return { lines: [...ring.lines, ...base.lines], labels: [...base.labels, ...ring.labels] };
-  }, [overlays, lesson.stars, indexOf, ringOn, view.azimuth]);
+    return {
+      ...base,
+      lines: [...ring.lines, ...(directionLines ? directionLineLayers() : []), ...base.lines],
+      labels: [...base.labels, ...ring.labels],
+    };
+  }, [overlays, lesson.stars, indexOf, ringOn, directionLines, heading]);
   const highlighted = useMemo(
     () =>
-      [...selected, ...(focused ? [focused] : [])]
+      [
+        ...selected,
+        ...(focused ? [focused] : []),
+        ...(awaiting?.acceptedStarHandle ? [awaiting.acceptedStarHandle] : []),
+      ]
         .map((handle) => indexOf.get(handle))
         .filter((index): index is number => index !== undefined),
-    [selected, focused, indexOf],
+    [selected, focused, indexOf, awaiting],
   );
+  // Turn to the answer, so the learner sees all of it and not only the star in the circle.
+  useEffect(() => {
+    if (answer.length === 0) return;
+    const camera = canvas.current;
+    if (!camera) return;
+    const directions = shownDirections(answer, (handle) => {
+      const star = lesson.stars[indexOf.get(handle) ?? -1];
+      return star?.enu;
+    });
+    const target = frameDirections(directions, camera.getView().fov);
+    if (!target) return;
+    const { altitude, azimuth } = altAz(target.centre);
+    const view = { altitude, azimuth, fov: Math.max(target.fov, 60 * DEG) };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      camera.setView(view, false);
+    else camera.panTo(view);
+    setShowing(true);
+  }, [answer, lesson.stars, indexOf]);
+  // The Qibla is asked from True North, in a view wide enough to have the lines of west and
+  // east in sight on both sides: on a screen there is no arm to point with.
+  useEffect(() => {
+    const camera = canvas.current;
+    if (!directionLines || !camera) return;
+    const portrait = window.innerHeight > window.innerWidth;
+    const view = { azimuth: 0, altitude: 20 * DEG, fov: (portrait ? 190 : 150) * DEG };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      camera.setView(view, false);
+    else camera.panTo(view);
+  }, [directionLines]);
   const visibleStars = useMemo(
     () =>
       lesson.stars
@@ -178,7 +288,17 @@ export function LessonView({
 
   const send = useCallback(
     async (answer: StepAnswerV2) => {
-      if (!step || busy) return;
+      if (!step || busy || awaiting) return;
+      const submitted = canvas.current?.getView();
+      if (submitted)
+        canvas.current?.setView(
+          {
+            ...submitted,
+            ...('azimuthRadians' in answer ? { azimuth: answer.azimuthRadians } : {}),
+          },
+          false,
+        );
+      setFocused(null);
       setBusy(true);
       setError(null);
       try {
@@ -186,11 +306,28 @@ export function LessonView({
         onAnswered?.(result);
         setFeedback((previous) => [result, ...previous]);
         setLatest(result);
+        const basis = result.trace?.prerequisite;
+        if (basis?.masteredBefore && !basis.mastered)
+          setLowered((previous) => [
+            ...previous,
+            labels[basis.knowledgeComponentId] ?? 'An earlier skill',
+          ]);
         if (result.result === 'INCORRECT') {
           // Same step again, possibly with more support; the learner tries again.
           setStep(result.nextStep);
+          if (result.revealed) setHelp(result.overlays);
         } else {
           // Correct: show the result and wait for Next.
+          setRound((previous) => [
+            ...previous,
+            {
+              name: labels[step.knowledgeComponentId ?? ''] ?? step.prompt,
+              result: result.result,
+              retried: result.attempt > 1,
+              mastered: result.trace?.mastered ?? false,
+              withoutHelp: step.support.scaffoldState === 'INDEPENDENT',
+            },
+          ]);
           setAwaiting(result);
           if (result.completed) setSummary(result.overlays);
         }
@@ -200,17 +337,21 @@ export function LessonView({
           caught.body?.error === 'STALE_MASTERY_REVISION' &&
           caught.body.reissuedStep
         ) {
+          setLatest(null);
           setStep(caught.body.reissuedStep);
           setSelected([]);
           setError('Your progress changed in another lesson, so this task was reissued.');
         } else {
-          setError(caught instanceof ApiError ? caught.message : 'The answer could not be sent.');
+          setLatest(null);
+          setError(
+            'We couldn’t confirm this answer. Check your connection and try again. If the lesson has closed, reopen the example.',
+          );
         }
       } finally {
         setBusy(false);
       }
     },
-    [busy, lesson.lessonId, step, onAnswered],
+    [busy, lesson.lessonId, step, onAnswered, awaiting, labels],
   );
 
   const goNext = () => {
@@ -219,6 +360,8 @@ export function LessonView({
     setSelected([]);
     setAwaiting(null);
     setLatest(null);
+    setHelp([]);
+    setShowing(false);
   };
   const cycle = (delta: number) => {
     if (visibleStars.length === 0) return;
@@ -227,7 +370,7 @@ export function LessonView({
     setFocused(visibleStars[next]?.star.handle ?? null);
   };
   const selectStar = (handle: string) => {
-    if (!step || !selectAllStep) return;
+    if (!step || !selectAllStep || busy || awaiting) return;
     setSelected((previous) =>
       previous.includes(handle) ? previous.filter((h) => h !== handle) : [...previous, handle],
     );
@@ -253,6 +396,7 @@ export function LessonView({
     });
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (busy || awaiting) return;
     const actions: Record<string, () => void> = {
       ArrowLeft: () => canvas.current?.panBy(-STEP, 0),
       ArrowRight: () => canvas.current?.panBy(STEP, 0),
@@ -264,13 +408,11 @@ export function LessonView({
       ']': () => cycle(1),
       '[': () => cycle(-1),
       Enter: () =>
-        awaiting
-          ? goNext()
-          : directionStep
-            ? confirmDirection()
-            : pointStep
-              ? confirmPoint()
-              : focused && selectStar(focused),
+        directionStep
+          ? confirmDirection()
+          : pointStep
+            ? confirmPoint()
+            : focused && selectStar(focused),
     };
     const action = actions[event.key];
     if (action) {
@@ -285,7 +427,8 @@ export function LessonView({
   return (
     <div className="lesson">
       <div
-        className="sky-stage"
+        className={awaiting ? 'sky-stage reviewing' : 'sky-stage'}
+        inert={!!step && busy}
         tabIndex={0}
         role="application"
         aria-label="Sky view. Drag to move the sky under the circle, or use the arrow keys. Scroll, or plus and minus, zoom. Enter confirms where the circle is, or your facing direction."
@@ -296,25 +439,29 @@ export function LessonView({
           stars={canvasStars}
           lines={layers.lines}
           labels={layers.labels}
+          marks={layers.marks}
           initialView={openingView}
           showGround
+          glassGround={awaiting !== null}
           showCardinals={!step?.hideCardinalLabels}
           highlighted={highlighted}
           onPick={(index) => {
             const handle = index === null ? null : lesson.stars[index]?.handle;
             if (handle) selectStar(handle);
           }}
-          onViewChange={setView}
+          {...(synthetic || ringOn ? { onViewChange: setView } : {})}
           ariaLabel="Lesson sky"
         />
-        <div
-          className="reticle"
-          aria-hidden="true"
-          style={
-            { '--reticle-diameter': `${200 * POINT_CIRCLE_RADIUS_SHARE}cqmin` } as CSSProperties
-          }
-        />
-        {pointStep ? (
+        {step && !selectAllStep && (synthetic || !directionStep) && !(awaiting && showing) && (
+          <div
+            className={awaiting?.result === 'CORRECT' ? 'reticle correct-aim' : 'reticle'}
+            aria-hidden="true"
+            style={
+              { '--reticle-diameter': `${200 * POINT_CIRCLE_RADIUS_SHARE}cqmin` } as CSSProperties
+            }
+          />
+        )}
+        {!synthetic ? null : pointStep ? (
           <div className="heading-readout" aria-live="polite">
             Circle at azimuth {headingDegrees.toFixed(0)}° · altitude{' '}
             {toDegrees(view.altitude).toFixed(0)}°
@@ -329,192 +476,341 @@ export function LessonView({
         )}
       </div>
 
-      <header className="top-bar lesson-bar">
-        <span className="brand">UFUQ</span>
-        <div className="lesson-title">
-          <p className="eyebrow">
-            {synthetic ? lesson.provenance.profileId : lesson.observerLabel}
-          </p>
-          <h1>{lesson.routeTitle}</h1>
-        </div>
-        <span className="chip">
-          {lesson.scenario.label} · <code>{lesson.scenario.utc}</code>
-        </span>
-        <span className="spacer" />
-        <button type="button" className="secondary" onClick={onExit}>
-          Back to the sky
-        </button>
-      </header>
+      <LessonHeader
+        title={phaseTitle ?? lesson.routeTitle}
+        phaseLine={phaseLine || (synthetic ? lesson.provenance.profileId : 'Your turn')}
+        skyLabel={lesson.scenario.label}
+        technical={synthetic}
+        journey={journey}
+        onExit={onExit}
+      />
 
-      <aside className="lesson-panel">
-        {synthetic && (
-          <div
-            className={`notice notice-${lesson.provenance.executionScope.toLowerCase()}`}
-            role="note"
-          >
-            {lesson.provenance.notices[0]}
-          </div>
-        )}
-        {step ? (
-          <section aria-labelledby="step-title">
-            <p className="eyebrow">
-              Step {step.stepNumber} of {step.stepCount}
-            </p>
-            <h2 id="step-title">{step.prompt}</h2>
-            <p className="support" data-testid="support-level">
-              {supportText(step)}
-            </p>
-            {step.hints.map((hint) => (
-              <p key={hint} className="hint">
-                Hint: {hint}
-              </p>
-            ))}
-          </section>
-        ) : (
-          <section>
-            <h2>Lesson complete</h2>
-            <p>{completionSummary(lesson.routeSkillIds)}</p>
-            {nextPhaseTitle && onNextPhase && (
-              <div className="lesson-next">
-                <button type="button" className="primary" onClick={onNextPhase}>
-                  Next phase: {nextPhaseTitle} →
-                </button>
-              </div>
-            )}
-          </section>
-        )}
-
-        {pointStep && !awaiting && (
-          <section aria-label="Put the circle on the answer">
-            <p className="hint">
-              Drag the sky (or use the arrow keys) until the circle is on the answer. Zoom in for a
-              smaller circle and a more exact answer.
-            </p>
-            <button type="button" className="primary" disabled={busy} onClick={confirmPoint}>
-              Confirm: the circle is on it
-            </button>
-          </section>
-        )}
-
-        {step && selectAllStep && !awaiting && (
-          <section className="star-list" aria-labelledby="star-list-title">
-            <h3 id="star-list-title">Bright stars above the horizon</h3>
-            <p className="hint">Select every star of the pattern, then submit the selection.</p>
-            <ol>
-              {visibleStars.map(({ star, altitudeDegrees, azimuthDegrees }, index) => {
-                const label = labelFor(star.handle);
-                const chosen = selected.includes(star.handle);
-                return (
-                  <li key={star.handle}>
-                    <button
-                      type="button"
-                      className={`${focused === star.handle ? 'focused' : ''}${chosen ? ' chosen' : ''}`}
-                      disabled={busy}
-                      aria-pressed={selectAllStep ? chosen : undefined}
-                      onFocus={() => setFocused(star.handle)}
-                      onClick={() => selectStar(star.handle)}
-                      aria-label={`Star ${index + 1}${label ? `, ${label}` : ''}: magnitude ${star.visualMagnitude?.toFixed(1) ?? 'unknown'}, altitude ${altitudeDegrees.toFixed(0)} degrees, azimuth ${azimuthDegrees?.toFixed(0) ?? 'undefined'} degrees`}
-                    >
-                      Star {index + 1}
-                      {label ? ` · ${label}` : ''} · alt {altitudeDegrees.toFixed(0)}° · az{' '}
-                      {azimuthDegrees?.toFixed(0) ?? '—'}°
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            {selectAllStep && (
-              <button
-                type="button"
-                className="primary"
-                disabled={busy || selected.length === 0}
-                onClick={submitSelection}
-              >
-                Submit selection ({selected.length} stars)
-              </button>
-            )}
-            {focusedEntry && (
-              <p className="hint" aria-live="polite">
-                Focused: altitude {focusedEntry.altitudeDegrees.toFixed(0)}°, azimuth{' '}
-                {focusedEntry.azimuthDegrees?.toFixed(0) ?? '—'}°
-              </p>
-            )}
-          </section>
-        )}
-
-        {directionStep && !awaiting && (
-          <section>
-            <p className="hint">
-              {step?.knowledgeComponentId === 'KC-05'
-                ? 'You found True North, so you know where east, south and west are. Turn to where the Qibla is from here, then confirm.'
-                : 'Lower your gaze from al-Jady and turn the view until the centre marker faces north on the horizon.'}
-            </p>
-            <button type="button" className="primary" disabled={busy} onClick={confirmDirection}>
-              {step?.knowledgeComponentId === 'KC-05'
-                ? 'Confirm: I am facing the Qibla'
-                : 'Confirm: I am facing True North'}
-            </button>
-          </section>
-        )}
-
-        <section className="feedback" aria-live="polite" aria-label="Feedback">
-          {error && <p className="error">{error}</p>}
-          {latest && (
-            <div className={`result-card result-${latest.result.toLowerCase()}`}>
-              <h3>
-                {latest.result === 'CORRECT'
-                  ? 'Correct'
-                  : latest.result === 'MEASURED_NO_TOLERANCE'
-                    ? 'Measured'
-                    : 'Try again'}
-              </h3>
-              <p>{latest.feedback}</p>
-              {awaiting && (
-                <button type="button" className="primary" onClick={goNext}>
-                  {awaiting.completed ? 'Finish' : 'Next →'}
-                </button>
-              )}
+      <aside className="lesson-panel" ref={panel} aria-busy={busy}>
+        <div className="lesson-body">
+          {synthetic && (
+            <div className="notice notice-synthetic" role="note">
+              {lesson.provenance.notices[0]}
             </div>
           )}
-          {guideTexts(overlays).map((guide) => (
-            <p key={guide.key} className="guide">
-              {guide.text}
-            </p>
-          ))}
-        </section>
+          {step ? (
+            <section aria-labelledby="step-title">
+              <StepProgress step={step.stepNumber} count={step.stepCount} />
+              <h2 id="step-title" tabIndex={-1}>
+                {step.prompt}
+              </h2>
+              {!latest && supportText(step, synthetic) && (
+                <p className="hint" data-testid="support-level">
+                  {supportText(step, synthetic)}
+                </p>
+              )}
+              {!latest &&
+                step.hints.map((hint) => (
+                  <p key={hint} className="hint">
+                    Hint: {hint}
+                  </p>
+                ))}
+              {!latest && !selectAllStep && (
+                <p className="hint">
+                  {pointStep
+                    ? step.taskKind === 'IDENTIFY_TARGET_STAR'
+                      ? 'Drag the sky until the star sits inside the circle.'
+                      : 'Drag the sky until the circle is on any part of the figure, a star or a line.'
+                    : 'Drag the sky sideways until the marker on the horizon points that way.'}
+                </p>
+              )}
+              {!latest && step.directionLines && (
+                <p className="hint">
+                  You start facing True North. The four lines stand at the four main directions, a
+                  quarter turn apart.
+                </p>
+              )}
+            </section>
+          ) : (
+            <section aria-live="polite">
+              <h2 tabIndex={-1}>
+                {synthetic ? 'Lesson complete' : `${phaseTitle ?? 'Phase'}: done`}
+              </h2>
+              <ul className="round-list">
+                {round.map((item, index) => (
+                  <li key={index}>
+                    <span className="skill-dot">
+                      <Check aria-hidden="true" />
+                    </span>
+                    <span>
+                      {item.name}
+                      <small>
+                        {item.result === 'MEASURED_NO_TOLERANCE'
+                          ? 'Practised, no pass mark'
+                          : item.retried
+                            ? 'Correct after more than one try'
+                            : item.withoutHelp
+                              ? 'Correct without help'
+                              : 'Correct with help'}
+                      </small>
+                    </span>
+                    {item.mastered && <strong>Mastered</strong>}
+                  </li>
+                ))}
+              </ul>
+              {moreRounds && (
+                <p>
+                  {moreRounds.withoutHelp
+                    ? round.every((item) => item.withoutHelp)
+                      ? 'Good. To master it, find it without help once more, on another night.'
+                      : 'You found it with help. To master it, find it again on another night with no lines and no help.'
+                    : 'Practise once more on another night, with the lines to help you.'}
+                </p>
+              )}
+              {lowered.map((name) => (
+                <p key={name}>
+                  {name} is no longer marked as mastered. This phase builds on it, and your first
+                  try here missed.
+                </p>
+              ))}
+              {!nextPhaseTitle && !moreRounds && !synthetic && (
+                <p>
+                  That was the last phase. Try it outdoors tonight, then come back for a random
+                  night whenever you like.
+                </p>
+              )}
+              {practise && !moreRounds && (
+                <p className="hint">
+                  {practise.title} still needs practice.{' '}
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={starting}
+                    onClick={practise.onStart}
+                  >
+                    Practise it now
+                  </button>
+                </p>
+              )}
+            </section>
+          )}
 
-        <details className="provenance">
-          <summary>Data and validation details</summary>
-          <ul>
-            <li>Profile: {lesson.provenance.profileId}</li>
-            <li>Algorithm: {lesson.provenance.algorithmId}</li>
-            {synthetic && <li>Content review state: {lesson.provenance.contentReviewState}</li>}
-            <li>
-              Learning configuration: {lesson.provenance.learningConfiguration.artifactId} (
-              {lesson.provenance.learningConfiguration.mode})
-            </li>
-            {lesson.provenance.notices.slice(synthetic ? 1 : 0).map((notice) => (
-              <li key={notice}>{notice}</li>
-            ))}
-          </ul>
-        </details>
+          <section className="feedback" aria-live="polite" aria-label="Feedback">
+            {busy && <p>Checking…</p>}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {latest && !busy && step && (
+              <div className={`result-card result-${latest.result.toLowerCase()}`}>
+                <h3 tabIndex={-1}>
+                  {latest.result === 'INCORRECT' ? (
+                    latest.revealed ? (
+                      <Eye aria-hidden="true" />
+                    ) : (
+                      <RotateCcw aria-hidden="true" />
+                    )
+                  ) : (
+                    <CircleCheck aria-hidden="true" />
+                  )}
+                  {latest.result === 'CORRECT'
+                    ? 'Correct'
+                    : latest.result === 'MEASURED_NO_TOLERANCE'
+                      ? 'Direction recorded'
+                      : latest.revealed
+                        ? 'Here it is'
+                        : 'Try again'}
+                </h3>
+                <p>
+                  {latest.result === 'MEASURED_NO_TOLERANCE'
+                    ? 'There is no pass mark for this step.'
+                    : latest.feedback}
+                </p>
+                {synthetic && awaiting && latest.acceptedStarHandle && (
+                  <p className="hint">The gold ring marks the star you found.</p>
+                )}
+              </div>
+            )}
+            {step &&
+              !awaiting &&
+              (synthetic || !latest) &&
+              guideTexts(overlays).map((guide) => (
+                <p key={guide.key} className="hint">
+                  {guide.text}
+                </p>
+              ))}
+          </section>
 
-        <details className="provenance" data-testid="model-trace">
-          <summary>Technical model trace (for developers; not learner feedback)</summary>
-          <ol>
-            {traces.map(({ entry, trace }) => (
-              <li key={`${entry.stepId}-${entry.attempt}`}>
-                {trace.knowledgeComponentId} · {trace.responseStatus} · {trace.attemptKind}:{' '}
-                {trace.modelDecision} ({trace.modelReasonCode}), mastery{' '}
-                {trace.masteryBefore.toFixed(4)} → {trace.masteryAfter.toFixed(4)}; scaffold{' '}
-                {trace.scaffoldDecision}
-                {trace.scaffoldFrom ? ` ${trace.scaffoldFrom} → ${trace.scaffoldTo}` : ''} (
-                {trace.scaffoldReasonCode}); threshold {trace.masteryThresholdStatus};{' '}
-                {trace.independentConfirmationStatus}
-              </li>
-            ))}
-          </ol>
-        </details>
+          {step && selectAllStep && !awaiting && (
+            <section className="star-list" aria-labelledby="star-list-title">
+              <h3 id="star-list-title">Bright stars above the horizon</h3>
+              <p className="hint">Select every star of the pattern, then submit the selection.</p>
+              <ol>
+                {visibleStars.map(({ star, altitudeDegrees, azimuthDegrees }, index) => {
+                  const label = labelFor(star.handle);
+                  const chosen = selected.includes(star.handle);
+                  return (
+                    <li key={star.handle}>
+                      <button
+                        type="button"
+                        className={`${focused === star.handle ? 'focused' : ''}${chosen ? ' chosen' : ''}`}
+                        disabled={busy}
+                        aria-pressed={selectAllStep ? chosen : undefined}
+                        onFocus={() => setFocused(star.handle)}
+                        onClick={() => selectStar(star.handle)}
+                        aria-label={`Star ${index + 1}${label ? `, ${label}` : ''}: magnitude ${star.visualMagnitude?.toFixed(1) ?? 'unknown'}, altitude ${altitudeDegrees.toFixed(0)} degrees, azimuth ${azimuthDegrees?.toFixed(0) ?? 'undefined'} degrees`}
+                      >
+                        Star {index + 1}
+                        {label ? ` · ${label}` : ''} · alt {altitudeDegrees.toFixed(0)}° · az{' '}
+                        {azimuthDegrees?.toFixed(0) ?? '—'}°
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              {selectAllStep && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || selected.length === 0}
+                  onClick={submitSelection}
+                >
+                  Submit selection ({selected.length} stars)
+                </button>
+              )}
+              {focusedEntry && (
+                <p className="hint" aria-live="polite">
+                  Focused: altitude {focusedEntry.altitudeDegrees.toFixed(0)}°, azimuth{' '}
+                  {focusedEntry.azimuthDegrees?.toFixed(0) ?? '—'}°
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="lesson-actions">
+          {step && awaiting ? (
+            <button type="button" className="primary" onClick={goNext}>
+              {awaiting.completed ? (synthetic ? 'Finish' : 'See how you did') : 'Next'}
+            </button>
+          ) : step && pointStep ? (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || starting}
+              onClick={confirmPoint}
+            >
+              {synthetic ? 'Confirm: the circle is on it' : 'It is in the circle'}
+            </button>
+          ) : step && directionStep ? (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || starting}
+              onClick={confirmDirection}
+            >
+              {step.knowledgeComponentId === 'KC-05'
+                ? synthetic
+                  ? 'Confirm: I am facing the Qibla'
+                  : 'I am facing the Qibla'
+                : synthetic
+                  ? 'Confirm: I am facing True North'
+                  : 'I am facing True North'}
+            </button>
+          ) : (
+            !step && (
+              <>
+                {moreRounds ? (
+                  <button type="button" className="primary" disabled={starting} onClick={onRepeat}>
+                    {starting
+                      ? 'Preparing…'
+                      : moreRounds.withoutHelp
+                        ? 'Now without help'
+                        : 'Practise again'}
+                  </button>
+                ) : nextPhaseTitle && onNextPhase ? (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={starting}
+                    onClick={onNextPhase}
+                  >
+                    {starting ? 'Preparing…' : `Next phase: ${nextPhaseTitle}`}
+                  </button>
+                ) : (
+                  <button type="button" className="primary" onClick={onExit}>
+                    Back to the sky
+                  </button>
+                )}
+              </>
+            )
+          )}
+        </div>
+        {(!step || error || latest?.result === 'INCORRECT') && (
+          <div className="lesson-links">
+            {!step &&
+              (moreRounds && nextPhaseTitle && onNextPhase ? (
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={starting}
+                  onClick={onNextPhase}
+                >
+                  Go on to {nextPhaseTitle}
+                </button>
+              ) : (
+                !moreRounds && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={starting}
+                    onClick={onRepeat}
+                  >
+                    Practise again
+                  </button>
+                )
+              ))}
+            <button
+              type="button"
+              className="text-button"
+              onClick={onReview}
+              disabled={busy || starting}
+            >
+              See the lesson again
+            </button>
+          </div>
+        )}
+        {synthetic && (
+          <>
+            <details className="provenance">
+              <summary>Data and validation details</summary>
+              <ul>
+                <li>Profile: {lesson.provenance.profileId}</li>
+                <li>Algorithm: {lesson.provenance.algorithmId}</li>
+                {synthetic && <li>Content review state: {lesson.provenance.contentReviewState}</li>}
+                <li>
+                  Learning configuration: {lesson.provenance.learningConfiguration.artifactId} (
+                  {lesson.provenance.learningConfiguration.mode})
+                </li>
+                {lesson.provenance.notices.slice(synthetic ? 1 : 0).map((notice) => (
+                  <li key={notice}>{notice}</li>
+                ))}
+              </ul>
+            </details>
+
+            <details className="provenance" data-testid="model-trace">
+              <summary>Technical model trace (for developers; not learner feedback)</summary>
+              <ol>
+                {traces.map(({ entry, trace }) => (
+                  <li key={`${entry.stepId}-${entry.attempt}`}>
+                    {trace.knowledgeComponentId} · {trace.responseStatus} · {trace.attemptKind}:{' '}
+                    {trace.modelDecision} ({trace.modelReasonCode}), mastery{' '}
+                    {trace.masteryBefore.toFixed(4)} → {trace.masteryAfter.toFixed(4)}; scaffold{' '}
+                    {trace.scaffoldDecision}
+                    {trace.scaffoldFrom ? ` ${trace.scaffoldFrom} → ${trace.scaffoldTo}` : ''} (
+                    {trace.scaffoldReasonCode}); threshold {trace.masteryThresholdStatus};{' '}
+                    {trace.independentConfirmationStatus}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </>
+        )}
       </aside>
     </div>
   );

@@ -1,0 +1,46 @@
+name: Deploy UFUQ portfolio demo
+
+# A release tag publishes the static site. Ordinary branch pushes run the existing CI.
+on:
+  push:
+    tags:
+      - 'portfolio-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ufuq-portfolio-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/build-demo.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/web/dist/demo
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish demo
+        id: publish
+        uses: actions/deploy-pages@v4

@@ -22,7 +22,10 @@ import {
   type LessonContentPayload,
   type RuntimeArtifactEnvelope,
   validateArtifactEnvelope,
+  type TeachingPlaceRecord,
+  type TeachingPlacesPayload,
   validateLessonContent,
+  validateTeachingPlaces,
 } from '@ufuq/catalogue-schema';
 import {
   type LearningConfigurationPayload,
@@ -401,6 +404,8 @@ export interface DatasetFiles {
   readonly skyField: string;
   readonly skyCulture: string;
   readonly arabicSky: string;
+  /** The cities of the teaching sky; absent for a dataset without one. */
+  readonly places?: string;
 }
 
 export interface LoadedDataset {
@@ -414,6 +419,8 @@ export interface LoadedDataset {
   readonly skyField: LoadedArtifact<SkyDisplayField>;
   readonly skyCulture: LoadedArtifact<SkyCulturePayload>;
   readonly arabicSky: LoadedArtifact<ArabicSkyPayload>;
+  /** The cities of the teaching sky (IMP-029), or null when the dataset has none. */
+  readonly places: LoadedArtifact<readonly TeachingPlaceRecord[]> | null;
   /** Hipparcos number to route-star id, so the background never duplicates a route star. */
   readonly routeStarByHip: ReadonlyMap<number, string>;
 }
@@ -492,6 +499,15 @@ export function loadDataset(directory: string, files: DatasetFiles): LoadedDatas
     observer: mapped(loadEnvelope(path(files.observer), 'UFUQ_OBSERVER_PRESET'), mapObserver),
     domain: mapped(loadEnvelope(path(files.domain), 'UFUQ_SUPPORTED_TIME_DOMAIN'), mapDomain),
     content,
+    places:
+      files.places === undefined
+        ? null
+        : mapped(loadEnvelope(path(files.places), 'UFUQ_TEACHING_PLACES'), (envelope) => {
+            const payload = envelope.payload as TeachingPlacesPayload;
+            const errors = validateTeachingPlaces(payload);
+            if (errors.length > 0) throw new TypeError(errors.join(' '));
+            return payload.places;
+          }),
     learning: mapped(
       loadEnvelope(path(files.learning), 'UFUQ_LEARNING_CONFIGURATION'),
       (envelope) => {

@@ -58,6 +58,20 @@ candidate (IMP-023, owner tolerance 15°). Accounts, mastery and attempts are st
 MySQL 8.4 (`npm run db:local`, IMP-015/017). The integration suite is active. See
 `docs/PHASE4_LESSONS_ACCOUNTS_PERSISTENCE.md` and `docs/PSM2_EV1_READINESS.md`.
 
+**Cities and teaching revision (2026-12-27), owner request:** 27 cities with a live sky or
+a random night and no date picker (IMP-029), and lesson texts without degree numbers,
+see-through ground, lit figures and answers shown in the sky (IMP-030). Never put degree
+numbers, ruler marks on guide lines or developer status on the learner's screens. The same
+day (IMP-031): the sky is only shown turning westward, steps change by one steady pan or a
+short fade, phases are a plain collapsible list without drawings, no glow effects, a fact
+that depends on the city names the city, and learners can reset their own progress. The
+third round (IMP-032): mastered needs a correct first try without help, phases are circles,
+a figure's lines count as an answer, and heights are never given in fingers or fists. The
+fourth round (IMP-033): only a first try changes a skill, an answer can also move the earlier
+skill it builds on, the Qibla question has four unnamed lines, and administrators see only
+accounts and system analysis. See
+`docs/LEARNING_PATH.md`.
+
 The V1 route-star catalogue is ESA Hipparcos 1997 `hip_main` with bounded RV omission
 (`docs/spikes/PHASE1_ROUTE_CATALOGUE_DECISION.md`). The leap, EOP, restoration and
 observer sources are in `docs/spikes/PHASE1_TIME_EOP_OBSERVER_AUTHORITY.md`. IERS

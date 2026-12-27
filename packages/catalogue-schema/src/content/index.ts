@@ -143,7 +143,6 @@ export type GuidanceInstruction =
       readonly fromStarId: string;
       readonly throughStarId: string;
       readonly extensionRatio: number;
-      readonly stepMarks?: number;
       readonly toStarId: string;
     }
   | {
@@ -159,7 +158,6 @@ export type GuidanceInstruction =
       ];
       readonly throughStarId: string;
       readonly extensionRatio: number;
-      readonly stepMarks?: number;
       readonly toStarId: string;
     }
   | { readonly kind: 'VERTICAL_TO_HORIZON'; readonly fromStarId: string }
@@ -238,18 +236,15 @@ export interface LessonRouteStep {
  */
 export type WalkthroughFocus =
   | { readonly kind: 'PATTERN'; readonly patternId: string }
-  | { readonly kind: 'CULTURE_FIGURE'; readonly figureId: string }
   | {
-      readonly kind: 'CULTURE_STAR';
-      readonly hip: number;
-      /**
-       * Turn the sky and draw the star's nightly path with its rising and setting points,
-       * so the learner sees where it is up and that it sets (a southern marker).
-       */
-      readonly dailyPath?: boolean;
+      readonly kind: 'CULTURE_FIGURE';
+      readonly figureId: string;
+      /** Replaces the figure's name as the title, when the frame is about a part of it. */
+      readonly title?: string;
     }
+  | { readonly kind: 'CULTURE_STAR'; readonly hip: number }
   | { readonly kind: 'RELATIONSHIP'; readonly relationshipId: string }
-  | { readonly kind: 'DIRECTION'; readonly directionId: string }
+  | { readonly kind: 'DIRECTION'; readonly directionId: string; readonly title?: string }
   /**
    * The sky's daily turning, animated (phase 1): the whole star globe seen from outside
    * (orthographic, ground removed), stars rising in the east or setting in the west, or
@@ -260,6 +255,44 @@ export type WalkthroughFocus =
       readonly motion: 'GLOBE_TURNING' | 'RISING_EAST' | 'SETTING_WEST' | 'POLE_TURNING';
       readonly title: string;
     }
+  /**
+   * A figure taught where it is useful, in a still sky turned to that moment: low in the
+   * east, low in the west, or at its highest. A learner who sees one still sky can then
+   * recognise the direction from the figure itself, without waiting for it to move.
+   */
+  | {
+      readonly kind: 'FIGURE_POSE';
+      /** The figure drawn brightly; left out when the frame is about single stars. */
+      readonly figureId?: string;
+      /** The members to light up, when only part of a large figure is taught. */
+      readonly highlightHips?: readonly number[];
+      /** Larger or neighbouring figures drawn with ordinary lines. */
+      readonly contextFigureIds?: readonly string[];
+      /** The star whose height sets the pose. */
+      readonly poseHip: number;
+      readonly pose: 'RISING' | 'SETTING' | 'HIGHEST';
+      readonly title?: string;
+      /** Left out where one of the lit stars stands lower than this at that moment. */
+      readonly minimumAltitudeDegrees?: number;
+      /** The same figure moving from where it rises to where it sets, with its path drawn. */
+      readonly turning?: boolean;
+      /** The star whose path is drawn while turning (the pose star when left out). */
+      readonly pathHip?: number;
+      readonly guide?:
+        | {
+            /** Straight down from the pose star, or on through a second star below it. */
+            readonly kind: 'VERTICAL_TO_HORIZON';
+            readonly throughHip?: number;
+          }
+        | {
+            readonly kind: 'RAY_TO_SOUTH_HORIZON';
+            readonly fromHip: number;
+            readonly throughHip: number;
+            readonly extensionRatio: number;
+          };
+    }
+  /** The turn from True North to the Qibla by arms and halves (phase 5). */
+  | { readonly kind: 'QIBLA_TURN'; readonly stage: 'SIDES' | 'HALVES'; readonly title: string }
   /** The four directions from True North on the compass ring (phase 4). */
   | { readonly kind: 'FOUR_DIRECTIONS'; readonly title: string }
   /**
@@ -274,36 +307,8 @@ export type WalkthroughFocus =
       readonly relationshipId?: string;
       /** A bright member whose nightly path, rising and setting points are drawn. */
       readonly pathHip?: number;
-    }
-  /**
-   * A walkthrough-only way to recover a direction when facing away from the north: bright
-   * stars of a sky-culture figure, a guide drawn from them to the horizon, and the compass
-   * ring. The sky turns, so the learner sees where the figure rises and sets and that the
-   * guide holds only while it is up. Display only (SkyDisplayPolicyV1 positions); never scored.
-   */
-  | {
-      readonly kind: 'BACKUP_DIRECTION';
-      readonly figureId: string;
-      readonly guide:
-        | {
-            /** Straight down from the star: due east while it rises, due west as it sets. */
-            readonly kind: 'VERTICAL_FROM_EQUATOR_STAR';
-            readonly hip: number;
-            /** The guide is shown only while the star is no higher than this. */
-            readonly maximumAltitudeDegrees: number;
-          }
-        | {
-            /** A straight ray through two stars, clipped at the horizon near the south point. */
-            readonly kind: 'RAY_TO_SOUTH_HORIZON';
-            readonly fromHip: number;
-            readonly throughHip: number;
-            readonly extensionRatio: number;
-            /**
-             * The ray is shown only while the through star is at least this high: close to
-             * the horizon the line meets it far from south.
-             */
-            readonly minimumAltitudeDegrees: number;
-          };
+      /** Another figure turning with it, lit and named as well. */
+      readonly alsoFigureId?: string;
     };
 
 /**
@@ -315,17 +320,30 @@ export const WALKTHROUGH_PLACEHOLDERS = [
   'latitude',
   'jadyAltitude',
   'jadyPoleOffset',
-  'jadyNote',
-  'helpersTonight',
   'qiblaBearing',
   'qiblaTurn',
   'qiblaWestOfNorth',
-  /** Frames with a nightly path: where its star rises, is highest and sets, and for how long. */
-  'pathRises',
-  'pathSets',
-  'pathHighest',
-  'pathHours',
-  'pathNow',
+  /** The nightly path of the frame's star in one or two sentences. */
+  'pathStory',
+  /** Heights as a share of the way up the sky, never degrees or hand widths. */
+  'jadyHeight',
+  'jadyOutdoors',
+  /** The Qibla by arms and halves. */
+  'qiblaBetween',
+  'qiblaSides',
+  'qiblaHalving',
+  'qiblaCheck',
+  'northFromQibla',
+  /** Frames posed low in the east or west: where the first two callouts are. */
+  'firstSide',
+  'secondSide',
+  /** Where east or west is from the point below the posed star. */
+  'belowPose',
+  /** How high the still point of the sky is in this city. */
+  'poleHeight',
+  /** How stars climb in the east and sink in the west in this city. */
+  'riseSlant',
+  'setSlant',
 ] as const;
 
 export type LearningPhaseKind = 'ORIENTATION' | 'SKILL' | 'CAPSTONE';
@@ -374,6 +392,14 @@ export interface WalkthroughFrame {
   readonly focus: WalkthroughFocus;
   /** UFUQ's own teaching instruction (MODERN_PEDAGOGICAL), plain English. */
   readonly instruction: string;
+  /** What to do or check outdoors, one sentence. */
+  readonly tip?: string;
+  /** Stars the instruction talks about, ringed and labelled with its own words. */
+  readonly callouts?: readonly {
+    readonly hip: number;
+    readonly text: string;
+    readonly tone: 'GOLD' | 'ORANGE' | 'BLUE';
+  }[];
   /** Optional unscored predict-and-reveal activity (e.g. Phase 1 orientation). */
   readonly predict?: WalkthroughPredictPrompt;
 }
@@ -576,14 +602,6 @@ export function validateLessonContent(
       ) {
         errors.push(`${relationship.stableId} extensionRatio must be in (0, 10].`);
       }
-      if (
-        instruction.stepMarks !== undefined &&
-        (!Number.isInteger(instruction.stepMarks) ||
-          instruction.stepMarks < 0 ||
-          instruction.stepMarks > 10)
-      ) {
-        errors.push(`${relationship.stableId} stepMarks must be an integer in [0, 10].`);
-      }
     }
     if (
       instruction.kind === 'CONVERGING_STROKES_EXTENSION' &&
@@ -678,30 +696,23 @@ export function validateLessonContent(
       if (
         (focus.kind === 'CULTURE_FIGURE' ||
           focus.kind === 'FIGURE_TURNING' ||
-          focus.kind === 'BACKUP_DIRECTION') &&
+          focus.kind === 'FIGURE_POSE') &&
+        focus.figureId !== undefined &&
         culture &&
         !culture.figureIds.has(focus.figureId)
       )
         errors.push(`${label} names a figure missing from the sky culture.`);
-      if (focus.kind === 'BACKUP_DIRECTION') {
-        const guide = focus.guide;
-        if (
-          guide.kind === 'VERTICAL_FROM_EQUATOR_STAR' &&
-          !(guide.maximumAltitudeDegrees > 0 && guide.maximumAltitudeDegrees < 90)
-        )
-          errors.push(`${label} maximumAltitudeDegrees must be in (0, 90).`);
-        if (
-          guide.kind === 'RAY_TO_SOUTH_HORIZON' &&
-          (guide.fromHip === guide.throughHip ||
-            !(guide.extensionRatio > 0 && guide.extensionRatio <= 10) ||
-            !(guide.minimumAltitudeDegrees >= 0 && guide.minimumAltitudeDegrees < 90))
-        )
-          errors.push(
-            `${label} needs two different stars, an extensionRatio in (0, 10] and a minimumAltitudeDegrees in [0, 90).`,
-          );
-      }
+      if (focus.kind === 'FIGURE_POSE' && !(Number.isInteger(focus.poseHip) && focus.poseHip > 0))
+        errors.push(`${label} poseHip must be a Hipparcos number.`);
       if (
-        focus.kind === 'FIGURE_TURNING' &&
+        focus.kind === 'FIGURE_POSE' &&
+        focus.guide?.kind === 'RAY_TO_SOUTH_HORIZON' &&
+        (focus.guide.fromHip === focus.guide.throughHip ||
+          !(focus.guide.extensionRatio > 0 && focus.guide.extensionRatio <= 10))
+      )
+        errors.push(`${label} needs two different stars and an extensionRatio in (0, 10].`);
+      if (
+        (focus.kind === 'FIGURE_TURNING' || focus.kind === 'FIGURE_POSE') &&
         focus.pathHip !== undefined &&
         !(Number.isInteger(focus.pathHip) && focus.pathHip > 0)
       )
@@ -728,7 +739,16 @@ export function validateLessonContent(
           errors.push(`${label} predict answerIndex is out of range.`);
         }
       }
-      for (const match of frame.instruction.matchAll(/\{(\w+)\}/g)) {
+      for (const figureId of [
+        ...(focus.kind === 'FIGURE_POSE' ? (focus.contextFigureIds ?? []) : []),
+        ...(focus.kind === 'FIGURE_TURNING' && focus.alsoFigureId ? [focus.alsoFigureId] : []),
+      ])
+        if (culture && !culture.figureIds.has(figureId))
+          errors.push(`${label} names a figure missing from the sky culture.`);
+      for (const callout of frame.callouts ?? [])
+        if (!(Number.isInteger(callout.hip) && callout.hip > 0) || !callout.text.trim())
+          errors.push(`${label} has a callout without a star or words.`);
+      for (const match of `${frame.instruction} ${frame.tip ?? ''}`.matchAll(/\{(\w+)\}/g)) {
         if (!(WALKTHROUGH_PLACEHOLDERS as readonly string[]).includes(match[1] as string))
           errors.push(`${label} uses an unknown placeholder {${match[1]}}.`);
       }

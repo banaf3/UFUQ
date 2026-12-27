@@ -11,9 +11,12 @@ import type {
   KnowledgeComponentId,
   LearnerModelState,
   LearningConfigurationPayload,
+  ScaffoldState,
 } from '@ufuq/tutoring-core';
 
 export interface StoredAttempt extends TutoringTraceV2 {
+  /** Present only on the server-accepted final step of an explicit phase. */
+  readonly completedPhaseId?: string;
   readonly lessonId: string;
   readonly stepId: string;
   readonly datasetId: string;
@@ -27,6 +30,8 @@ export interface StoredAttempt extends TutoringTraceV2 {
   readonly timeTakenSeconds: number;
   /** Whether any visual support was shown (report Table 3-11, HINTSSHOWN). */
   readonly hintsShown: boolean;
+  /** The support the question was issued with (it can be less than the policy's state). */
+  readonly issuedSupport?: ScaffoldState | null;
   /** Route helper family and descriptive sky-tilt bucket (for single-skill BKT analysis). */
   readonly helperRouteId?: string;
   readonly skyBucket?: string | null;
@@ -78,4 +83,6 @@ export interface LearnerStore {
   /** Records completion of a completion-only orientation phase (idempotent). */
   completePhase?(learnerId: string, phaseId: string, completedAt: string): Promise<void>;
   completedPhases?(learnerId: string): Promise<readonly string[]>;
+  /** Deletes all of one learner's progress together: models, sessions, attempts and phases. */
+  reset(learnerId: string): Promise<void>;
 }

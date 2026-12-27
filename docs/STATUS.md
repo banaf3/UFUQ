@@ -1,5 +1,59 @@
 # Implementation status
 
+**2026-12-27, fourth round (IMP-033, owner request).** Only first tries change a skill, a miss
+at True North also lowers al-Jady when the lesson did not ask for it, one slip is forgiven
+while the estimate holds, four unnamed direction lines in the Qibla question, and an
+administrator's area with only accounts and system analysis.
+**Verification (2026-12-27):** `npm run check`, `npm run build`, `exports:check`,
+`data:generate -- --check`, the BKT sensitivity evidence, the BKT oracle and its tests passed;
+unit 393/393; reference 157/157; integration 12/12 on the local MySQL 8.4; end-to-end 10/10
+Chromium. The Python astronomy oracle was not rerun. Phases 2, 4 and 5 and both administrator
+pages were driven in Chromium; the Qibla question and accounts also at phone size.
+
+**2026-12-27, third round (IMP-032, owner request).** Mastered needs a correct first try
+without help, and the next question on a skill comes without help. Phase circles that
+collapse to a narrow column, answers accepted on a figure's lines, moving steps for al-Naẓm,
+the southern cross and Suhayl, both helpers lit, and no heights in fingers or fists.
+**Verification (2026-12-27):** `npm run check`, `npm run build`, `exports:check`,
+`data:generate -- --check`, the BKT sensitivity evidence and the BKT oracle passed; unit
+385/385; reference suite passed; integration 11/11 on the local MySQL 8.4; end-to-end 10/10
+Chromium. The Python astronomy oracle was not rerun. Phases 2 to 6 were driven in Chromium
+until every skill read Mastered.
+
+**2026-12-27, second round (IMP-031, owner request).** The sky only turns westward, steady
+pans or a short fade between steps, lines drawn with the stars on the graphics card, fewer
+effects, city-specific facts name the city, Lines/Names/Ground buttons, a plain collapsible
+phase list and Reset progress (`DELETE /api/v2/progress`).
+**Measured on one laptop (Intel UHD, 1536×730):** dragging the first page takes 2.2 ms of
+script per frame, against 4.4 ms before IMP-029; both hold 60 frames a second.
+**Verification (2026-12-27):** `npm run check` and `npm run build` passed; unit 379/379;
+reference 157/157; integration 10/10 on the local MySQL 8.4; end-to-end 10/10 Chromium;
+`exports:check`, `data:generate -- --check`, the BKT sensitivity evidence and the BKT oracle
+passed. The Python astronomy oracle was not rerun. Every step change of the six phases was
+recorded in the browser: even camera speed, and the sky turning westward only.
+
+**2026-12-27 (cities, live and random skies, teaching and interface revision, IMP-029 and
+IMP-030, owner request).** 27 cities; no date picker; lesson texts in plain words without
+degree numbers; see-through ground, lit figures and answers shown in the sky; Next opens
+the following phase; new path, lesson screens and top bar for desktop and phone; developer
+details only on the synthetic fixture. The learning configuration is unchanged.
+**Verification (2026-12-27):** `npm run check` and `npm run build` passed; unit 368/368;
+reference 157/157; integration 9/9 on the local MySQL 8.4; end-to-end 10/10 Chromium (ports
+4273/4274); `exports:check`, `data:generate -- --check`, the BKT sensitivity evidence and
+the BKT and Qibla oracles passed. The Python astronomy oracle was not rerun. All six phases
+were also driven by hand-written browser scripts at desktop, tablet and phone sizes. Open:
+Arabic, cultural and educational review of the new texts, and a trial with real beginners.
+
+**Phase 5 • IMP-028.** The account-backed preview keeps progress beside the sky,
+shows View and reset controls, separates demonstrations from questions and waits
+for camera movement to finish before tracing. Completed assessments and shared
+BKT skill status are displayed separately. The Riyadh static site is unchanged.
+
+**Phase 5 • IMP-027.** The full preview now offers a suggested phase,
+separate sky and instruction areas, review of the submitted view, a gold
+marker on correct pointing and named round results. The static Riyadh demo
+is unchanged. Educational review and outdoor transfer testing remain open.
+
 **Assessment date:** 2026-11-05 (Arabic sky culture in the explorer); 2026-11-02 for Phase 1 implementation, the Phase 2 vertical slice and Phase 3 adaptive tutoring; earlier sections keep their own dates.
 
 **2026-11-30 (phase skill rings, turning speed and a BKT check, IMP-026, owner request).**

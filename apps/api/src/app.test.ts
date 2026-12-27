@@ -164,6 +164,7 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
     const wrong = (await submit('step-1', { kind: 'STAR_SELECTION', starHandle: outsider }))
       .body as StepFeedbackV2;
     expect(wrong.result).toBe('INCORRECT');
+    expect(wrong).not.toHaveProperty('acceptedStarHandle');
     expect(wrong.trace).toMatchObject({
       knowledgeComponentId: 'KC-02',
       attemptKind: 'FIRST_ATTEMPT',
@@ -174,6 +175,9 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
     const retry = (await submit('step-1', { kind: 'STAR_SELECTION', starHandle: helper[0] }))
       .body as StepFeedbackV2;
     expect(retry.result).toBe('CORRECT');
+    // A figure is lit as a whole, without a mark on one star; a single star is marked.
+    expect(retry).not.toHaveProperty('acceptedStarHandle');
+    expect(retry.overlays.map((o) => o.kind)).toContain('FIGURE_HIGHLIGHT');
     expect(retry.trace).toMatchObject({
       attemptKind: 'RETRY_AFTER_FEEDBACK',
       modelDecision: 'NO_MODEL_UPDATE',
@@ -193,6 +197,7 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
     const targetEnu = enuOf(target);
     const second = (await submit('step-2', { kind: 'STAR_SELECTION', starHandle: target }))
       .body as StepFeedbackV2;
+    expect(second.acceptedStarHandle).toBe(target);
     expect(second.trace).toMatchObject({ scaffoldFrom: 'GUIDED', scaffoldTo: 'FADING' });
     expect(second.nextStep?.overlays.map((o) => o.kind)).toEqual([
       'STAR_LABEL',
@@ -202,6 +207,7 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
 
     const far = (await submit('step-3', { kind: 'DIRECTION', azimuthRadians: 0.5 }))
       .body as StepFeedbackV2;
+    expect(far).not.toHaveProperty('acceptedStarHandle');
     expect(far.result).toBe('INCORRECT');
     expect(far.feedback).toContain('You are not facing True North yet');
     expect(far.feedback).not.toMatch(/\d degrees|°/);
@@ -211,9 +217,13 @@ describe('adaptive lesson API (synthetic technical fixture)', () => {
     expect(near.measurement?.angularDifferenceRadians).toBeCloseTo(0.1, 12);
     expect(near.completed).toBe(false);
     expect(near.nextStep?.knowledgeComponentId).toBe('KC-05');
-    // The Qibla task always has the compass ring; the find-it steps had none.
-    expect(near.nextStep?.compassRing).toBe(true);
-    expect(near.nextStep?.hideCardinalLabels).toBe(false); // N, E, S, W after north is found
+    // The Qibla task has the marker and four plain lines, never letters (IMP-033).
+    expect(near.nextStep).toMatchObject({
+      compassRing: true,
+      directionLines: true,
+      hideCardinalLabels: true,
+    });
+    expect(second.nextStep).toMatchObject({ compassRing: true, directionLines: false });
     expect(lesson.currentStep?.compassRing).toBe(false);
     // The Qibla is computed for the observer: here the synthetic observer and destination.
     const qibla = sphericalInitialBearing(
@@ -644,6 +654,9 @@ describe('taught walkthrough (report storyboard figure 3-5)', () => {
     expect(walkthrough.frames[1]?.overlays.map((o) => o.kind)).toEqual([
       'PATTERN_OUTLINE',
       'GUIDE_ARC',
+      // The star the guide leads to, named and lit at its end.
+      'PATTERN_OUTLINE',
+      'FIGURE_HIGHLIGHT',
     ]);
     const qibla = walkthrough.frames[4];
     expect(qibla?.overlays.map((o) => o.kind)).toContain('HORIZON_ARC');
@@ -659,7 +672,8 @@ describe('taught walkthrough (report storyboard figure 3-5)', () => {
       (290.5924668827787 * Math.PI) / 180,
       9,
     );
-    expect(qibla?.focusEnu).toHaveLength(2);
+    // The view turns to face the Qibla itself.
+    expect(qibla?.focusEnu).toHaveLength(1);
     expect(qibla?.about).toMatch(/the Qibla is \d+° \d\d′ clockwise from True North/);
     expect(JSON.stringify(walkthrough)).not.toMatch(/synthetic-star-|starId/);
     const lesson = (await createLesson(app, await newLearner(app), 'synthetic-scenario-a'))
@@ -728,6 +742,14 @@ describe('report-based adaptive cues on the sky culture', () => {
       expect(wrong.nextStep?.support.cueIds).toEqual(['FIGURE_LINES']);
       expect(overlay(wrong.nextStep ?? null, 'FIGURE_NAMES')).toBeUndefined();
       expect(overlay(wrong.nextStep ?? null, 'PATTERN_OUTLINE')).toBeUndefined();
+      // Another try at the same question is recorded but is not new evidence (IMP-033).
+      const again = (await submit('step-1', { kind: 'STAR_SELECTION', starHandle: wrongStar }))
+        .body as StepFeedbackV2;
+      expect(again.trace).toMatchObject({
+        modelDecision: 'NO_MODEL_UPDATE',
+        observationReasonCode: 'RETRY_NOT_INDEPENDENT_EVIDENCE',
+        masteryAfter: wrong.trace?.masteryAfter,
+      });
     }
   });
 });
@@ -762,7 +784,8 @@ describe('pointing the circle at the answer (owner request 2026-11-15)', () => {
     expect(inside.feedback).not.toMatch(/°|degree/);
     const outside = (await pointNear(3, 60)).body as StepFeedbackV2;
     expect(outside.result).toBe('INCORRECT');
-    expect(outside.feedback).toContain('Drag the sky until the circle is on');
+    // The hint says which way to look, in words.
+    expect(outside.feedback).toMatch(/Look (well )?(to the|higher|lower)|You are very close/);
     expect(outside.feedback).not.toMatch(/°|degree/);
     // Zoomed in to 20 degrees the circle is 0.8 degrees: 2 degrees off is now wrong.
     expect(((await pointNear(2, 20)).body as StepFeedbackV2).result).toBe('INCORRECT');
@@ -900,7 +923,7 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
     });
 
   it.skipIf(!realAvailable)(
-    'phase 1 turns the sky, resolves predict-and-reveal, and completes without scoring KC-03',
+    'phase 1 turns the sky, teaches without questions, and completes without scoring KC-03',
     async () => {
       const response = await realWalk('scenario-2025-12-15-evening', 'phase-1-turning-sky');
       expect(response.status).toBe(201);
@@ -915,9 +938,10 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
         'POLE_TURNING',
         null,
       ]);
-      expect(walkthrough.frames[3]?.predict?.answerIndex).toBe(0);
-      // In December evenings Dhāt al-Kursī (index 1) is the complete northern helper.
-      expect(walkthrough.frames[4]?.predict?.answerIndex).toBe(1);
+      for (const item of walkthrough.frames) {
+        expect(item).not.toHaveProperty('predict');
+        expect(item.instruction).not.toContain('?');
+      }
       expect(walkthrough.observerLatitudeDegrees).toBeCloseTo(3.5, 0);
       // The globe looks at the celestial pole: altitude equal to the latitude.
       const pole = walkthrough.frames[2]?.focusEnu[0] as readonly number[];
@@ -927,8 +951,9 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       );
       const text = walkthrough.frames.map((f) => f.instruction).join(' ');
       expect(text).not.toMatch(/\{\w+\}/);
-      expect(text).toMatch(/latitude 3\.\d° N, al-Jady stands only about \d\.\d°/);
-      expect(text).toMatch(/only about 0\.\d° from the pole/);
+      // Heights are a share of the sky, never by hand or in degrees (owner requests 2026-12-27).
+      expect(text).toMatch(/In [^.]+ al-Jady is (almost on|low, just above) the horizon/);
+      expect(text).not.toMatch(/°|degree|fist|finger/);
 
       // Phase 1 has no scored assessment and records orientation completion idempotently.
       const learner = await newLearner(preview);
@@ -948,14 +973,73 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
   );
 
   it.skipIf(!realAvailable)(
+    'a miss at facing north also lowers al-Jady, which this phase builds on but does not ask (IMP-033)',
+    async () => {
+      const learner = await newLearner(preview);
+      const north = async (azimuthRadians: number) => {
+        const lesson = (
+          await createLesson(preview, learner, 'scenario-2025-12-15-evening', {
+            datasetId: 'profile-v1-umpsa-pekan',
+            phaseId: 'phase-4-true-north',
+            executionScope: 'REVIEW_PREVIEW',
+          })
+        ).body as LessonSessionV2;
+        const step = lesson.currentStep!;
+        const submit = submitter(preview, lesson.lessonId);
+        const answer = (azimuth: number) =>
+          submit(step.stepId, { kind: 'DIRECTION', azimuthRadians: azimuth });
+        return {
+          support: step.support.scaffoldState,
+          first: (await answer(azimuthRadians)).body as StepFeedbackV2,
+          answer,
+        };
+      };
+      expect((await north(0)).first.trace?.prerequisite).toBeNull();
+      const missed = await north(2);
+      expect(missed.support).toBe('INDEPENDENT');
+      const basis = missed.first.trace?.prerequisite;
+      expect(basis).toMatchObject({ knowledgeComponentId: 'KC-03', revisionAfter: 1 });
+      expect(basis!.masteryAfter).toBeLessThan(basis!.masteryBefore);
+      // The second try changes neither skill.
+      const retry = (await missed.answer(0)).body as StepFeedbackV2;
+      expect(retry.trace).toMatchObject({ modelDecision: 'NO_MODEL_UPDATE', prerequisite: null });
+
+      // In the Qibla phase north is asked first, so a missed Qibla lowers only itself.
+      const lesson = (
+        await createLesson(preview, learner, 'scenario-2025-12-15-evening', {
+          datasetId: 'profile-v1-umpsa-pekan',
+          phaseId: 'phase-5-qibla',
+          executionScope: 'REVIEW_PREVIEW',
+        })
+      ).body as LessonSessionV2;
+      const submit = submitter(preview, lesson.lessonId);
+      const faced = await submit(lesson.currentStep!.stepId, {
+        kind: 'DIRECTION',
+        azimuthRadians: 0,
+      });
+      const qiblaStep = (faced.body as StepFeedbackV2).nextStep!;
+      expect(qiblaStep.support.cueIds).not.toContain('CARDINAL_MARKS');
+      const turned = await submit(qiblaStep.stepId, { kind: 'DIRECTION', azimuthRadians: 1 });
+      expect((turned.body as StepFeedbackV2).trace).toMatchObject({
+        knowledgeComponentId: 'KC-05',
+        responseStatus: 'SCORED_INCORRECT',
+        prerequisite: null,
+      });
+    },
+  );
+
+  it.skipIf(!realAvailable)(
     'phases 2 and 3 teach one straight guide each, then show it turning with its figure along its nightly path, and restrict eligible nights',
     async () => {
       const banat = await realWalk('scenario-2026-04-15-night', 'phase-2-banat-nash');
       expect(banat.status).toBe(201);
       const banatWalk = banat.body as WalkthroughV2;
       // The guide is learnt on a still sky first, then watched as the sky turns.
-      const [banatFigure, banatGuide, banatTurning] = banatWalk.frames;
+      const [banatFigure, banatFront, banatGuide, banatTurning] = banatWalk.frames;
       expect(banatFigure?.frameId).toBe('frame-banat-nash-al-kubra');
+      // The whole box is lit, and the two stars the guide starts from are ringed.
+      expect(banatFigure?.overlays.some((o) => o.kind === 'FIGURE_HIGHLIGHT')).toBe(true);
+      expect(banatFront?.overlays.filter((o) => o.kind === 'STAR_CALLOUT')).toHaveLength(2);
       expect(banatGuide?.motion).toBeNull();
       expect(banatTurning?.motion?.kind).toBe('POLE_TURNING');
       expect(banatTurning?.overlays.some((o) => o.kind === 'GUIDE_RAY')).toBe(true);
@@ -970,11 +1054,12 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       expect((rises ?? 0) * (180 / Math.PI)).toBeLessThan(40);
       expect(((rises ?? 0) + (sets ?? 0)) * (180 / Math.PI)).toBeCloseTo(360, 0);
       expect(banatTurning?.instruction).toMatch(
-        /rises in the north-north-east, is highest due north, about \d+° above the horizon and sets in the north-north-west\. Here it is up for only about 1[23] hours/,
+        /rises in the north-east, is highest due north, about a third of the way up the sky, and sets in the north-west\. That takes about 1[23] hours/,
       );
-      expect(banatGuide?.title.text).toBe('From Banāt Naʿsh al-Kubrā to al-Jady');
+      expect(banatGuide?.title.text).toBe('From Banāt Naʿsh to al-Jady');
       const ray = banatGuide?.overlays.find((o) => o.kind === 'GUIDE_RAY');
-      expect(ray).toMatchObject({ extensionRatio: 5.3, stepMarks: 5 });
+      expect(ray).toMatchObject({ extensionRatio: 5.3 });
+      expect(ray).not.toHaveProperty('stepMarks');
       // The figure was named in its own frame; the guide frame's outline carries no name.
       const outline = banatGuide?.overlays.find((o) => o.kind === 'PATTERN_OUTLINE');
       expect(outline && 'labels' in outline ? outline.labels : null).toEqual([]);
@@ -986,7 +1071,7 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       expect(kursiWalk.routeTitle).toMatch(/Dhāt al-Kursī/);
       expect(kursiWalk.frames[0]?.frameId).toBe('frame-dhat-al-kursi');
       const convergence = kursiWalk.frames[1]?.overlays.find((o) => o.kind === 'GUIDE_CONVERGENCE');
-      expect(convergence).toMatchObject({ extensionRatio: 5, stepMarks: 5 });
+      expect(convergence).toMatchObject({ extensionRatio: 5 });
       expect(convergence && 'strokes' in convergence ? convergence.strokes.length : 0).toBe(2);
       // Only the five bright stars of the zigzag and al-Jady: no faint stepping stone.
       const text = kursiWalk.frames.map((f) => `${f.instruction} ${f.about ?? ''}`).join(' ');
@@ -999,41 +1084,133 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
       const qibla = await realWalk('scenario-2025-12-15-evening', 'phase-5-qibla');
       expect(qibla.status).toBe(201);
       const qiblaText = (qibla.body as WalkthroughV2).frames.map((f) => f.instruction).join(' ');
-      expect(qiblaText).toContain(
-        '292° 07′ clockwise from True North. From north, turn 67° 53′ to your left.',
-      );
+      // Quarter turns, arms and halves instead of an angle nobody can measure outdoors.
+      expect(qiblaText).toContain('halfway between west and north-west');
+      expect(qiblaText).toContain('to the right of west');
+      expect(qiblaText).not.toMatch(/°|degree/);
       const four = await realWalk('scenario-2025-12-15-evening', 'phase-4-true-north');
       const fourWalk = four.body as WalkthroughV2;
       const ring = fourWalk.frames.find((f) => f.frameId === 'frame-four-directions');
       expect(ring?.compassRing).toEqual({ qiblaAzimuthRadians: null });
-      // The backups turn with the sky: each shows where it rises and sets, and its guide is
-      // drawn only at heights where it gives the direction.
-      const nazm = fourWalk.frames.find((f) => f.frameId === 'frame-nazm-east-west');
-      expect(nazm?.motion?.kind).toBe('POLE_TURNING');
-      expect(nazm?.overlays.find((o) => o.kind === 'VERTICAL_TO_HORIZON')).toMatchObject({
-        maximumAltitudeRadians: expect.closeTo((60 * Math.PI) / 180, 9),
-      });
-      const nazmPath = nazm?.overlays.find((o) => o.kind === 'DAILY_PATH');
-      expect(
-        nazmPath && 'risingAzimuthRadians' in nazmPath ? nazmPath.risingAzimuthRadians : 0,
-      ).toBeCloseTo(Math.PI / 2, 1);
-      expect(nazm?.instruction).toContain('north is a quarter turn to your left');
-      // The cross of al-Shamārīkh is below the horizon that evening; the turning sky brings it up.
-      const cross = fourWalk.frames.find((f) => f.frameId === 'frame-shamarikh-south');
-      expect(cross?.instruction).toMatch(
-        /rises in the south-south-east, stands upright and highest due south/,
+      // The backups are still pictures, each turned to the hour it describes: the learner
+      // tells east from west by the orange and blue stars beside al-Naẓm, not by motion.
+      const frameOf = (id: string) => fourWalk.frames.find((f) => f.frameId === id);
+      const east = frameOf('frame-nazm-east');
+      const west = frameOf('frame-nazm-west');
+      for (const pose of [frameOf('frame-nazm'), east, west]) {
+        expect(pose?.motion).toBeNull();
+        // The sky may be turned either way, and leaves the row low but clear of the horizon.
+        expect(pose?.startTurnRadians).toEqual(expect.any(Number));
+        for (const star of pose?.focusEnu.slice(0, 3) ?? []) {
+          expect(star[2]).toBeGreaterThan(Math.sin((5 * Math.PI) / 180));
+          expect(star[2]).toBeLessThan(Math.sin((20 * Math.PI) / 180));
+        }
+        expect(pose?.overlays.some((o) => o.kind === 'FIGURE_HIGHLIGHT')).toBe(true);
+        expect(pose?.overlays.filter((o) => o.kind === 'STAR_CALLOUT')).toHaveLength(2);
+      }
+      expect(east?.instruction).toContain('The orange star is to the left of the row');
+      expect(east?.instruction).toContain('north is a quarter turn to your left');
+      expect(west?.instruction).toContain('the orange star is to the right of the row');
+      expect(west?.instruction).toContain('north is a quarter turn to your right');
+      for (const f of [east, west])
+        expect(f?.overlays.some((o) => o.kind === 'VERTICAL_TO_HORIZON')).toBe(true);
+      // Each still backup is followed by the same figure moving across the sky.
+      const order = fourWalk.frames.map((f) => f.frameId);
+      expect(order.indexOf('frame-nazm-moving')).toBe(order.indexOf('frame-nazm-west') + 1);
+      expect(order.indexOf('frame-shamarikh-moving')).toBe(
+        order.indexOf('frame-shamarikh-south') + 1,
       );
-      expect(cross?.instruction).toContain('starts below the horizon');
-      expect(cross?.overlays.find((o) => o.kind === 'GUIDE_RAY')).toMatchObject({
-        minimumAltitudeRadians: expect.closeTo((8 * Math.PI) / 180, 9),
+      expect(order.indexOf('frame-suhayl-moving')).toBe(order.indexOf('frame-suhayl') + 1);
+      const cross = frameOf('frame-shamarikh-south');
+      expect(cross?.overlays.some((o) => o.kind === 'GUIDE_RAY')).toBe(true);
+      expect(cross?.overlays.filter((o) => o.kind === 'STAR_CALLOUT')).toHaveLength(4);
+      expect(
+        frameOf('frame-suhayl')?.overlays.filter((o) => o.kind === 'STAR_CALLOUT'),
+      ).toHaveLength(2);
+    },
+    30_000,
+  );
+
+  it.skipIf(!realAvailable)(
+    'accepts a figure on its lines, and masters a skill only after an answer without help (IMP-032)',
+    async () => {
+      const learner = await newLearner(preview);
+      const round = async (phaseId: string, scenario: string) => {
+        const lesson = (
+          await createLesson(preview, learner, scenario, {
+            datasetId: 'profile-v1-umpsa-pekan',
+            phaseId,
+            executionScope: 'REVIEW_PREVIEW',
+          })
+        ).body as LessonSessionV2;
+        const enuOf = new Map(lesson.stars.map((s) => [s.handle, s.enu]));
+        const point = (handles: readonly string[]) => {
+          const sum = [0, 1, 2].map((k) =>
+            handles.reduce((t, h) => t + (enuOf.get(h)?.[k] as number), 0),
+          ) as [number, number, number];
+          return {
+            kind: 'SKY_POINT',
+            azimuthRadians: (Math.atan2(sum[0], sum[1]) + 2 * Math.PI) % (2 * Math.PI),
+            altitudeRadians: Math.atan2(sum[2], Math.hypot(sum[0], sum[1])),
+            fovRadians: 0.5,
+          };
+        };
+        const go = submitter(preview, lesson.lessonId);
+        return { lesson, point, go };
+      };
+      const night = 'scenario-2026-04-15-night';
+      // The answers are learnt from another learner's lesson: handles differ, places do not.
+      const scout = await round('phase-2-banat-nash', night);
+      const lines = overlay(scout.lesson.currentStep as LessonStepPromptV2, 'FIGURE_LINES');
+      expect(lines?.segments.length).toBeGreaterThan(0);
+      let shown: StepFeedbackV2 | undefined;
+      const away = {
+        kind: 'SKY_POINT',
+        azimuthRadians: 3.1,
+        altitudeRadians: 0.4,
+        fovRadians: 0.5,
+      };
+      const other = await newLearner(preview);
+      const tutor = (
+        await createLesson(preview, other, night, {
+          datasetId: 'profile-v1-umpsa-pekan',
+          phaseId: 'phase-2-banat-nash',
+          executionScope: 'REVIEW_PREVIEW',
+        })
+      ).body as LessonSessionV2;
+      for (let miss = 0; miss < 6 && !shown?.revealed; miss += 1)
+        shown = (await submitter(preview, tutor.lessonId)('step-1-find-helper', away)).body;
+      const figure = shown?.overlays.find((o) => o.kind === 'FIGURE_HIGHLIGHT');
+      if (figure?.kind !== 'FIGURE_HIGHLIGHT') throw new Error('no answer was shown');
+      const place = new Map(tutor.stars.map((s) => [s.handle, JSON.stringify(s.enu)]));
+      const longest = [...figure.segments].sort((a, b) => {
+        const gap = ([p, q]: readonly [string, string]) => {
+          const [u, v] = [p, q].map((h) => JSON.parse(place.get(h) as string) as number[]);
+          return Math.hypot(...(u as number[]).map((x, k) => x - (v?.[k] as number)));
+        };
+        return gap(b) - gap(a);
+      })[0] as readonly [string, string];
+
+      const find = (lesson: LessonSessionV2, handle: string) =>
+        lesson.stars.find((s) => JSON.stringify(s.enu) === place.get(handle))?.handle as string;
+      // Halfway along the longest line, with no star inside the circle.
+      const onLine = (r: typeof scout) => r.point(longest.map((h) => find(r.lesson, h)));
+      const first = (await scout.go('step-1-find-helper', onLine(scout))).body as StepFeedbackV2;
+      expect(first.result).toBe('CORRECT');
+      expect(first).not.toHaveProperty('acceptedStarHandle');
+      expect(first.trace).toMatchObject({ mastered: false, nextWithoutHelp: true });
+
+      // The next lesson asks the same skill with nothing drawn; passing it masters the skill.
+      const again = await round('phase-2-banat-nash', night);
+      expect(again.lesson.currentStep?.support).toMatchObject({
+        scaffoldState: 'INDEPENDENT',
+        cueIds: [],
       });
-      const suhayl = fourWalk.frames.find((f) => f.frameId === 'frame-suhayl');
-      expect(suhayl?.motion?.kind).toBe('POLE_TURNING');
-      expect(suhayl?.instruction).toMatch(/is highest due south, about 3[34]° above the horizon/);
-      const april = (await realWalk('scenario-2026-04-15-night', 'phase-4-true-north'))
-        .body as WalkthroughV2;
-      const aprilCross = april.frames.find((f) => f.frameId === 'frame-shamarikh-south');
-      expect(aprilCross?.instruction).toContain('starts above the horizon');
+      expect(again.lesson.currentStep?.overlays).toEqual([]);
+      const passed = (await again.go('step-1-find-helper', onLine(again))).body as StepFeedbackV2;
+      expect(passed.trace).toMatchObject({ responseStatus: 'SCORED_CORRECT', mastered: true });
+      // Another learner's skill, and the next skill of this one, are not affected.
+      expect(passed.nextStep?.support.scaffoldState).toBe('FADING');
     },
     30_000,
   );
@@ -1076,6 +1253,8 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
           expect(walk.frames.length).toBeGreaterThan(1);
           for (const f of walk.frames) {
             expect(f.instruction).not.toMatch(/\{\w+\}/);
+            expect(f.instruction).not.toContain('?');
+            expect(f).not.toHaveProperty('predict');
             for (const h of f.focusHandles)
               expect(heights.get(h), `${night} ${f.frameId}`).toBeGreaterThan(0);
           }
@@ -1085,30 +1264,38 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
           if (phase.order === 2)
             expect(frames).toEqual([
               'frame-banat-nash-al-kubra',
+              'frame-front-stars',
               'frame-guide-to-jady',
               'frame-banat-turning',
-              'frame-al-jady',
             ]);
           if (phase.order === 3)
             expect(frames).toEqual([
               'frame-dhat-al-kursi',
               'frame-guide-to-jady',
               'frame-kursi-turning',
-              'frame-al-jady',
+              'frame-two-helpers',
             ]);
           if (phase.order === 4) {
-            // The backups turn with the sky, so each is shown on every night, up or not.
+            // The backups are shown at the hour they describe, so on every night, up or not.
             expect(frames).toEqual([
-              'frame-jady-again',
               'frame-true-north',
               'frame-four-directions',
-              'frame-nazm-east-west',
+              'frame-nazm',
+              'frame-nazm-east',
+              'frame-nazm-west',
+              'frame-nazm-moving',
               'frame-shamarikh-south',
+              'frame-shamarikh-moving',
               'frame-suhayl',
+              'frame-suhayl-moving',
             ]);
-            for (const f of walk.frames.slice(3)) {
-              expect(f.motion?.kind, `${night} ${f.frameId}`).toBe('POLE_TURNING');
-              expect(f.overlays.some((o) => o.kind === 'DAILY_PATH')).toBe(true);
+            for (const f of walk.frames.slice(2)) {
+              expect(f.startTurnRadians, `${night} ${f.frameId}`).toEqual(expect.any(Number));
+              if (f.frameId.endsWith('-moving')) {
+                expect(f.motion?.kind, `${night} ${f.frameId}`).toBe('FIGURE_ACROSS');
+                continue;
+              }
+              expect(f.motion, `${night} ${f.frameId}`).toBeNull();
             }
           }
           if (phase.order === 6) {
@@ -1119,7 +1306,9 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
             });
             expect(assessed.status).toBe(201);
             expect(assessed.body.routeTitle).toBe('The whole way');
-            expect(assessed.body.currentStep.prompt).toMatch(/Which northern helper/);
+            expect(assessed.body.currentStep.prompt).toMatch(
+              /^(Both helpers|Only one of the two helpers)/,
+            );
             expect(frames[0]).toBe(
               assessed.body.currentStep.knowledgeComponentId === 'KC-01'
                 ? 'frame-banat-nash-al-kubra'

@@ -70,11 +70,8 @@ function PhaseRingIcon({
 }
 
 /**
- * The phases of the learning path (docs/LEARNING_PATH.md), shown beside the sky in the
- * explorer and while learning. Each phase has a ring with one segment per skill it
- * assesses: not yet, finished, or mastered (no percentages). The list marks the current
- * phase, can be hidden (remembered on this device) and offers the next phase. Any phase can
- * be opened; it starts with its taught walkthrough.
+ * The phase list of the technical fixture, with every state in view for the browser tests.
+ * Learners see PhaseList instead.
  */
 export function LearningPathSidebar({
   phases,
@@ -108,7 +105,7 @@ export function LearningPathSidebar({
     });
   return (
     <nav
-      className={`learning-path${open ? '' : ' collapsed'}${compact ? ' compact' : ''}`}
+      className={`learning-path technical${open ? '' : ' collapsed'}${compact ? ' compact' : ''}`}
       aria-label="Learning path"
     >
       <button type="button" className="learning-path-toggle" aria-expanded={open} onClick={toggle}>
@@ -127,11 +124,13 @@ export function LearningPathSidebar({
                 <button
                   type="button"
                   className={`phase${current ? ' current' : ''}${ring.complete ? ' complete' : ''}`}
-                  disabled={busy}
+                  disabled={busy || !phase.scenarioIds.length}
                   title={phase.goal}
                   aria-current={current ? 'step' : undefined}
                   aria-label={`Phase ${phase.order}: ${phase.title}${current ? ' (current)' : ''}. ${skills}.`}
-                  onClick={() => onStartPhase(phase)}
+                  onClick={() => {
+                    onStartPhase(phase);
+                  }}
                 >
                   <PhaseRingIcon
                     segments={ring.segments}
@@ -177,7 +176,10 @@ export function LearningPathSidebar({
             Mastered
           </span>
           {!compact && (
-            <span className="legend-hint">One segment per skill, clockwise from the top.</span>
+            <span className="legend-hint">
+              Skills repeat across phases. A correct answer counts wherever that skill appears.
+              Mastery is tracked separately.
+            </span>
           )}
           {rings.note && <span className="legend-hint">{rings.note}</span>}
         </div>

@@ -1,8 +1,13 @@
 import type {
+  AccountActionV1,
+  AccountListV1,
   AccountUserV1,
   AnalyticsV1,
   ApiErrorV2,
+  CreateNightRequestV2,
   CreateWalkthroughRequestV2,
+  NightModeV2,
+  NightV2,
   ProgressV1,
   WalkthroughV2,
   CreateLessonRequestV2,
@@ -15,6 +20,8 @@ import type {
   StepFeedbackV2,
 } from '@ufuq/contracts';
 import { LESSON_CONTRACT_VERSION } from '@ufuq/contracts';
+
+import { inPlainLetters } from './ui/plain-letters.js';
 
 export class ApiError extends Error {
   constructor(
@@ -30,7 +37,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
-  const body = (await response.json().catch(() => null)) as unknown;
+  const raw = (await response.json().catch(() => null)) as unknown;
+  // The sky's own names and card texts already use the label spelling.
+  const body = path.startsWith('/api/v2/sky') ? raw : inPlainLetters(raw);
   if (!response.ok) throw new ApiError(response.status, body as ApiErrorV2 | null);
   return body as T;
 }
@@ -94,6 +103,18 @@ export function getSky(
   return call(`/api/v2/sky?${query.toString()}`);
 }
 
+/** The sky of a city now, or on a random dark night; its scenarioId opens skies and lessons. */
+export function createNight(choice: {
+  readonly datasetId: string;
+  readonly executionScope: LessonExecutionScope;
+  readonly placeId: string;
+  readonly when: NightModeV2;
+  readonly phaseId?: string;
+}): Promise<NightV2> {
+  const body: CreateNightRequestV2 = { contractVersion: LESSON_CONTRACT_VERSION, ...choice };
+  return call('/api/v2/nights', { method: 'POST', body: JSON.stringify(body) });
+}
+
 /** The taught walkthrough for a scenario's route (never scored; its own star handles). */
 export function createWalkthrough(
   datasetId: string,
@@ -140,6 +161,11 @@ export function getProgress(): Promise<ProgressV1> {
   return call('/api/v2/progress');
 }
 
+/** Deletes the signed-in learner's own answers, skill levels and finished phases. */
+export async function resetProgress(): Promise<void> {
+  await call('/api/v2/progress', { method: 'DELETE' });
+}
+
 /** Records completion of a completion-only orientation phase (no BKT update). */
 export function completePhase(
   phaseId: string,
@@ -153,4 +179,16 @@ export function completePhase(
 
 export function getAnalytics(): Promise<AnalyticsV1> {
   return call('/api/v2/admin/analytics');
+}
+
+export function getAccounts(): Promise<AccountListV1> {
+  return call('/api/v2/admin/accounts');
+}
+
+/** One sign-in action on another account; returns the list as it now is. */
+export function manageAccount(userId: number, action: AccountActionV1): Promise<AccountListV1> {
+  return call(`/api/v2/admin/accounts/${userId}`, {
+    method: 'POST',
+    body: JSON.stringify(action),
+  });
 }

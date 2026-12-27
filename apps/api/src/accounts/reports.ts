@@ -8,7 +8,12 @@ import {
   type ProgressV1,
   type SkillProgressV1,
 } from '@ufuq/contracts';
-import { classifyMasteryThreshold, type MasteryThresholdPolicy } from '@ufuq/tutoring-core';
+import {
+  classifyMasteryThreshold,
+  isSkillMastered,
+  type MasteryThresholdPolicy,
+  supportToIssue,
+} from '@ufuq/tutoring-core';
 
 import { type Pool, type RowDataPacket } from '../persistence/mysql.js';
 import { publicUser } from './account-service.js';
@@ -17,6 +22,14 @@ import type { UserRecord } from './account-store.js';
 const iso = (value: unknown) => (value instanceof Date ? value.toISOString() : null);
 
 export interface ReportContext {
+  readonly path?: {
+    readonly datasetId: string;
+    readonly phases: readonly {
+      readonly phaseId: string;
+      readonly routeIds: readonly string[];
+      readonly scenarioIds: readonly string[];
+    }[];
+  };
   /** The current learning configuration's payload hash and threshold. */
   readonly configurationSha256: string | null;
   readonly masteryThreshold: number | null;
@@ -35,6 +48,7 @@ export class MySqlReportStore implements ReportStore {
   async progress(user: UserRecord, context: ReportContext): Promise<ProgressV1> {
     const [skills] = await this.pool.query<RowDataPacket[]>(
       `SELECT s.kc_code, s.skill_name, m.current_probability, m.scaffold_state, m.last_updated,
+              m.mastery_json, m.history_json,
               (SELECT COUNT(*) FROM assessment_attempt a JOIN assessment_session x
                  ON x.session_id = a.session_id
                 WHERE x.user_id = ? AND a.skill_id = s.skill_id) AS attempts,
@@ -60,6 +74,24 @@ export class MySqlReportStore implements ReportStore {
       `SELECT phase_id FROM phase_completion WHERE user_id = ? ORDER BY completed_at`,
       [user.userId],
     );
+    const completedIds = new Set(completedPhases.map((row) => String(row.phase_id)));
+    // Legacy assessments recorded the issued route and sky before phase completion
+    // was persisted. Count only closed sessions with evidence and one unique phase.
+    if (context.path) {
+      const [closed] = await this.pool.query<RowDataPacket[]>(
+        `SELECT DISTINCT x.route_id,x.scenario_id FROM assessment_session x
+           WHERE x.user_id=? AND x.dataset_id=? AND x.end_time IS NOT NULL
+           AND EXISTS(SELECT 1 FROM assessment_attempt a WHERE a.session_id=x.session_id)`,
+        [user.userId, context.path.datasetId],
+      );
+      for (const row of closed) {
+        const matches = context.path.phases.filter(
+          (phase) =>
+            phase.routeIds.includes(row.route_id) && phase.scenarioIds.includes(row.scenario_id),
+        );
+        if (matches.length === 1 && matches[0]) completedIds.add(matches[0].phaseId);
+      }
+    }
     const [attempts] = await this.pool.query<RowDataPacket[]>(
       `SELECT a.attempt_timestamp, s.kc_code, a.step_id, a.response_status, a.hints_shown,
               a.scaffold_state, a.bkt_state_before, a.bkt_state_after, a.time_taken
@@ -85,6 +117,23 @@ export class MySqlReportStore implements ReportStore {
             Number(row.current_probability),
             context.masteryThresholdPolicy ?? null,
           ).status === 'MEETS_THRESHOLD',
+        mastered:
+          row.current_probability !== null &&
+          isSkillMastered(
+            Number(row.current_probability),
+            row.history_json,
+            context.masteryThresholdPolicy ?? null,
+          ),
+        nextWithoutHelp:
+          row.current_probability !== null &&
+          supportToIssue(
+            {
+              mastery: row.mastery_json,
+              history: row.history_json,
+              scaffoldState: row.scaffold_state ?? null,
+            },
+            context.masteryThresholdPolicy ?? null,
+          ) === 'INDEPENDENT',
         attempts: Number(row.attempts),
         correct: Number(row.correct),
         lastUpdated: iso(row.last_updated),
@@ -109,7 +158,7 @@ export class MySqlReportStore implements ReportStore {
             hintedCount === 0,
         };
       }),
-      completedPhaseIds: completedPhases.map((row) => String(row.phase_id)),
+      completedPhaseIds: [...completedIds],
       attempts: attempts.map((row) => ({
         time: iso(row.attempt_timestamp) as string,
         knowledgeComponentId: row.kc_code,
@@ -129,12 +178,10 @@ export class MySqlReportStore implements ReportStore {
       const [rows] = await this.pool.query<RowDataPacket[]>(sql, params);
       return Number(rows[0]?.n ?? 0);
     };
-    const threshold = context.masteryThreshold ?? 2; // no threshold: nobody counts as at it
     const [skills] = await this.pool.query<RowDataPacket[]>(
       `SELECT s.kc_code, s.skill_name,
               COUNT(m.mastery_id) AS learners,
               AVG(m.current_probability) AS mean_mastery,
-              COALESCE(SUM(m.current_probability >= ?), 0) AS at_threshold,
               (SELECT COUNT(*) FROM assessment_attempt a WHERE a.skill_id = s.skill_id) AS attempts,
               (SELECT COUNT(*) FROM assessment_attempt a
                 WHERE a.skill_id = s.skill_id AND a.is_correct) AS correct
@@ -142,8 +189,25 @@ export class MySqlReportStore implements ReportStore {
          LEFT JOIN bkt_mastery_state m
            ON m.skill_id = s.skill_id AND m.configuration_sha256 = ?
         GROUP BY s.skill_id ORDER BY s.skill_id`,
-      [threshold, context.configurationSha256 ?? ''],
+      [context.configurationSha256 ?? ''],
     );
+    // Mastered means the same here as on the learner's own page (IMP-032).
+    const [states] = await this.pool.query<RowDataPacket[]>(
+      `SELECT s.kc_code, m.current_probability, m.history_json
+         FROM bkt_mastery_state m JOIN cognitive_skill s ON s.skill_id = m.skill_id
+        WHERE m.configuration_sha256 = ?`,
+      [context.configurationSha256 ?? ''],
+    );
+    const masteredBy = (kc: string) =>
+      states.filter(
+        (row) =>
+          row.kc_code === kc &&
+          isSkillMastered(
+            Number(row.current_probability),
+            row.history_json,
+            context.masteryThresholdPolicy ?? null,
+          ),
+      ).length;
     const [days] = await this.pool.query<RowDataPacket[]>(
       `SELECT DATE_FORMAT(attempt_timestamp, '%Y-%m-%d') AS day, COUNT(*) AS attempts
          FROM assessment_attempt
@@ -172,7 +236,7 @@ export class MySqlReportStore implements ReportStore {
         name: row.skill_name,
         learners: Number(row.learners),
         meanMastery: row.mean_mastery === null ? null : Number(row.mean_mastery),
-        learnersAtThreshold: Number(row.at_threshold),
+        learnersMastered: masteredBy(row.kc_code),
         attempts: Number(row.attempts),
         correct: Number(row.correct),
       })),

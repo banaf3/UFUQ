@@ -12,6 +12,8 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import {
   ACCOUNT_CONTRACT_VERSION,
+  type AccountActionV1,
+  type AccountListV1,
   type AccountRoleV1,
   type AccountUserV1,
   type LoginRequestV1,
@@ -101,6 +103,18 @@ export class AccountService {
       );
       throw new AccountError(401, 'INVALID_CREDENTIALS', 'The email or password is incorrect.');
     }
+    if (user.blockedAt) {
+      await this.store.log(
+        user.userId,
+        'LOGIN_BLOCKED',
+        'Sign-in refused: the account is blocked.',
+      );
+      throw new AccountError(
+        403,
+        'ACCOUNT_BLOCKED',
+        'This account is blocked. Ask an administrator to open it again.',
+      );
+    }
     if (user.failedLoginCount > 0 || user.lockedUntil)
       await this.store.setLoginFailures(user.userId, 0, null);
     await this.store.log(user.userId, 'LOGIN_SUCCESS', 'Signed in.');
@@ -126,7 +140,8 @@ export class AccountService {
       await this.store.deleteSession(tokenHash(token));
       return null;
     }
-    return this.store.findById(session.userId);
+    const user = await this.store.findById(session.userId);
+    return user?.blockedAt ? null : user;
   }
 
   async logout(token: string | undefined): Promise<void> {
@@ -134,6 +149,51 @@ export class AccountService {
     const user = await this.userForToken(token);
     await this.store.deleteSession(tokenHash(token));
     if (user) await this.store.log(user.userId, 'LOGOUT', 'Signed out.');
+  }
+
+  /** Every account for administrators: who can sign in, never what they answered. */
+  async listAccounts(): Promise<AccountListV1> {
+    const now = this.now();
+    return {
+      contractVersion: ACCOUNT_CONTRACT_VERSION,
+      accounts: (await this.store.list()).map(({ user, lastSignIn }) => ({
+        userId: user.userId,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.blockedAt
+          ? 'BLOCKED'
+          : user.lockedUntil && user.lockedUntil > now
+            ? 'LOCKED'
+            : 'ACTIVE',
+        createdAt: user.createdDate.toISOString(),
+        lastSignIn: lastSignIn?.toISOString() ?? null,
+      })),
+    };
+  }
+
+  /**
+   * One sign-in action by an administrator on another account. It is always logged under the
+   * administrator, and never touches answers or mastery (report UC-105 rule).
+   */
+  async manageAccount(admin: UserRecord, userId: number, request: AccountActionV1) {
+    const user = await this.store.findById(userId);
+    if (!user) throw new AccountError(404, 'UNKNOWN_ACCOUNT', 'That account does not exist.');
+    if (user.userId === admin.userId)
+      throw new AccountError(409, 'OWN_ACCOUNT', 'You cannot change your own account here.');
+    if (request.action === 'BLOCK') await this.store.setBlocked(userId, this.now());
+    if (request.action === 'UNBLOCK') await this.store.setBlocked(userId, null);
+    if (request.action === 'SET_PASSWORD')
+      await this.store.setPassword(userId, await hashPassword(request.password));
+    if (request.action === 'UNLOCK' || request.action === 'SET_PASSWORD')
+      await this.store.setLoginFailures(userId, 0, null);
+    if (
+      request.action === 'BLOCK' ||
+      request.action === 'SIGN_OUT' ||
+      request.action === 'SET_PASSWORD'
+    )
+      await this.store.deleteSessions(userId);
+    await this.store.log(admin.userId, `ADMIN_${request.action}`, `On account ${userId}.`);
   }
 
   log(userId: number | null, eventType: string, description: string) {

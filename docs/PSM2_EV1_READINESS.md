@@ -208,6 +208,6 @@ http://127.0.0.1:4173; the real sky is the default.
 6. **UC-104:** My progress: mastery per skill (20 % → 58 % → 87 % → 97 %), the support
    level, and each answer with mastery before and after.
 7. **UC-105:** sign in as an administrator (`admin1@ufuq.test`, password `1234567`) →
-   Analytics: totals, per-skill mastery, answers per day, the system log (read-only).
+   System analysis: totals, per-skill mastery, answers per day, the system log (read-only).
 8. **Evidence:** `npm run test:integration` (real MySQL), `npm run test:reference` (BKT
    and Qibla oracles), and the e2e suite.

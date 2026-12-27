@@ -39,11 +39,34 @@ export type PointedLocationScore =
       readonly separationRadians: number | null;
     };
 
+type Direction = readonly [number, number, number];
+const dot = (a: Direction, b: Direction) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Direction, b: Direction): Direction => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+/** Angle from a direction to the nearest point of the short great-circle arc between two others. */
+export function separationFromArc(point: Direction, from: Direction, to: Direction): number {
+  const angle = (a: Direction, b: Direction) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b));
+  const ends = Math.min(angle(point, from), angle(point, to));
+  const normal = cross(from, to);
+  const size = Math.hypot(...normal);
+  // The nearest point of the whole circle lies on the arc only between its two ends.
+  const between = dot(cross(normal, from), point) > 0 && dot(cross(to, normal), point) > 0;
+  if (size < 1e-12 || !between) return ends;
+  return Math.abs(Math.asin(Math.max(-1, Math.min(1, dot(point, normal) / size))));
+}
+
 /**
  * "Put the circle on it": the learner navigates the sky and places the view centre. The
  * answer is correct when the pointed direction is within the circle's angular radius of
  * the nearest accepted star. The radius is the circle the learner sees (the server derives
  * it from the reported field of view), so zooming in asks for more precision.
+ *
+ * A figure is found on its lines as well as on its stars: with `lines`, the circle may
+ * also touch any of those great-circle segments.
  *
  * Directions are unit east-north-up vectors. A non-finite or non-unit answer is incorrect.
  */
@@ -51,6 +74,7 @@ export function scorePointedLocation(
   pointed: readonly [number, number, number],
   accepted: ReadonlyMap<string, readonly [number, number, number]>,
   toleranceRadians: number,
+  lines: readonly (readonly [Direction, Direction])[] = [],
 ): PointedLocationScore {
   if (!Number.isFinite(toleranceRadians) || toleranceRadians < 0 || toleranceRadians > Math.PI)
     throw new RangeError('A pointing tolerance must be finite and in [0, pi] radians.');
@@ -72,6 +96,9 @@ export function scorePointedLocation(
       }
     }
   }
+  if (separationRadians !== null)
+    for (const [from, to] of lines)
+      separationRadians = Math.min(separationRadians, separationFromArc(pointed, from, to));
   if (nearestStarId !== null && separationRadians !== null && separationRadians <= toleranceRadians)
     return { result: 'CORRECT', nearestStarId, separationRadians };
   return { result: 'INCORRECT', nearestStarId, separationRadians };

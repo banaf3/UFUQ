@@ -43,7 +43,7 @@ ScientificProfileV1 lessons still fail closed, and the review preview runs them.
 |---|---|---|
 | P(L0), P(T), P(G), P(S) | 0.20, 0.10, 0.20, 0.10 | Table 3-14 |
 | Mastery threshold | 0.85, equal to or greater than | §2.5.4 |
-| Model update | every scored attempt, correct or incorrect | §2.5.4 steps 1-8 |
+| Model update | the first try at each question, correct or incorrect (every scored attempt until IMP-033) | §2.5.4 steps 1-8 |
 | Independent confirmation | 2 consecutive correct answers without support | Table 2-5, last row: repeated unaided correct answers (read as two) |
 | Initial support | lines only (FADING) | storyboard figure 3-6: a low initial mastery keeps hints on, shown as figure lines without names |
 
@@ -95,15 +95,9 @@ of one attempt (each decision uses the latest answer, as Table 2-5 does).
 
 ## Smooth camera moves and tracing
 
-`apps/web/src/sky/fly-to.ts` follows van Wijk and Nuij, "Smooth and efficient zooming and
-panning" (IEEE InfoVis 2003), the method of d3's `interpolateZoom`:
-
-- the camera zooms out on a long move and back in on arrival;
-- the pan distance is the angle between the view centres, along the great circle;
-- ρ = √2, the paper's recommended trade-off and d3's default;
-- the duration is proportional to the path length (0.7 to 4 s);
-- easing is cubic in-out;
-- any user drag or zoom ends a flight.
+Since IMP-031 the camera makes one plain turn at an even speed (`apps/web/src/sky/steady-pan.ts`),
+or the new view fades in when the sky shows another moment or lies far away. The earlier
+van Wijk and Nuij flights zoomed out and in again and were removed at the owner's request.
 
 Lines are drawn progressively once the camera arrives (`SkyLine.drawFrom`/`drawMs`).
 Earlier figures stay drawn in a dimmer blue, so the trace from figure to figure stays
@@ -239,3 +233,11 @@ compass ring in the Qibla step shows the facing bearing only.
 Lessons are now ordered in six phases with a mastery ring each; see `LEARNING_PATH.md` and
 IMP-026. The original two routes remain as phase 6 (the whole way) and as the default
 when a request names no phase.
+
+## Update 2026-12-27 (IMP-033): evidence, Qibla lines and administrators
+
+- Retries are stored but no longer update mastery, and an answer can also update the earlier
+  skill it builds on, in the same transaction.
+- The Qibla step shows four unnamed lines instead of N, E, S and W.
+- Administrators have only accounts and system analysis. They can block an account, end its
+  sessions and set a new password, but take no lessons.

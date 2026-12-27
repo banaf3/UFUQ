@@ -1,9 +1,9 @@
 {
   "curationType": "UFUQ_LEARNING_CONFIGURATION_CURATION",
   "schemaVersion": 1,
-  "note": "Learning configuration for ScientificProfileV1 lessons, taken from the founding report on the owner's instruction of 2026-11-15 ('as the report stated'): the provisional parameters of Table 3-14, the 0.85 threshold of section 2.5.4 (equal to or greater than), an update after every assessment attempt (section 2.5.4 steps 1-8) and the adaptive responses of Table 2-5. Where the report leaves a choice open, the implementer's reading is marked in each policy's 'basis' and in docs/IMPLEMENTATION_DECISIONS.md (IMP-014). Nothing here is approved: the artifact stays REVIEW_REQUIRED, so strict ScientificProfileV1 lessons fail closed until a named reviewer records approval (BKT-001..BKT-005), and the review preview runs it.",
+  "note": "Learning configuration for ScientificProfileV1 lessons, taken from the founding report on the owner's instruction of 2026-11-15 ('as the report stated'): the provisional parameters of Table 3-14, the 0.85 threshold of section 2.5.4 (equal to or greater than), an update after every assessment question, on its first try (section 2.5.4 steps 1-8; owner request of 2026-12-27, IMP-033: a retry after feedback, or after the answer was shown, is recorded and is not new evidence) and the adaptive responses of Table 2-5. Where the report leaves a choice open, the implementer's reading is marked in each policy's 'basis' and in docs/IMPLEMENTATION_DECISIONS.md (IMP-014). Nothing here is approved: the artifact stays REVIEW_REQUIRED, so strict ScientificProfileV1 lessons fail closed until a named reviewer records approval (BKT-001..BKT-005), and the review preview runs it.",
   "configuration": {
-    "configurationVersion": "3",
+    "configurationVersion": "4",
     "configurationScope": "SCIENTIFIC_PROFILE_V1",
     "knowledgeComponents": [
       {
@@ -50,8 +50,8 @@
       "requiredConsecutiveIndependentCorrect": 2
     },
     "observationPolicy": {
-      "policyId": "report-update-every-attempt",
-      "policyVersion": "1",
+      "policyId": "report-update-every-question",
+      "policyVersion": "2",
       "status": "REVIEW_REQUIRED",
       "rules": [
         {
@@ -79,10 +79,18 @@
           "reasonCode": "NO_BINARY_EVIDENCE"
         },
         {
+          "ruleId": "retry-after-feedback",
+          "when": {
+            "attemptKinds": ["RETRY_AFTER_FEEDBACK", "RETRY_AFTER_REVEAL"]
+          },
+          "decision": "NO_MODEL_UPDATE",
+          "reasonCode": "RETRY_NOT_INDEPENDENT_EVIDENCE"
+        },
+        {
           "ruleId": "report-every-scored-attempt",
           "when": {},
           "decision": "OBSERVATION_FROM_SCORE",
-          "reasonCode": "REPORT_UPDATE_AFTER_EVERY_ATTEMPT"
+          "reasonCode": "REPORT_UPDATE_AFTER_EVERY_QUESTION"
         }
       ]
     },
@@ -169,7 +177,7 @@
     "cueConfiguration": {
       "kind": "ADAPTIVE",
       "configurationId": "report-storyboard-cues",
-      "configurationVersion": "2",
+      "configurationVersion": "3",
       "status": "REVIEW_REQUIRED",
       "cues": {
         "KC-01": {
@@ -193,7 +201,7 @@
           "INDEPENDENT": []
         },
         "KC-05": {
-          "GUIDED": ["FIGURE_LINES", "CARDINAL_MARKS", "QIBLA_BEARING_TEXT"],
+          "GUIDED": ["FIGURE_LINES", "QIBLA_BEARING_TEXT"],
           "FADING": ["FIGURE_LINES", "QIBLA_BEARING_TEXT"],
           "INDEPENDENT": []
         }

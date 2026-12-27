@@ -159,6 +159,10 @@ decision record, not a fabricated probability change for every accepted submissi
 BKT-001 must define invalid, no-response, timeout, abandonment, feedback-revealed
 retry, and duplicate behavior as well as assisted correctness.
 
+Current reading, pending BKT-001 review (IMP-033): a retry is `NO_MODEL_UPDATE`. An accepted
+first try may also carry one prerequisite update, which is an observation on a second skill
+without a transition, stored in the same transaction with its own prior and next revision.
+
 ## Assisted and independent evidence
 
 The report baseline updates BKT on correct/incorrect attempts. DEV-006 proposes that guided/fading correctness not count identically as independent evidence. BKT-001 must select and approve one reproducible policy, for example:

@@ -1,8 +1,11 @@
 /**
- * Sky explorer, the first page (report UC-102 and storyboard): the whole naked-eye sky
- * for a scenario or a chosen instant, navigated with the mouse, touch or keyboard. A
- * lesson starts only from the top bar.
+ * Sky explorer, the first page (report UC-102 and storyboard): the whole naked-eye sky of a
+ * city, now or on a random night, navigated with the mouse, touch or keyboard. The learning
+ * path stands beside it and starts the lessons. The technical fixture has no cities; it
+ * keeps plain controls for the browser tests.
  */
+import { Dices, Minus, Plus, SlidersHorizontal, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ToggleGroup } from 'radix-ui';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -17,12 +20,13 @@ import type {
   DatasetSummaryV2,
   LearningPhaseV2,
   LessonExecutionScope,
-  SkyFigureV2,
-  SkyReferenceV2,
+  NightV2,
   SkyViewV2,
 } from '@ufuq/contracts';
 
-import { ApiError, getSky, listDatasets } from '../api.js';
+import { ApiError, createNight, getSky, listDatasets } from '../api.js';
+import { PhaseList, PhaseRail } from '../lesson/PhaseList.js';
+import { journeyCount, nextUp } from '../lesson/learning-path.js';
 import {
   altAz,
   meanDirection,
@@ -33,15 +37,24 @@ import {
 } from '../sky/projection.js';
 import { LearningPathSidebar, type PhaseRingData } from '../lesson/LearningPathSidebar.js';
 import { SkyCanvas, type SkyCanvasHandle } from '../sky/SkyCanvas.js';
+import { applyTurn, poleAxis, type SkyTurn, turnMatrix } from '../sky/sky-turn.js';
+import { AboutDialog } from '../ui/AboutDialog.js';
+import { PopPanel, SidePanel } from '../ui/Panel.js';
+import { usePhone } from '../ui/use-phone.js';
+import { FigureCard, StarCard } from './cards.js';
+import { plainStarName } from './star-words.js';
+import { PlacePicker } from './PlacePicker.js';
+import { LayerButtons } from './LayerButtons.js';
+import { localTime, type SkyChoice, skyTurnSince, validSkyChoice } from './sky-choice.js';
+import { StarSearch } from './StarSearch.js';
 import {
   FIGURE_LABEL_ID,
-  type FigureDetails,
   figureDetails,
   findOptions as buildFindOptions,
   frameDirections,
+  foldName,
   matchFind,
   STAR_LABEL_ID,
-  type StarDetails,
   skyLayers,
   skyStars,
   starDetails,
@@ -55,7 +68,7 @@ const SCOPE_PREFERENCE: readonly LessonExecutionScope[] = [
   'SYNTHETIC_TECHNICAL_FIXTURE',
 ];
 const SCOPE_BADGE: Record<LessonExecutionScope, string> = {
-  SCIENTIFIC_PROFILE_V1: 'ScientificProfileV1',
+  SCIENTIFIC_PROFILE_V1: 'Reviewed data only',
   REVIEW_PREVIEW: '',
   SYNTHETIC_TECHNICAL_FIXTURE: 'Synthetic fixture: not the real sky',
 };
@@ -77,6 +90,7 @@ interface CardStep {
   readonly view: ViewState;
 }
 
+/** The dataset shown. Datasets with cities take their sky from the SkyChoice instead. */
 interface Selection {
   readonly datasetId: string;
   readonly scope: LessonExecutionScope;
@@ -84,9 +98,12 @@ interface Selection {
   readonly customUtc: string;
 }
 
+/** How often a live sky is moved on to the present moment. */
+const LIVE_STEP_MS = 20_000;
+
 /** A 404 without a JSON body means the running API predates this web build. */
 const STALE_API_MESSAGE =
-  'The running API server is older than this web app (it has no sky endpoint). Stop the preview (Ctrl+C in its terminal) and start it again with npm run preview:review.';
+  'This page needs a newer UFUQ server. Restart the server, then reload the page.';
 
 const describeError = (caught: unknown) => {
   if (caught instanceof ApiError && caught.status === 404 && caught.body === null) {
@@ -100,17 +117,13 @@ const describeError = (caught: unknown) => {
 /** "YYYY-MM-DDTHH:mm" (datetime-local, read as UTC) to canonical whole-second UTC. */
 const canonicalUtc = (value: string) => `${value}:00Z`;
 
-/**
- * A star without an Arabic name: its IAU name, else its Hipparcos number, else its
- * magnitude. Route stars carry UFUQ ids (ufuq-star-NNN) that mean nothing to a reader.
- */
-function plainStarName(sky: SkyViewV2, index: number): string {
-  const modern = sky.modernNames.find((name) => name.starIndex === index);
-  if (modern) return modern.name;
-  const id = sky.stars.ids[index] ?? '';
-  if (id.startsWith('hip-')) return id.replace('hip-', 'HIP ');
-  const magnitude = sky.stars.visualMagnitudes[index];
-  return magnitude === undefined ? 'Star' : `Star of magnitude ${magnitude.toFixed(1)}`;
+const PHASES_HIDDEN_KEY = 'ufuq.phases.hidden';
+function rememberedPhasesHidden(): boolean {
+  try {
+    return window.localStorage.getItem(PHASES_HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 export function ExplorerPage({
@@ -119,7 +132,12 @@ export function ExplorerPage({
   accountSlot,
   onRequireSignIn,
   learningPath,
+  skyChoice,
+  onSkyChoice,
 }: {
+  /** The city and moment chosen, kept by the app because the lessons use it too. */
+  readonly skyChoice: SkyChoice | null;
+  readonly onSkyChoice: (choice: SkyChoice) => void;
   readonly learnerId: string | null;
   /** Opens the lesson for a scenario: the walkthrough first, then the assessment. */
   readonly onStartLesson: (choice: {
@@ -153,20 +171,64 @@ export function ExplorerPage({
   const [showLines, setShowLines] = useState(true);
   const [showNames, setShowNames] = useState(true);
   const [showGround, setShowGround] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
+  const [pathOpen, setPathOpen] = useState(false);
+  const [phasesHidden, setPhasesHidden] = useState(rememberedPhasesHidden);
+  const hidePhases = (hidden: boolean) => {
+    setPhasesHidden(hidden);
+    try {
+      window.localStorage.setItem(PHASES_HIDDEN_KEY, hidden ? '1' : '');
+    } catch {
+      // The choice still applies to this page.
+    }
+  };
+  /** The phase whose circle was pressed in the collapsed path. */
+  const [openPhase, setOpenPhase] = useState<string | undefined>();
+  const phone = usePhone();
+  /** The night behind the sky shown, for a dataset with cities. */
+  const [night, setNight] = useState<NightV2 | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [projection, setProjection] = useState<ProjectionId>(INITIAL_VIEW.projection);
+  /** The technical fixture's readout. Learners see no numbers, so moving redraws no page. */
   const [view, setView] = useState<ViewState>(INITIAL_VIEW);
   const [picked, setPicked] = useState<number | null>(null);
   const [pickedFigure, setPickedFigure] = useState<string | null>(null);
   /** The cards behind the current one, for Back (cleared by any other selection). */
   const [cardHistory, setCardHistory] = useState<readonly CardStep[]>([]);
+  const [searching, setSearching] = useState(false);
   const [findText, setFindText] = useState('');
   const [starting, setStarting] = useState(false);
   const canvas = useRef<SkyCanvasHandle>(null);
+  const firstChoice = useRef(skyChoice);
+  const shownChoice = useRef<SkyChoice | null>(null);
+
+  /** The sky of a city: this moment, or a random night. */
+  const loadNight = useCallback(
+    async (datasetId: string, scope: LessonExecutionScope, choice: SkyChoice) => {
+      const { placeId, when } = choice;
+      const chosen = await createNight({ datasetId, executionScope: scope, placeId, when });
+      return { chosen, view: await getSky(datasetId, scope, { scenarioId: chosen.scenarioId }) };
+    },
+    [],
+  );
+  const showNight = useCallback(
+    ({ chosen, view: result }: { chosen: NightV2; view: SkyViewV2 }) => {
+      setNight(chosen);
+      setNow(Date.now());
+      setSky(result);
+      setPicked(null);
+      setPickedFigure(null);
+      setCardHistory([]);
+      setNotice(null);
+    },
+    [],
+  );
 
   const load = useCallback(async (next: Selection) => {
     setLoading(true);
     setError(null);
     try {
+      setNight(null);
       const result = await getSky(
         next.datasetId,
         next.scope,
@@ -199,7 +261,22 @@ export function ExplorerPage({
           for (const scope of SCOPE_PREFERENCE.filter((s) => dataset.executionScopes.includes(s))) {
             const scenario = dataset.scenarios[0];
             if (!scenario) continue;
+            const choice = validSkyChoice(firstChoice.current, dataset.places);
             try {
+              if (choice) {
+                const loaded = await loadNight(dataset.datasetId, scope, choice);
+                if (cancelled) return;
+                shownChoice.current = choice;
+                onSkyChoice(choice);
+                showNight(loaded);
+                setSelection({
+                  datasetId: dataset.datasetId,
+                  scope,
+                  scenarioId: scenario.scenarioId,
+                  customUtc: '',
+                });
+                return;
+              }
               const result = await getSky(dataset.datasetId, scope, {
                 scenarioId: scenario.scenarioId,
               });
@@ -233,7 +310,60 @@ export function ExplorerPage({
     return () => {
       cancelled = true;
     };
+    // The first load runs once; later choices are loaded below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const dataset = datasets.find((d) => d.datasetId === selection?.datasetId);
+  const places = dataset?.places ?? [];
+  const place = places.find((p) => p.placeId === skyChoice?.placeId);
+  // Another city, or live or random chosen: load that sky.
+  useEffect(() => {
+    if (!selection || !skyChoice || !place || shownChoice.current === skyChoice) return undefined;
+    let cancelled = false;
+    shownChoice.current = skyChoice;
+    setLoading(true);
+    setError(null);
+    loadNight(selection.datasetId, selection.scope, skyChoice)
+      .then((loaded) => {
+        if (!cancelled) showNight(loaded);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) setError(describeError(caught));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selection, skyChoice, place, loadNight, showNight]);
+
+  // A live sky follows the clock: it is turned a little every few seconds, which is exact
+  // for stars and needs no new calculation.
+  const live = night?.when === 'LIVE';
+  useEffect(() => {
+    if (!live) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), LIVE_STEP_MS);
+    return () => window.clearInterval(timer);
+  }, [live]);
+  const liveTurn = live && night ? skyTurnSince(night.utc, now) : 0;
+  const latitude = place?.latitudeDegrees;
+  const turn = useMemo<SkyTurn | null>(
+    () =>
+      latitude === undefined || !night
+        ? null
+        : {
+            axis: poleAxis(latitude),
+            radiansPerSecond: 0,
+            startKey: `${night.scenarioId}:${liveTurn}`,
+            startRadians: liveTurn,
+          },
+    [latitude, night, liveTurn],
+  );
+  /** Where a star is now in a live sky. */
+  const placeNow = (enu: Vec3): Vec3 =>
+    turn && liveTurn ? applyTurn(turnMatrix(turn.axis, liveTurn), enu) : enu;
 
   const stars = useMemo(() => (sky ? skyStars(sky) : []), [sky]);
   const layers = useMemo(
@@ -243,7 +373,6 @@ export function ExplorerPage({
         : { lines: [], labels: [] },
     [sky, stars, showLines, showNames, pickedFigure],
   );
-  const dataset = datasets.find((d) => d.datasetId === selection?.datasetId);
   const details = sky && picked !== null ? starDetails(sky, picked) : null;
   const figureCard = sky && pickedFigure !== null ? figureDetails(sky, pickedFigure) : null;
   // A pick on the sky or a search starts a new trail of cards.
@@ -264,14 +393,14 @@ export function ExplorerPage({
 
   /** Turns the view to the directions; below the horizon (ground shown) it says so. */
   const lookAt = (directions: readonly Vec3[], label: string, fov: number) => {
-    const centre = meanDirection(directions);
+    const centre = meanDirection(directions.map(placeNow));
     if (!centre) return;
     const { altitude, azimuth } = altAz(centre);
     const hidden = showGround && altitude < 0;
     canvas.current?.setView({ altitude: hidden ? 15 * DEG : altitude, azimuth, fov });
     setNotice(
       hidden
-        ? `${label} is below the horizon now (towards azimuth ${Math.round(azimuth / DEG)}°). Turn the ground off or choose another time to see it.`
+        ? `${label} is below the horizon at this moment. Hide the ground to see it, or try a random night.`
         : null,
     );
   };
@@ -286,8 +415,11 @@ export function ExplorerPage({
         : pickedFigure !== null
           ? { kind: 'figure', figureId: pickedFigure }
           : null;
-    if (current)
-      setCardHistory((steps) => [...steps, { target: current, view: handle.getTarget() }]);
+    if (current) {
+      // Capture before lookAt moves the controller. React may run the updater later.
+      const before = handle.getTarget();
+      setCardHistory((steps) => [...steps, { target: current, view: before }]);
+    }
     show(target);
     const figure =
       target.kind === 'figure'
@@ -328,12 +460,25 @@ export function ExplorerPage({
 
   const findOptions = useMemo(() => (sky ? buildFindOptions(sky) : []), [sky]);
 
-  const find = () => {
-    const option = matchFind(findOptions, findText);
+  const matches = useMemo(() => {
+    if (!searching) return [];
+    const query = foldName(findText, true);
+    if (!query) return findOptions;
+    return findOptions.filter((option) => foldName(option.label, true).includes(query));
+  }, [searching, findOptions, findText]);
+  const find = (
+    option = matchFind(findOptions, findText) ?? (findText.trim() ? matches[0] : undefined),
+  ) => {
     if (!option || !sky) return;
+    setSearching(false);
+    setFindText(option.label);
     const members = option.indices.map((i) => stars[i]?.enu).filter((d) => d !== undefined);
     if (members.length === 0) return;
-    lookAt(members, option.label, Math.min(view.fov, 70 * DEG));
+    lookAt(
+      members,
+      option.label,
+      Math.min((canvas.current?.getView() ?? INITIAL_VIEW).fov, 70 * DEG),
+    );
     if (option.figureId) pickFigure(option.figureId);
     else if (option.indices.length === 1) pickStar(option.indices[0] ?? null);
   };
@@ -360,7 +505,7 @@ export function ExplorerPage({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = Math.max(view.fov / 30, 0.2 * DEG);
+    const step = Math.max((canvas.current?.getView() ?? INITIAL_VIEW).fov / 30, 0.2 * DEG);
     const actions: Record<string, () => void> = {
       ArrowLeft: () => canvas.current?.panBy(-step, 0),
       ArrowRight: () => canvas.current?.panBy(step, 0),
@@ -383,8 +528,152 @@ export function ExplorerPage({
       : null;
   const facing = (((view.azimuth / DEG) % 360) + 360) % 360;
 
+  const technical = selection?.scope === 'SYNTHETIC_TECHNICAL_FIXTURE';
+  const dataPicker = selection && (
+    <label className="field">
+      <span>Data</span>
+      <select
+        value={`${selection.datasetId}|${selection.scope}`}
+        onChange={(event) => {
+          const [datasetId, scope] = event.target.value.split('|') as [
+            string,
+            LessonExecutionScope,
+          ];
+          const next = datasets.find((d) => d.datasetId === datasetId);
+          const scenario = next?.scenarios[0];
+          if (!scenario) return;
+          void load({
+            datasetId,
+            scope,
+            scenarioId: scenario.scenarioId,
+            customUtc: scenario.utc.slice(0, 16),
+          });
+        }}
+      >
+        {datasets.flatMap((d) =>
+          d.executionScopes.map((scope) => (
+            <option key={`${d.datasetId}|${scope}`} value={`${d.datasetId}|${scope}`}>
+              {SCOPE_BADGE[scope] ? `${d.title} · ${SCOPE_BADGE[scope]}` : d.title}
+            </option>
+          )),
+        )}
+      </select>
+    </label>
+  );
+  const shownTime =
+    night && place
+      ? live
+        ? localTime(new Date(now), place.timeZone)
+        : localTime(new Date(night.utc), place.timeZone)
+      : null;
+  const upNext = learningPath
+    ? nextUp(dataset?.learningPath ?? [], learningPath.rings.completedPhaseIds)
+    : null;
+  const startPhase = (phase: LearningPhaseV2) => {
+    if (!selection) return;
+    setPathOpen(false);
+    learningPath?.onStartPhase({
+      datasetId: selection.datasetId,
+      scope: selection.scope,
+      phase,
+    });
+  };
+  const phaseList = learningPath && dataset && selection && (
+    <>
+      <PhaseList
+        phases={dataset.learningPath}
+        busy={learningPath.busy}
+        rings={{ ...learningPath.rings, labels: dataset.skillLabels }}
+        openPhaseId={openPhase}
+        onStartPhase={startPhase}
+      />
+      <footer className="phase-foot">
+        <p>{journeyCount(dataset.learningPath, learningPath.rings.completedPhaseIds)}</p>
+        {learningPath.rings.note && <p>{learningPath.rings.note}</p>}
+        {sky && <AboutDialog attributions={sky.provenance.attributions} />}
+      </footer>
+    </>
+  );
+  const projectionPicker = (
+    <label className="field">
+      <span>{technical ? 'Projection' : 'Map shape'}</span>
+      <select
+        value={projection}
+        onChange={(event) => {
+          const next = event.target.value as ProjectionId;
+          setProjection(next);
+          canvas.current?.setView({
+            projection: next,
+            fov: Math.min(
+              (canvas.current?.getView() ?? INITIAL_VIEW).fov,
+              PROJECTIONS[next].maxFov,
+            ),
+          });
+        }}
+      >
+        {Object.values(PROJECTIONS).map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const layerButtons = (
+    <LayerButtons
+      lines={{ on: showLines, onToggle: () => setShowLines((v) => !v) }}
+      names={{ on: showNames, onToggle: () => setShowNames((v) => !v) }}
+      ground={{ on: showGround, onToggle: () => setShowGround((v) => !v) }}
+    />
+  );
+  const beside = !technical && !phone && !!phaseList;
+  const layout = !beside ? '' : phasesHidden ? ' with-rail' : ' with-phases';
+
   return (
-    <div className="explorer">
+    <div className={`explorer${technical ? ' technical' : ''}${layout}`}>
+      {beside && (
+        <nav
+          className={phasesHidden ? 'phase-column rail' : 'phase-column'}
+          aria-label="Learning path"
+        >
+          {phasesHidden ? (
+            <PhaseRail
+              phases={dataset.learningPath}
+              rings={{ ...learningPath.rings, labels: dataset.skillLabels }}
+              onOpen={(phaseId) => {
+                setOpenPhase(phaseId);
+                hidePhases(false);
+              }}
+            />
+          ) : (
+            <div className="phase-scroll">
+              <h1 className="wordmark">UFUQ</h1>
+              <p className="wordmark-line">Find north and the Qibla by the stars</p>
+              {phaseList}
+            </div>
+          )}
+          <button
+            type="button"
+            className="phase-collapse"
+            aria-expanded={!phasesHidden}
+            aria-label={phasesHidden ? 'Show the phases' : 'Hide the phases'}
+            title={phasesHidden ? 'Show the phases' : 'Hide the phases'}
+            onClick={() => {
+              setOpenPhase(undefined);
+              hidePhases(!phasesHidden);
+            }}
+          >
+            {phasesHidden ? (
+              <PanelLeftOpen aria-hidden="true" />
+            ) : (
+              <>
+                <PanelLeftClose aria-hidden="true" />
+                Hide the phases
+              </>
+            )}
+          </button>
+        </nav>
+      )}
       <div
         className="sky-stage"
         tabIndex={0}
@@ -401,221 +690,236 @@ export function ExplorerPage({
             showGround={showGround}
             showCardinals
             highlighted={highlighted}
+            turn={turn}
             onPick={pickStar}
             onPickLabel={pickLabel}
-            onViewChange={setView}
-            ariaLabel={`Night sky over ${sky.observer.label} at ${sky.utc}: ${sky.stars.count} stars.`}
+            {...(technical ? { onViewChange: setView } : {})}
+            ariaLabel={`Night sky over ${place?.name ?? sky.observer.label} at ${shownTime ?? sky.utc}.`}
           />
         )}
       </div>
 
-      <header className="top-bar" role="banner">
-        <span className="brand">UFUQ</span>
-        {sky && (
-          <span className="chip" title="Observer">
-            ⌖ {sky.observer.label}
-          </span>
-        )}
-        {selection && (
-          <>
-            <label className="field">
-              <span>Data</span>
-              <select
-                value={`${selection.datasetId}|${selection.scope}`}
-                onChange={(event) => {
-                  const [datasetId, scope] = event.target.value.split('|') as [
-                    string,
-                    LessonExecutionScope,
-                  ];
-                  const next = datasets.find((d) => d.datasetId === datasetId);
-                  const scenario = next?.scenarios[0];
-                  if (!scenario) return;
-                  void load({
-                    datasetId,
-                    scope,
-                    scenarioId: scenario.scenarioId,
-                    customUtc: scenario.utc.slice(0, 16),
-                  });
-                }}
-              >
-                {datasets.flatMap((d) =>
-                  d.executionScopes.map((scope) => (
-                    <option key={`${d.datasetId}|${scope}`} value={`${d.datasetId}|${scope}`}>
-                      {SCOPE_BADGE[scope] ? `${d.title} · ${SCOPE_BADGE[scope]}` : d.title}
+      {technical || !selection || !skyChoice || !place ? (
+        <header className="top-bar" role="banner">
+          <span className="brand">UFUQ</span>
+          {technical && selection && (
+            <>
+              <span className="chip" title="Observer">
+                {sky?.observer.label}
+              </span>
+              {dataPicker}
+              <label className="field">
+                <span>Scenario</span>
+                <select
+                  value={selection.scenarioId}
+                  onChange={(event) => {
+                    const scenarioId = event.target.value;
+                    if (scenarioId === CUSTOM) setSelection({ ...selection, scenarioId });
+                    else void load({ ...selection, scenarioId });
+                  }}
+                >
+                  {dataset?.scenarios.map((s) => (
+                    <option key={s.scenarioId} value={s.scenarioId}>
+                      {s.label}
                     </option>
-                  )),
-                )}
-              </select>
-            </label>
-            <label className="field">
-              <span>Scenario</span>
-              <select
-                value={selection.scenarioId}
-                onChange={(event) => {
-                  const scenarioId = event.target.value;
-                  if (scenarioId === CUSTOM) setSelection({ ...selection, scenarioId });
-                  else void load({ ...selection, scenarioId });
-                }}
-              >
-                {dataset?.scenarios.map((s) => (
-                  <option key={s.scenarioId} value={s.scenarioId}>
-                    {s.label}
-                  </option>
-                ))}
-                <option value={CUSTOM}>Custom date and time (UTC)…</option>
-              </select>
-            </label>
-            {selection.scenarioId === CUSTOM && (
+                  ))}
+                  <option value={CUSTOM}>Custom date and time (UTC)…</option>
+                </select>
+              </label>
+              {selection.scenarioId === CUSTOM && (
+                <form
+                  className="field"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void load(selection);
+                  }}
+                >
+                  <span>UTC</span>
+                  <input
+                    type="datetime-local"
+                    aria-label="Date and time (UTC)"
+                    value={selection.customUtc}
+                    min={dataset?.supportedDomain?.earliest.slice(0, 16)}
+                    max={dataset?.supportedDomain?.latest.slice(0, 16)}
+                    onChange={(event) =>
+                      setSelection({ ...selection, customUtc: event.target.value })
+                    }
+                  />
+                  <button type="submit">Show</button>
+                </form>
+              )}
               <form
-                className="field"
+                className="field find"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setSearching(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setSearching(false);
+                }}
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void load(selection);
+                  find();
                 }}
               >
-                <span>UTC</span>
                 <input
-                  type="datetime-local"
-                  aria-label="Date and time (UTC)"
-                  value={selection.customUtc}
-                  min={dataset?.supportedDomain?.earliest.slice(0, 16)}
-                  max={dataset?.supportedDomain?.latest.slice(0, 16)}
-                  onChange={(event) =>
-                    setSelection({ ...selection, customUtc: event.target.value })
-                  }
+                  autoComplete="off"
+                  onFocus={() => setSearching(true)}
+                  onClick={() => setSearching(true)}
+                  placeholder="Find a star or figure"
+                  aria-label="Find a star or figure"
+                  value={findText}
+                  onChange={(event) => {
+                    setFindText(event.target.value);
+                    setSearching(true);
+                  }}
                 />
-                <button type="submit">Show</button>
+                {searching && (
+                  <div className="matches">
+                    {!matches.length && (
+                      <p role="status">No matches. Try another spelling or an Arabic name.</p>
+                    )}
+                    {matches.map((option) => (
+                      <button
+                        type="button"
+                        key={option.label}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => find(option)}
+                      >
+                        <bdi>{option.label}</bdi>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </form>
-            )}
-            <form
-              className="field find"
-              onSubmit={(event) => {
-                event.preventDefault();
-                find();
+              <span className="spacer" />
+              <span className={`badge badge-${selection.scope.toLowerCase()}`}>
+                {SCOPE_BADGE[selection.scope]}
+              </span>
+              {accountSlot}
+              <button
+                type="button"
+                className="primary"
+                disabled={!!lessonBlocked || starting}
+                title={lessonBlocked ?? 'Start the guided lesson for this scenario'}
+                onClick={() => void startLesson()}
+              >
+                {starting ? 'Preparing…' : 'Start lesson'}
+              </button>
+            </>
+          )}
+        </header>
+      ) : (
+        <header className="sky-bar" role="banner">
+          <div className="sky-place">
+            <PlacePicker
+              places={places}
+              placeId={place.placeId}
+              onChoose={(placeId) => onSkyChoice({ ...skyChoice, placeId })}
+            />
+            <p className="sky-time" aria-live="polite">
+              {loading ? 'Drawing the sky…' : shownTime}
+            </p>
+          </div>
+          <div className="sky-when">
+            <ToggleGroup.Root
+              type="single"
+              className="segments"
+              aria-label="Which sky to show"
+              value={skyChoice.when}
+              onValueChange={(when) => {
+                if (when === 'LIVE' || when === 'RANDOM')
+                  onSkyChoice({ ...skyChoice, when, roll: skyChoice.roll + 1 });
               }}
             >
-              <input
-                list="sky-find"
-                placeholder="Find a star or figure (Arabic or transliteration)"
-                aria-label="Find a star or figure"
-                value={findText}
-                onChange={(event) => setFindText(event.target.value)}
-              />
-              <datalist id="sky-find">
-                {findOptions.map((option) => (
-                  <option key={`${option.label}-${option.indices[0]}`} value={option.label} />
-                ))}
-              </datalist>
-            </form>
-          </>
-        )}
-        <span className="spacer" />
-        {selection && SCOPE_BADGE[selection.scope] && (
-          <span className={`badge badge-${selection.scope.toLowerCase()}`}>
-            {SCOPE_BADGE[selection.scope]}
-          </span>
-        )}
-        {accountSlot}
-        <button
-          type="button"
-          className="primary"
-          disabled={!selection || !!lessonBlocked || starting}
-          title={
-            lessonBlocked ??
-            (learnerId ? 'Start the guided lesson for this scenario' : 'Sign in to start a lesson')
-          }
-          onClick={() => void startLesson()}
-        >
-          {starting ? 'Preparing…' : 'Start lesson'}
-        </button>
-      </header>
+              <ToggleGroup.Item value="LIVE">Live now</ToggleGroup.Item>
+              <ToggleGroup.Item value="RANDOM">Random night</ToggleGroup.Item>
+            </ToggleGroup.Root>
+            {skyChoice.when === 'RANDOM' && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Another random night"
+                title="Another random night"
+                disabled={loading}
+                onClick={() => onSkyChoice({ ...skyChoice, roll: skyChoice.roll + 1 })}
+              >
+                <Dices aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="sky-tools">
+            <StarSearch options={findOptions} onFind={find} />
+            {accountSlot}
+          </div>
+        </header>
+      )}
 
-      {learningPath && dataset && selection && (
+      {technical && learningPath && dataset && selection && (
         <LearningPathSidebar
+          key={selection.scope}
           phases={dataset.learningPath}
           currentPhaseId={learningPath.currentPhaseId}
           busy={learningPath.busy || starting}
           rings={{ ...learningPath.rings, labels: dataset.skillLabels }}
-          onStartPhase={(phase) =>
-            learnerId
-              ? learningPath.onStartPhase({
-                  datasetId: selection.datasetId,
-                  scope: selection.scope,
-                  phase,
-                })
-              : onRequireSignIn?.()
-          }
+          onStartPhase={startPhase}
         />
       )}
 
-      <div className="toggle-group" role="group" aria-label="Sky layers">
-        <button
-          type="button"
-          className="ghost"
-          aria-pressed={showLines}
-          onClick={() => setShowLines((v) => !v)}
-        >
-          <span aria-hidden="true">✶</span> Lines
-        </button>
-        <button
-          type="button"
-          className="ghost"
-          aria-pressed={showNames}
-          onClick={() => setShowNames((v) => !v)}
-        >
-          <span aria-hidden="true">Aa</span> Names
-        </button>
-        <button
-          type="button"
-          className="ghost"
-          aria-pressed={showGround}
-          onClick={() => setShowGround((v) => !v)}
-        >
-          <span aria-hidden="true">▁</span> Ground
-        </button>
-      </div>
+      {layerButtons}
 
       <div className="view-controls" role="group" aria-label="View">
-        <label className="field">
-          <span>Projection</span>
-          <select
-            value={projection}
-            onChange={(event) => {
-              const next = event.target.value as ProjectionId;
-              setProjection(next);
-              canvas.current?.setView({
-                projection: next,
-                fov: Math.min(view.fov, PROJECTIONS[next].maxFov),
-              });
-            }}
+        {technical ? (
+          projectionPicker
+        ) : (
+          <PopPanel
+            open={viewOpen}
+            onOpenChange={setViewOpen}
+            title="Map view"
+            align="end"
+            trigger={
+              <button type="button" className="icon-button" aria-label="Map view">
+                <SlidersHorizontal aria-hidden="true" />
+              </button>
+            }
           >
-            {Object.values(PROJECTIONS).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            <div className="view-options">
+              {projectionPicker}
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  canvas.current?.setView(INITIAL_VIEW);
+                  setProjection(INITIAL_VIEW.projection);
+                  setViewOpen(false);
+                }}
+              >
+                Face north again
+              </button>
+            </div>
+          </PopPanel>
+        )}
         <button
           type="button"
-          className="ghost"
-          aria-label="Zoom out"
-          onClick={() => canvas.current?.zoomBy(1.25)}
-        >
-          −
-        </button>
-        <button
-          type="button"
-          className="ghost"
+          className="icon-button"
           aria-label="Zoom in"
           onClick={() => canvas.current?.zoomBy(0.8)}
         >
-          +
+          <Plus aria-hidden="true" />
         </button>
-        <span className="readout" aria-live="off">
-          Az {facing.toFixed(0)}° · Alt {(view.altitude / DEG).toFixed(0)}° · FOV{' '}
-          {(view.fov / DEG).toFixed(0)}°
-        </span>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Zoom out"
+          onClick={() => canvas.current?.zoomBy(1.25)}
+        >
+          <Minus aria-hidden="true" />
+        </button>
+        {technical && (
+          <span className="readout" aria-live="off">
+            Az {facing.toFixed(0)}° · Alt {(view.altitude / DEG).toFixed(0)}° · FOV{' '}
+            {(view.fov / DEG).toFixed(0)}°
+          </span>
+        )}
       </div>
 
       {details && sky && (
@@ -640,291 +944,67 @@ export function ExplorerPage({
         />
       )}
 
-      <footer className="sky-notice" role="note">
-        {loading && <span className="loading">Computing the sky…</span>}
-        {error && (
-          <span className="error" role="alert">
-            {error}
-          </span>
-        )}
-        {notice && !error && <span>{notice}</span>}
-        {sky && (
-          <details>
-            <summary>
-              {sky.utc} · {sky.stars.count} stars ·{' '}
-              {sky.provenance.profileId.replace(/ReviewPreview$/, '')}
-            </summary>
-            <ul>
-              {sky.provenance.notices.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-              <li>
-                Positions: geometric (no refraction or atmospheric dimming); background stars use
-                the display-only policy {sky.provenance.displayPolicyId}.
-              </li>
-              {selection?.scope === 'SYNTHETIC_TECHNICAL_FIXTURE' &&
-                sky.provenance.artifacts.map((a) => (
+      {!technical && phone && phaseList && dataset && (
+        <nav className="phase-dock" aria-label="Learning path">
+          <SidePanel
+            open={pathOpen}
+            onOpenChange={setPathOpen}
+            title="Your path to the Qibla"
+            trigger={
+              <button type="button" className="dock-path">
+                <strong>{upNext ? upNext.title : 'All phases finished'}</strong>
+                <span>
+                  {upNext
+                    ? `Phase ${upNext.order} of ${dataset.learningPath.length}. See all phases`
+                    : 'Choose one to do again'}
+                </span>
+              </button>
+            }
+          >
+            {phaseList}
+          </SidePanel>
+          {upNext && (
+            <button
+              type="button"
+              className="primary"
+              disabled={learningPath?.busy}
+              onClick={() => startPhase(upNext)}
+            >
+              Start
+            </button>
+          )}
+        </nav>
+      )}
+
+      {(error || notice || (!technical && night?.note) || technical) && (
+        <footer className="sky-notice" role="note">
+          {technical && loading && <span className="loading">Computing the sky…</span>}
+          {error ? (
+            <span className="error" role="alert">
+              {error}
+            </span>
+          ) : (
+            (notice ?? (!technical && night?.note)) && <span>{notice ?? night?.note}</span>
+          )}
+          {technical && sky && (
+            <details>
+              <summary>
+                {sky.utc} · {sky.stars.count} stars
+              </summary>
+              <ul>
+                {[...sky.provenance.notices, ...sky.provenance.attributions].map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+                {sky.provenance.artifacts.map((a) => (
                   <li key={a.artifactId}>
                     {a.artifactId}: {a.approvalState}
                   </li>
                 ))}
-              {sky.provenance.attributions.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </footer>
-    </div>
-  );
-}
-
-/** The card title: the name in English letters first, the Arabic script under it. */
-function NameTitle({
-  arabic,
-  transliteration,
-}: {
-  readonly arabic: string;
-  readonly transliteration: string;
-}) {
-  return (
-    <hgroup className="name-title">
-      <h2>{transliteration}</h2>
-      <p lang="ar" dir="rtl">
-        {arabic}
-      </p>
-    </hgroup>
-  );
-}
-
-/** A name in English letters, then its Arabic script. */
-function Name({
-  arabic,
-  transliteration,
-}: {
-  readonly arabic: string;
-  readonly transliteration: string | null;
-}) {
-  return (
-    <>
-      {transliteration && <span className="transliteration">{transliteration}</span>}
-      {transliteration && ' '}
-      <span lang="ar" dir="rtl" className="arabic">
-        {arabic}
-      </span>
-    </>
-  );
-}
-
-function AlternativeNames({
-  names,
-}: {
-  readonly names: readonly { readonly arabic: string; readonly transliteration: string | null }[];
-}) {
-  if (names.length === 0) return null;
-  return (
-    <p className="alt-names">
-      Also called{' '}
-      {names.map((name, i) => (
-        <span key={name.arabic}>
-          {i > 0 && ' · '}
-          <Name arabic={name.arabic} transliteration={name.transliteration} />
-        </span>
-      ))}
-    </p>
-  );
-}
-
-function FigureLink({
-  figure,
-  onFigure,
-}: {
-  readonly figure: SkyFigureV2;
-  readonly onFigure: (figureId: string) => void;
-}) {
-  return (
-    <button type="button" className="link" onClick={() => onFigure(figure.figureId)}>
-      <Name arabic={figure.arabic} transliteration={figure.transliteration} />
-    </button>
-  );
-}
-
-/** The works a card draws on, listed only here and shown when the reader opens them. */
-function References({ items }: { readonly items: readonly SkyReferenceV2[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className="references" aria-label="References">
-      <details>
-        <summary>References ({items.length})</summary>
-        <ul>
-          {items.map((item) => (
-            <li key={item.title}>
-              {item.title}
-              {item.detail && `, ${item.detail}`}
-            </li>
-          ))}
-        </ul>
-      </details>
-    </section>
-  );
-}
-
-/** Close, and Back to the previous card when the reader came from one. */
-function CardButtons({
-  onClose,
-  onBack,
-}: {
-  readonly onClose: () => void;
-  readonly onBack: (() => void) | null;
-}) {
-  return (
-    <>
-      {onBack && (
-        <button type="button" className="back" aria-label="Back" onClick={onBack}>
-          ← Back
-        </button>
-      )}
-      <button type="button" className="close" aria-label="Close" onClick={onClose}>
-        ×
-      </button>
-    </>
-  );
-}
-
-/** Star card: the name and what the sources tell of it, then the modern origin. */
-function StarCard({
-  details,
-  onClose,
-  onBack,
-  onFigure,
-}: {
-  readonly details: StarDetails;
-  readonly onClose: () => void;
-  readonly onBack: (() => void) | null;
-  readonly onFigure: (figureId: string) => void;
-}) {
-  const { arabic, modern } = details;
-  return (
-    <aside className="info-card" aria-label="Selected star">
-      <CardButtons onClose={onClose} onBack={onBack} />
-      {arabic ? (
-        <NameTitle arabic={arabic.arabic} transliteration={arabic.transliteration} />
-      ) : (
-        <h2>{modern?.name ?? (details.hip ? `HIP ${details.hip}` : details.id)}</h2>
-      )}
-      {arabic && (
-        <section className="tradition" aria-label="Arabic tradition">
-          <AlternativeNames names={arabic.alternativeNames} />
-          {arabic.about && <p className="about">{arabic.about}</p>}
-        </section>
-      )}
-      {details.figures.length > 0 && (
-        <section className="figures">
-          <h3>Part of</h3>
-          <ul>
-            {details.figures.map((figure) => (
-              <li key={figure.figureId}>
-                <FigureLink figure={figure} onFigure={onFigure} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {modern && (
-        <section className="origin" aria-label="Modern name">
-          <h3>Modern name</h3>
-          <details className="etymology">
-            <summary>
-              <strong>{modern.name}</strong> ({modern.language} origin)
-            </summary>
-            <p>{modern.origin}</p>
-          </details>
-        </section>
-      )}
-      <dl>
-        {details.hip && (
-          <>
-            <dt>Catalogue</dt>
-            <dd>HIP {details.hip}</dd>
-          </>
-        )}
-        <dt>Brightness (magnitude)</dt>
-        <dd>{details.magnitude?.toFixed(2)}</dd>
-      </dl>
-      <References
-        items={[
-          ...(arabic?.references ?? []),
-          ...(modern ? [{ title: 'IAU Working Group on Star Names (CC BY)', detail: null }] : []),
-        ].filter((item, i, all) => all.findIndex((other) => other.title === item.title) === i)}
-      />
-    </aside>
-  );
-}
-
-/** Figure card: names, what the sources tell of it, its larger and smaller figures, its stars. */
-function FigureCard({
-  details,
-  sky,
-  onClose,
-  onBack,
-  onFigure,
-  onStar,
-}: {
-  readonly details: FigureDetails;
-  readonly sky: SkyViewV2 | null;
-  readonly onClose: () => void;
-  readonly onBack: (() => void) | null;
-  readonly onFigure: (figureId: string) => void;
-  readonly onStar: (index: number) => void;
-}) {
-  const { figure, parent, children, members } = details;
-  return (
-    <aside className="info-card" aria-label="Selected figure">
-      <CardButtons onClose={onClose} onBack={onBack} />
-      <NameTitle arabic={figure.arabic} transliteration={figure.transliteration} />
-      <section className="tradition" aria-label="Arabic tradition">
-        <AlternativeNames names={figure.alternativeNames} />
-        {figure.about && <p className="about">{figure.about}</p>}
-      </section>
-      {(parent || children.length > 0) && (
-        <section className="figures">
-          {parent && (
-            <>
-              <h3>Part of</h3>
-              <FigureLink figure={parent} onFigure={onFigure} />
-            </>
-          )}
-          {children.length > 0 && (
-            <>
-              <h3>Contains</h3>
-              <ul>
-                {children.map((child) => (
-                  <li key={child.figureId}>
-                    <FigureLink figure={child} onFigure={onFigure} />
-                  </li>
-                ))}
               </ul>
-            </>
+            </details>
           )}
-        </section>
+        </footer>
       )}
-      <section className="figures">
-        <h3>Stars ({members.length})</h3>
-        <ul className="members">
-          {members.map(({ index, name }) => (
-            <li key={index}>
-              <button type="button" className="link" onClick={() => onStar(index)}>
-                {name ? (
-                  <Name arabic={name.arabic} transliteration={name.transliteration} />
-                ) : sky ? (
-                  plainStarName(sky, index)
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <References items={figure.references} />
-    </aside>
+    </div>
   );
 }

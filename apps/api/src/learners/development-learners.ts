@@ -91,8 +91,15 @@ export class DevelopmentLearnerRegistry implements LearnerStore {
     if (!learner || !current) return Promise.resolve('STALE_MASTERY_REVISION');
     if (current[knowledgeComponentId].mastery.masteryRevision !== expectedRevision)
       return Promise.resolve('STALE_MASTERY_REVISION');
+    const basis = attempt.prerequisite;
+    if (
+      basis &&
+      current[basis.knowledgeComponentId].mastery.masteryRevision !== basis.revisionBefore
+    )
+      return Promise.resolve('STALE_MASTERY_REVISION');
     learner.chains.set(chainKey, nextState);
     learner.attempts.push(attempt);
+    if (attempt.completedPhaseId) learner.completedPhases.add(attempt.completedPhaseId);
     return Promise.resolve('COMMITTED');
   }
 
@@ -126,5 +133,18 @@ export class DevelopmentLearnerRegistry implements LearnerStore {
 
   completedPhases(learnerId: string): Promise<readonly string[]> {
     return Promise.resolve([...(this.learners.get(learnerId)?.completedPhases ?? [])]);
+  }
+
+  reset(learnerId: string): Promise<void> {
+    const learner = this.learners.get(learnerId);
+    if (learner) {
+      learner.chains.clear();
+      learner.attempts.length = 0;
+      learner.lastScenarioByDataset.clear();
+      learner.completedPhases.clear();
+      for (const [lessonId, session] of this.sessions)
+        if (session.learnerId === learnerId) this.sessions.delete(lessonId);
+    }
+    return Promise.resolve();
   }
 }

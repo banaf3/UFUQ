@@ -1,12 +1,36 @@
 # Session handoff
 
 Read this first. Keep it short and current: replace, do not append history (history
-belongs in `docs/STATUS.md` and Git). Updated 2026-11-30.
+belongs in `docs/STATUS.md` and Git). Updated 2026-12-27.
 
 ## Current phase
 
+**Phase 5, teaching and interface revision (IMP-029 to IMP-033, owner requests 2026-12-27).**
+Branch `feature/cities-live-teaching`, merged into `main` on 2026-12-28.
+- 27 cities; the sky is live or a random night; no date picker.
+- Lesson texts use arms, halves and shares of the sky, never degrees or hand widths. The ground is see-through
+  while teaching, taught figures are lit, and answers are shown in the sky.
+- The following phase is always one press away. New path, lesson screens and top bar for desktop
+  and phone. Developer details appear only on the synthetic fixture.
+- Second round (IMP-031): stars only turn westward, steady camera pans or a short fade,
+  lines drawn with the stars on the graphics card, city-specific facts name the city,
+  Lines/Names/Ground buttons, a plain collapsible phase list, and Reset progress.
+- Third round (IMP-032): a skill is mastered only after a correct first try without help, and
+  the next question on a skill comes without help. Phases are circles that collapse to a
+  narrow column. A figure's lines count as the figure. Al-Naẓm, the cross and Suhayl move
+  after their still steps. Heights are shares of the sky, and Qibla steps name the city.
+- Fourth round (IMP-033): only the first try at a question changes a skill; an answer also
+  moves the earlier skill it builds on when the lesson did not ask for it; four unnamed lines
+  in the Qibla question; administrators see only accounts and system analysis. The learning
+  configuration is version 4, so skill estimates start again. Database migration 3.
+- The report's mastery rule must be updated for IMP-032 and IMP-033, and UC-101 and UC-105 for the administrator. Its Chapter 4 describes the earlier system in several sections (4.4.1 to 4.4.3,
+  4.4.11, 4.5.2, 4.6.1, 4.8, 4.9 and UC-104) and must be updated before Chapter 5.
+- Still open: Arabic, cultural and educational review of the new texts, and a trial with
+  real beginners. Older notes below that mention camera flights, step marks, turning backups, the date
+  picker or the left sidebar describe the state before this revision.
+
 **Phase 5 learning path, accurate guides, turning figures and phase skill rings
-(2026-11-30, IMP-026), branch `feat/phase-skill-rings-turn-speed`.** Six phases at UMPSA Pekan keep the five report skills.
+(IMP-026 through IMP-028).** Six phases at UMPSA Pekan keep the five report skills.
 [Learning path](LEARNING_PATH.md)
 - Every guide is one straight line from bright stars of this sky culture, checked on the
   Hipparcos rows. Banāt Naʿsh: Merak → Dubhe, 5.3 gaps, 1.9° from al-Jady. Dhāt al-Kursī:
@@ -18,11 +42,14 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-11-30.
   hide at heights where they would mislead. [Turning figures](LEARNING_PATH.md#turning-figures-and-nightly-paths)
 - Phase 4 adds backups for a learner facing the wrong way: al-Naẓm → due east or west
   (1.2–4.2°), the cross of al-Shamārīkh → south (1.4–7.6°), and Suhayl.
-- The phase list stays beside every walkthrough and lesson (it can be hidden), marks the
-  current phase and offers the next one. Each phase has a ring with one segment per
-  assessed skill: not yet, finished or mastered (server decision), no percentages.
+- The path stays on the left. Sign in on the MySQL review preview to save
+  progress. Only assessments ask questions. Checks mark completed phases,
+  rings track shared skills. Review the first unmastered skill after a full pass.
+  Review the accepted answer before advancing. A correct answer and mastery
+  are separate. Next, review the six phases with beginner tasks and check the
+  transfer of the tracing cues to other skies.
   [Phase rings](LEARNING_PATH.md#phase-rings)
-- Turning steps have Pause, Back to tonight and a Slow / Normal / Fast speed choice.
+- Turning steps have Pause, Restart the sky and a Slow / Normal / Fast speed choice.
 - All real content remains `REVIEW_REQUIRED` in review preview.
 
 **Phase 4 (2026-11-15) is implemented, pending review.** Later the same day the owner asked

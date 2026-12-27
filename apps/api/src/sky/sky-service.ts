@@ -9,6 +9,7 @@ import {
   type ExecutionScope,
   evaluateProfile,
   type GeometricHorizontalDirection,
+  TEACHING_SKY_POLICY_V1,
 } from '@ufuq/astronomy-core';
 import {
   SKY_CONTRACT_VERSION,
@@ -27,7 +28,9 @@ import {
   contentAccepted,
   type DatasetRegistration,
   LessonError,
+  nightFor,
 } from '../lesson/lesson-service.js';
+import { evaluateNight, isNightId, type TeachingNight } from '../lesson/teaching-night.js';
 
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
@@ -181,6 +184,23 @@ export function computeSky(
   };
 }
 
+/** A live or random night over one of the dataset's cities (IMP-029). */
+function computeNight(
+  registration: DatasetRegistration,
+  scope: ExecutionScope,
+  night: TeachingNight,
+): ComputedSky {
+  const sky = evaluateNight(registration.dataset, scope, night);
+  if (!sky.ok) throw new LessonError(422, sky.outcome, sky.detail, sky.outcome);
+  return {
+    utc: night.utc,
+    profileId: TEACHING_SKY_POLICY_V1.policyId,
+    routeDirections: sky.directions,
+    background: sky.display,
+    omittedStarCount: sky.omittedStarCount,
+  };
+}
+
 export class SkyService {
   private readonly cache = new Map<string, SkyViewV2>();
   private readonly maxEntries = 24;
@@ -203,7 +223,12 @@ export class SkyService {
     const content = data.content.value;
     let utc = request.utc;
     let scenarioId: string | null = null;
-    if (request.scenarioId !== undefined) {
+    let night: TeachingNight | null = null;
+    if (request.scenarioId !== undefined && isNightId(request.scenarioId)) {
+      night = nightFor(registration, scope, request.scenarioId);
+      utc = night.utc;
+      scenarioId = night.nightId;
+    } else if (request.scenarioId !== undefined) {
       const scenario = content?.scenarios.find((s) => s.scenarioId === request.scenarioId);
       if (!scenario)
         throw new LessonError(404, 'UNKNOWN_SCENARIO', `Unknown scenario ${request.scenarioId}.`);
@@ -218,15 +243,17 @@ export class SkyService {
       utc = scenario.utc;
       scenarioId = scenario.scenarioId;
     }
-    const observer = data.observer.value;
-    if (!observer) {
+    const preset = data.observer.value;
+    if (!night && !preset) {
       throw new LessonError(422, 'REQUIRED_ARTIFACT_UNAVAILABLE', 'Observer preset unavailable.');
     }
     const key = `${request.datasetId}|${scope}|${utc}|${scenarioId ?? ''}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
 
-    const sky = computeSky(registration, scope, utc as string, observer.presetId);
+    const sky = night
+      ? computeNight(registration, scope, night)
+      : computeSky(registration, scope, utc as string, preset?.presetId ?? '');
     const ids: string[] = [];
     const enu: number[] = [];
     const visualMagnitudes: number[] = [];
@@ -262,116 +289,24 @@ export class SkyService {
       return route === undefined ? indexOf.get(`hip-${hip}`) : indexOf.get(route);
     };
 
-    // The Arabic (anwāʾ) culture: the only sky culture the explorer teaches.
-    let culture: SkyCultureV2 | null = null;
-    let arabicNames: SkyArabicNameV2[] = [];
-    const arabic = data.arabicSky.value;
-    if (arabic && artifactAccepted(data.arabicSky, scope)) {
-      // Guidance figures: those a cited navigation relationship starts or ends at.
-      const guidance = new Set(
-        arabic.relationships.flatMap((relation) =>
-          [relation.from, relation.to].flatMap((end) =>
-            end.kind === 'FIGURE' && end.id ? [end.id] : [],
-          ),
-        ),
-      );
-      const targetHip = arabic.guidanceTarget?.hip ?? null;
-      culture = {
-        cultureId: arabic.cultureId,
-        title: arabic.title,
-        layer: arabic.layer,
-        reviewState: data.arabicSky.approvalState,
-        attribution: ARABIC_SKY_ATTRIBUTION,
-        lineRule: LINE_CREDIT,
-        figures: arabic.figures.map((figure) => ({
-          figureId: figure.figureId,
-          parentId: figure.parentId,
-          arabic: figure.arabic,
-          transliteration: figure.transliteration,
-          alternativeNames: figure.alternativeNames.map((name) => ({
-            arabic: name.arabic,
-            transliteration: name.transliteration,
-          })),
-          style: figure.style,
-          lineSource: figure.lineSource ?? 'COMPILATION',
-          segments: figure.segments.flatMap(([from, to]) => {
-            const a = indexForHip(from);
-            const b = indexForHip(to);
-            return a === undefined || b === undefined ? [] : [[a, b] as const];
-          }),
-          memberIndices: figure.members
-            .map(indexForHip)
-            .filter((index): index is number => index !== undefined),
-          evidence: figure.evidence as SkyEvidenceV2,
-          guidance: guidance.has(figure.figureId),
-          about: figure.about,
-          references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
-          notes: figure.notes.map(cited),
-          conflicts: figure.conflicts.map(cited),
-          sources: sourceList([...figure.membershipCitations, ...figure.attestation]),
-        })),
-      };
-      arabicNames = arabic.stars.flatMap((star) => {
-        const index = indexForHip(star.hip);
-        return index === undefined
-          ? []
-          : [
-              {
-                starIndex: index,
-                arabic: star.arabic,
-                transliteration: star.transliteration,
-                alternativeNames: star.alternativeNames.map((name) => ({
-                  arabic: name.arabic,
-                  transliteration: name.transliteration,
-                })),
-                labelOnSky: star.labelOnSky,
-                guidanceTarget: star.hip === targetHip,
-                evidence: star.evidence as SkyEvidenceV2,
-                about: star.about,
-                references: references(
-                  star.aboutSources,
-                  star.compilationEntry !== 'SYNTHETIC' &&
-                    !star.aboutSources.some((source) => source.sourceId === COMPILATION),
-                ),
-                notes: star.notes.map(cited),
-                conflicts: star.conflicts.map(cited),
-                sources: sourceList(star.attestation),
-              },
-            ];
-      });
-    }
-    // Modern IAU WGSN names: origin information for a picked star, never sky labels.
-    const modern = data.skyCulture.value;
-    let modernNames: SkyModernNameV2[] = [];
-    if (modern && artifactAccepted(data.skyCulture, scope)) {
-      modernNames = modern.starNames.flatMap((entry) => {
-        const index = indexForHip(entry.hip);
-        return index === undefined
-          ? []
-          : [
-              {
-                starIndex: index,
-                name: entry.name,
-                designation: entry.designation,
-                language: entry.language,
-                arabicScript: entry.arabicScriptFromEtymology,
-                origin: entry.origin,
-              },
-            ];
-      });
-    }
-
+    const { culture, arabicNames, modernNames } = bindSkyCulture(data, scope, indexForHip);
     const view: SkyViewV2 = {
       contractVersion: SKY_CONTRACT_VERSION,
       datasetId: request.datasetId,
       executionScope: scope,
       utc: sky.utc,
       scenarioId,
-      observer: {
-        label: observer.displayLabel,
-        latitudeDegrees: observer.geodeticLatitudeDegrees,
-        longitudeDegrees: observer.geodeticLongitudeDegrees,
-      },
+      observer: night
+        ? {
+            label: night.place.name,
+            latitudeDegrees: night.place.latitudeDegrees,
+            longitudeDegrees: night.place.longitudeDegrees,
+          }
+        : {
+            label: preset?.displayLabel ?? '',
+            latitudeDegrees: preset?.geodeticLatitudeDegrees ?? 0,
+            longitudeDegrees: preset?.geodeticLongitudeDegrees ?? 0,
+          },
       stars: { count: ids.length, ids, enu, visualMagnitudes, colorIndices },
       culture,
       arabicNames,
@@ -409,4 +344,112 @@ export class SkyService {
     this.cache.set(key, view);
     return view;
   }
+}
+
+/** Shared presentation metadata. No calculation or scenario approval. */
+export function bindSkyCulture(
+  data: DatasetRegistration['dataset'],
+  scope: ExecutionScope,
+  indexForHip: (hip: number) => number | undefined,
+) {
+  // The Arabic (anwāʾ) culture: the only sky culture the explorer teaches.
+  let culture: SkyCultureV2 | null = null;
+  let arabicNames: SkyArabicNameV2[] = [];
+  const arabic = data.arabicSky.value;
+  if (arabic && artifactAccepted(data.arabicSky, scope)) {
+    // Guidance figures: those a cited navigation relationship starts or ends at.
+    const guidance = new Set(
+      arabic.relationships.flatMap((relation) =>
+        [relation.from, relation.to].flatMap((end) =>
+          end.kind === 'FIGURE' && end.id ? [end.id] : [],
+        ),
+      ),
+    );
+    const targetHip = arabic.guidanceTarget?.hip ?? null;
+    culture = {
+      cultureId: arabic.cultureId,
+      title: arabic.title,
+      layer: arabic.layer,
+      reviewState: data.arabicSky.approvalState,
+      attribution: ARABIC_SKY_ATTRIBUTION,
+      lineRule: LINE_CREDIT,
+      figures: arabic.figures.map((figure) => ({
+        figureId: figure.figureId,
+        parentId: figure.parentId,
+        arabic: figure.arabic,
+        transliteration: figure.transliteration,
+        alternativeNames: figure.alternativeNames.map((name) => ({
+          arabic: name.arabic,
+          transliteration: name.transliteration,
+        })),
+        style: figure.style,
+        lineSource: figure.lineSource ?? 'COMPILATION',
+        segments: figure.segments.flatMap(([from, to]) => {
+          const a = indexForHip(from);
+          const b = indexForHip(to);
+          return a === undefined || b === undefined ? [] : [[a, b] as const];
+        }),
+        memberIndices: figure.members
+          .map(indexForHip)
+          .filter((index): index is number => index !== undefined),
+        evidence: figure.evidence as SkyEvidenceV2,
+        guidance: guidance.has(figure.figureId),
+        about: figure.about,
+        references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
+        notes: figure.notes.map(cited),
+        conflicts: figure.conflicts.map(cited),
+        sources: sourceList([...figure.membershipCitations, ...figure.attestation]),
+      })),
+    };
+    arabicNames = arabic.stars.flatMap((star) => {
+      const index = indexForHip(star.hip);
+      return index === undefined
+        ? []
+        : [
+            {
+              starIndex: index,
+              arabic: star.arabic,
+              transliteration: star.transliteration,
+              alternativeNames: star.alternativeNames.map((name) => ({
+                arabic: name.arabic,
+                transliteration: name.transliteration,
+              })),
+              labelOnSky: star.labelOnSky,
+              guidanceTarget: star.hip === targetHip,
+              evidence: star.evidence as SkyEvidenceV2,
+              about: star.about,
+              references: references(
+                star.aboutSources,
+                star.compilationEntry !== 'SYNTHETIC' &&
+                  !star.aboutSources.some((source) => source.sourceId === COMPILATION),
+              ),
+              notes: star.notes.map(cited),
+              conflicts: star.conflicts.map(cited),
+              sources: sourceList(star.attestation),
+            },
+          ];
+    });
+  }
+  // Modern IAU WGSN names: origin information for a picked star, never sky labels.
+  const modern = data.skyCulture.value;
+  let modernNames: SkyModernNameV2[] = [];
+  if (modern && artifactAccepted(data.skyCulture, scope)) {
+    modernNames = modern.starNames.flatMap((entry) => {
+      const index = indexForHip(entry.hip);
+      return index === undefined
+        ? []
+        : [
+            {
+              starIndex: index,
+              name: entry.name,
+              designation: entry.designation,
+              language: entry.language,
+              arabicScript: entry.arabicScriptFromEtymology,
+              origin: entry.origin,
+            },
+          ];
+    });
+  }
+
+  return { culture, arabicNames, modernNames };
 }

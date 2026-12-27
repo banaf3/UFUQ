@@ -133,4 +133,89 @@ describe('HTTP accounts without and with a store', () => {
     expect((await agent.post('/api/v2/auth/logout')).status).toBe(204);
     expect((await agent.get('/api/v2/auth/me')).status).toBe(401);
   }, 30_000);
+
+  it('lets administrators manage sign-in only, and gives them no lessons (IMP-033)', async () => {
+    const accounts = new InMemoryAccountStore();
+    const app = createApp({
+      accounts: {
+        accountStore: accounts,
+        learnerStore: new DevelopmentLearnerRegistry(),
+        reports: null,
+      },
+    });
+    const service = new AccountService(accounts);
+    const admin = await service.register(
+      { name: 'Admin', email: 'admin@b.example', password: 'an admin password' },
+      'ADMIN',
+    );
+    const signIn = async (email: string, password: string) => {
+      const agent = request.agent(app);
+      return { agent, login: await agent.post('/api/v2/auth/login').send({ email, password }) };
+    };
+    const learner = request.agent(app);
+    const learnerId = Number(
+      (
+        await learner
+          .post('/api/v2/auth/register')
+          .send({ name: 'Learner', email: 'l@b.example', password: 'a long password' })
+      ).body.learnerId.slice(2),
+    );
+    const { agent } = await signIn('admin@b.example', 'an admin password');
+    const act = (body: object, id = learnerId, client = agent) =>
+      client.post(`/api/v2/admin/accounts/${id}`).send(body);
+
+    // No learning for an administrator, and no accounts page for a learner.
+    expect((await agent.get('/api/v2/progress')).status).toBe(403);
+    expect((await agent.delete('/api/v2/progress')).status).toBe(403);
+    expect((await agent.post('/api/v2/phases/any/complete').send({})).status).toBe(403);
+    expect(
+      (
+        await agent.post('/api/v2/lessons').send({
+          contractVersion: 'lesson.v2',
+          datasetId: 'synthetic-technical',
+          executionScope: 'SYNTHETIC_TECHNICAL_FIXTURE',
+          scenarioId: 'synthetic-scenario-a',
+          learnerId: `u-${admin.userId}`,
+          sessionPurpose: 'LEARNING',
+        })
+      ).status,
+    ).toBe(403);
+    expect((await learner.get('/api/v2/admin/accounts')).status).toBe(403);
+    expect((await act({ action: 'BLOCK' }, admin.userId, learner)).status).toBe(403);
+    expect((await request(app).get('/api/v2/admin/accounts')).status).toBe(401);
+
+    // The list holds sign-in details and never a password hash or a score.
+    const list = (await agent.get('/api/v2/admin/accounts')).body;
+    expect(list.accounts).toHaveLength(2);
+    expect(JSON.stringify(list)).not.toMatch(/password|hash|mastery/i);
+
+    // Blocking signs the learner out at once and refuses the next sign-in.
+    expect((await act({ action: 'BLOCK' })).body.accounts[0].status).toBe('BLOCKED');
+    expect((await learner.get('/api/v2/auth/me')).status).toBe(401);
+    expect((await signIn('l@b.example', 'a long password')).login.body.error).toBe(
+      'ACCOUNT_BLOCKED',
+    );
+    // A wrong password never reveals that the account is blocked.
+    expect((await signIn('l@b.example', 'wrong')).login.body.error).toBe('INVALID_CREDENTIALS');
+    expect((await act({ action: 'UNBLOCK' })).status).toBe(200);
+    expect((await signIn('l@b.example', 'a long password')).login.status).toBe(200);
+
+    // A new password replaces the old one and opens a locked account.
+    for (let i = 0; i < ACCOUNT_POLICY.maximumConsecutiveFailures; i += 1)
+      await signIn('l@b.example', 'wrong');
+    expect((await agent.get('/api/v2/admin/accounts')).body.accounts[0].status).toBe('LOCKED');
+    expect((await act({ action: 'SET_PASSWORD', password: 'short' })).status).toBe(400);
+    expect((await act({ action: 'SET_PASSWORD', password: 'a newer password' })).status).toBe(200);
+    expect((await signIn('l@b.example', 'a long password')).login.status).toBe(401);
+    expect((await signIn('l@b.example', 'a newer password')).login.status).toBe(200);
+
+    // Never on one's own account, on nobody, or with another action.
+    expect((await act({ action: 'BLOCK' }, admin.userId)).status).toBe(409);
+    expect((await act({ action: 'BLOCK' }, 999)).status).toBe(404);
+    expect((await act({ action: 'DELETE' })).status).toBe(400);
+    expect(accounts.logs.map((log) => log.eventType)).toEqual(
+      expect.arrayContaining(['ADMIN_BLOCK', 'ADMIN_UNBLOCK', 'ADMIN_SET_PASSWORD']),
+    );
+    expect(JSON.stringify(accounts.logs)).not.toContain('a newer password');
+  }, 60_000);
 });

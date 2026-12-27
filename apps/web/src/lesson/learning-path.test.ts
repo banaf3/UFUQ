@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { LearningPhaseV2, SkillProgressV1, TutoringTraceV2 } from '@ufuq/contracts';
 
 import {
+  anotherRound,
+  phaseStatus,
   nextPhase,
+  nextUp,
   phaseRing,
+  phaseToPractise,
   scenarioForPractice,
   segmentPath,
   skillRecordsFromProgress,
@@ -23,6 +27,28 @@ const phase = (order: number, scenarioIds: string[] = ['s']): LearningPhaseV2 =>
 describe('learning path navigation', () => {
   // Deliberately out of order: the path order is the phases' order field.
   const phases = [phase(3), phase(1), phase(2)];
+
+  it('leads to the first phase not finished yet, in path order', () => {
+    expect(nextUp(phases, new Set())?.order).toBe(1);
+    expect(nextUp(phases, new Set(['phase-1']))?.order).toBe(2);
+    // A later phase finished first does not hide the earlier one.
+    expect(nextUp(phases, new Set(['phase-1', 'phase-3']))?.order).toBe(2);
+    expect(nextUp(phases, new Set(['phase-1', 'phase-2', 'phase-3']))).toBeNull();
+  });
+
+  it('offers practice for a tried skill beside the next phase, never instead of it', () => {
+    const path: LearningPhaseV2[] = [
+      phase(1),
+      { ...phase(2), ringSkillIds: ['KC-01'] },
+      { ...phase(3), ringSkillIds: ['KC-02'] },
+    ];
+    const weak = skillRecordsFromProgress([skill('KC-01', 1, false)]);
+    expect(phaseToPractise(path, new Map())).toBeNull();
+    expect(phaseToPractise(path, weak)?.order).toBe(2);
+    expect(phaseToPractise(path, skillRecordsFromProgress([skill('KC-01', 2, true)]))).toBeNull();
+    // Next still opens the following phase.
+    expect(nextPhase(path, 'phase-2')?.order).toBe(3);
+  });
 
   it('offers the first phase when none is current', () => {
     expect(nextPhase(phases, null)?.phaseId).toBe('phase-1');
@@ -58,6 +84,8 @@ const skill = (
   masteryProbability: meetsMasteryThreshold ? 0.9 : 0.3,
   scaffoldState: 'FADING',
   meetsMasteryThreshold,
+  mastered: meetsMasteryThreshold,
+  nextWithoutHelp: correct > 0,
   attempts: correct + 1,
   correct,
   lastUpdated: null,
@@ -85,12 +113,34 @@ const trace = (
   scaffoldTo: 'FADING',
   scaffoldReasonCode: 'X',
   masteryThresholdStatus,
+  mastered: masteryThresholdStatus === 'MEETS_THRESHOLD',
+  nextWithoutHelp: responseStatus === 'SCORED_CORRECT',
   independentConfirmationStatus: 'NOT_INDEPENDENTLY_CONFIRMED',
+  prerequisite: null,
 });
 
 describe('phase rings', () => {
   const labels = { 'KC-01': 'Find Banāt Naʿsh', 'KC-03': 'Find al-Jady' };
   const banat: LearningPhaseV2 = { ...phase(2), ringSkillIds: ['KC-01', 'KC-03'] };
+
+  it('takes "mastered" away from the earlier skill a later answer builds on (IMP-033)', () => {
+    const before = skillRecordsFromProgress([skill('KC-03', 1, true), skill('KC-04', 1, true)]);
+    const after = withTrace(before, {
+      ...trace('KC-04', 'SCORED_INCORRECT', 'BELOW_THRESHOLD'),
+      prerequisite: {
+        knowledgeComponentId: 'KC-03',
+        masteryBefore: 0.95,
+        masteryAfter: 0.76,
+        revisionBefore: 2,
+        revisionAfter: 3,
+        masteredBefore: true,
+        mastered: false,
+        nextWithoutHelp: true,
+      },
+    });
+    expect(after.get('KC-03')).toMatchObject({ mastered: false, nextWithoutHelp: true });
+    expect(before.get('KC-03')).toMatchObject({ mastered: true });
+  });
 
   it('has one segment per skill, in ring order, with the server decision for each', () => {
     const records = skillRecordsFromProgress([
@@ -110,17 +160,31 @@ describe('phase rings', () => {
     ]);
   });
 
+  it('asks for another round until every skill of the phase is mastered', () => {
+    const helped = new Map([['KC-01', { finished: true, mastered: false, nextWithoutHelp: true }]]);
+    expect(anotherRound(banat, helped)).toEqual({ withoutHelp: true });
+    expect(anotherRound(banat, new Map())).toEqual({ withoutHelp: false });
+    const done = { finished: true, mastered: true };
+    const all = new Map([
+      ['KC-01', done],
+      ['KC-03', done],
+    ]);
+    expect(anotherRound(banat, all)).toBeNull();
+    expect(phaseStatus(banat, all, new Set())).toBe('MASTERED');
+    expect(phaseStatus(banat, helped, new Set([banat.phaseId]))).toBe('FINISHED');
+  });
+
   it('follows each answer: a correct one finishes the skill, the threshold decides mastery', () => {
     let records = withTrace(new Map(), trace('KC-01', 'SCORED_INCORRECT', 'BELOW_THRESHOLD'));
-    expect(records.get('KC-01')).toEqual({ finished: false, mastered: false });
+    expect(records.get('KC-01')).toMatchObject({ finished: false, mastered: false });
     records = withTrace(records, trace('KC-01', 'SCORED_CORRECT', 'BELOW_THRESHOLD'));
-    expect(records.get('KC-01')).toEqual({ finished: true, mastered: false });
+    expect(records.get('KC-01')).toMatchObject({ finished: true, mastered: false });
     records = withTrace(records, trace('KC-01', 'SCORED_CORRECT', 'MEETS_THRESHOLD'));
     records = withTrace(records, trace('KC-03', 'SCORED_CORRECT', 'MEETS_THRESHOLD'));
     expect(phaseRing(banat, records, new Set(), labels).complete).toBe(true);
     // Mastery can fall again after errors; the skill stays finished.
     records = withTrace(records, trace('KC-01', 'SCORED_INCORRECT', 'BELOW_THRESHOLD'));
-    expect(records.get('KC-01')).toEqual({ finished: true, mastered: false });
+    expect(records.get('KC-01')).toMatchObject({ finished: true, mastered: false });
   });
 
   it('gives the orientation phase one segment, finished once watched', () => {

@@ -115,40 +115,50 @@ export class MySqlLearnerStore implements LearnerStore {
     const userId = userIdOf(learnerId);
     if (userId === null) return 'STALE_MASTERY_REVISION';
     const skillId = skillIdOf(knowledgeComponentId);
-    const next = nextState[knowledgeComponentId];
     return transaction(this.pool, async (connection) => {
-      // Fixed lock order: the mastery row first.
-      const [locked] = await connection.query<RowDataPacket[]>(
-        `SELECT mastery_revision FROM bkt_mastery_state
-          WHERE user_id = ? AND configuration_sha256 = ? AND skill_id = ? FOR UPDATE`,
-        [userId, chainKey, skillId],
-      );
-      if (locked.length !== 1 || Number(locked[0]?.mastery_revision) !== expectedRevision)
-        return 'STALE_MASTERY_REVISION' as const;
-      await connection.query(
-        `UPDATE bkt_mastery_state
-            SET current_probability = ?, mastery_revision = ?, scaffold_state = ?,
-                hints_enabled = ?, mastery_json = CAST(? AS JSON),
-                history_json = CAST(? AS JSON), last_updated = UTC_TIMESTAMP(3)
-          WHERE user_id = ? AND configuration_sha256 = ? AND skill_id = ?`,
-        [
-          next.mastery.masteryProbability,
-          next.mastery.masteryRevision,
-          next.scaffoldState,
-          next.scaffoldState !== 'INDEPENDENT',
-          JSON.stringify(next.mastery),
-          JSON.stringify(next.history),
-          userId,
-          chainKey,
-          skillId,
-        ],
-      );
+      // The answer may also move the skill it builds on (IMP-033): both rows are locked
+      // first, in skill order, and both revisions are checked before anything is written.
+      const basis = attempt.prerequisite;
+      const moved: [KnowledgeComponentId, number][] = [[knowledgeComponentId, expectedRevision]];
+      if (basis) moved.push([basis.knowledgeComponentId, basis.revisionBefore]);
+      moved.sort((x, y) => skillIdOf(x[0]) - skillIdOf(y[0]));
+      for (const [kc, revision] of moved) {
+        const [locked] = await connection.query<RowDataPacket[]>(
+          `SELECT mastery_revision FROM bkt_mastery_state
+            WHERE user_id = ? AND configuration_sha256 = ? AND skill_id = ? FOR UPDATE`,
+          [userId, chainKey, skillIdOf(kc)],
+        );
+        if (locked.length !== 1 || Number(locked[0]?.mastery_revision) !== revision)
+          return 'STALE_MASTERY_REVISION' as const;
+      }
       const [sessions] = await connection.query<RowDataPacket[]>(
         'SELECT session_id FROM assessment_session WHERE lesson_uuid = ? AND user_id = ?',
         [attempt.lessonId, userId],
       );
       const sessionId = sessions[0]?.session_id;
-      if (sessionId === undefined) throw new Error('The attempt has no assessment session.');
+      // A lesson opened before the learner reset their progress no longer counts.
+      if (sessionId === undefined) return 'STALE_MASTERY_REVISION' as const;
+      for (const [kc] of moved) {
+        const next = nextState[kc];
+        await connection.query(
+          `UPDATE bkt_mastery_state
+              SET current_probability = ?, mastery_revision = ?, scaffold_state = ?,
+                  hints_enabled = ?, mastery_json = CAST(? AS JSON),
+                  history_json = CAST(? AS JSON), last_updated = UTC_TIMESTAMP(3)
+            WHERE user_id = ? AND configuration_sha256 = ? AND skill_id = ?`,
+          [
+            next.mastery.masteryProbability,
+            next.mastery.masteryRevision,
+            next.scaffoldState,
+            next.scaffoldState !== 'INDEPENDENT',
+            JSON.stringify(next.mastery),
+            JSON.stringify(next.history),
+            userId,
+            chainKey,
+            skillIdOf(kc),
+          ],
+        );
+      }
       const [order] = await connection.query<RowDataPacket[]>(
         'SELECT COUNT(*) AS n FROM assessment_attempt WHERE session_id = ?',
         [sessionId],
@@ -174,12 +184,18 @@ export class MySqlLearnerStore implements LearnerStore {
           attempt.masteryBefore,
           attempt.masteryAfter,
           attempt.hintsShown,
-          attempt.scaffoldFrom,
+          attempt.issuedSupport ?? attempt.scaffoldFrom,
           Number(order[0]?.n ?? 0) + 1,
           JSON.stringify(attempt),
           mysqlTime(attempt.attemptedAt),
         ],
       );
+      if (attempt.completedPhaseId) {
+        await connection.query(
+          'INSERT IGNORE INTO phase_completion (user_id, phase_id, completed_at) VALUES (?, ?, ?)',
+          [userId, attempt.completedPhaseId, mysqlTime(attempt.attemptedAt)],
+        );
+      }
       return 'COMMITTED' as const;
     });
   }
@@ -256,6 +272,19 @@ export class MySqlLearnerStore implements LearnerStore {
     );
     return rows.map((row) => String(row.phase_id));
   }
+
+  async reset(learnerId: string): Promise<void> {
+    const userId = userIdOf(learnerId);
+    if (userId === null) throw new Error('Not an account learner.');
+    await transaction(this.pool, async (connection) => {
+      // The same first lock as openSession; then mastery before sessions, as commit does.
+      await connection.query('SELECT user_id FROM app_user WHERE user_id = ? FOR UPDATE', [userId]);
+      await connection.query('DELETE FROM bkt_mastery_state WHERE user_id = ?', [userId]);
+      // Attempts go with their session (ON DELETE CASCADE).
+      await connection.query('DELETE FROM assessment_session WHERE user_id = ?', [userId]);
+      await connection.query('DELETE FROM phase_completion WHERE user_id = ?', [userId]);
+    });
+  }
 }
 
 /** Routes development learners to memory and account learners to MySQL. */
@@ -318,5 +347,8 @@ export class CompositeLearnerStore implements LearnerStore {
   }
   async completedPhases(learnerId: string) {
     return (await this.pick(learnerId)?.completedPhases?.(learnerId)) ?? [];
+  }
+  async reset(learnerId: string) {
+    await this.pick(learnerId)?.reset(learnerId);
   }
 }

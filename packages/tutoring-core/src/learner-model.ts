@@ -26,6 +26,7 @@ import {
   type MasteryThresholdStatus,
   type ModelDecisionFailure,
   type ModelDecisionRecord,
+  posteriorOfPrerequisite,
   validateBktParameters,
   validateMasteryThresholdPolicy,
 } from './bkt/index.js';
@@ -188,6 +189,60 @@ export function provisionLearnerModel(
   return Object.fromEntries(entries) as LearnerModelState;
 }
 
+/** The newest first try at a skill, or undefined when there is none. */
+const latestFirstTry = (history: readonly EvidenceHistoryEntry[]) =>
+  history
+    .filter((entry) => entry.purpose === 'LEARNING' && entry.attemptKind === 'FIRST_ATTEMPT')
+    .at(-1);
+
+/**
+ * The learner has shown the skill without help, and has not lost it since. One miss straight
+ * after a pass does not undo it by itself (report table 2-5: a miss that leaves the estimate
+ * at the threshold is not treated as unmastered); a second one, or a drop below the
+ * threshold followed by practice with help, needs a new pass.
+ */
+export function passedUnaided(history: readonly EvidenceHistoryEntry[]): boolean {
+  const tries = history.filter(
+    (entry) => entry.purpose === 'LEARNING' && entry.attemptKind === 'FIRST_ATTEMPT',
+  );
+  const passed = (entry: EvidenceHistoryEntry | undefined) =>
+    entry?.scaffoldStateAtIssue === 'INDEPENDENT' && entry.response === 'SCORED_CORRECT';
+  const unaided = tries.filter((entry) => entry.scaffoldStateAtIssue === 'INDEPENDENT');
+  if (passed(unaided.at(-1))) return true;
+  return unaided.at(-1) === tries.at(-1) && passed(unaided.at(-2));
+}
+
+/**
+ * A skill is mastered when the model's threshold is met and the learner has also answered
+ * it correctly on a first try without help (IMP-032, owner request 2026-12-27).
+ */
+export function isSkillMastered(
+  masteryProbability: number,
+  history: readonly EvidenceHistoryEntry[],
+  threshold: MasteryThresholdPolicy | null,
+): boolean {
+  return (
+    classifyMasteryThreshold(masteryProbability, threshold).status === 'MEETS_THRESHOLD' &&
+    passedUnaided(history)
+  );
+}
+
+/**
+ * The support to issue next (IMP-032). A mastered skill, or one answered correctly on its
+ * newest first try, is asked without help the next time it comes up; after a miss the
+ * policy's own state applies again. The scaffold policy itself is not changed.
+ */
+export function supportToIssue(
+  state: KnowledgeComponentState,
+  threshold: MasteryThresholdPolicy | null,
+): ScaffoldState | null {
+  if (state.scaffoldState === null) return null;
+  return latestFirstTry(state.history)?.response === 'SCORED_CORRECT' ||
+    isSkillMastered(state.mastery.masteryProbability, state.history, threshold)
+    ? 'INDEPENDENT'
+    : state.scaffoldState;
+}
+
 /** Cue snapshot as issued; scaffoldState is null for a NON_ADAPTIVE configuration. */
 export interface IssuedTaskCues {
   readonly snapshotId: string;
@@ -207,6 +262,36 @@ export interface SubmittedAttempt {
   readonly clientTelemetry: AttemptEvidence['clientTelemetry'];
   /** The mastery revision the task was issued against. */
   readonly expectedMasteryRevision: number;
+  /**
+   * The skill this task builds on when the lesson did not ask for it first (facing north
+   * needs al-Jady). Omitted when it was just asked, because the learner then has it.
+   */
+  readonly prerequisite?: KnowledgeComponentId | null;
+}
+
+/** What the answer said about the skill the task builds on. */
+export interface PrerequisiteRecord {
+  readonly knowledgeComponentId: KnowledgeComponentId;
+  readonly evidence: 'CORRECT' | 'INCORRECT';
+  readonly priorMastery: number;
+  readonly nextMastery: number;
+  readonly priorRevision: number;
+  readonly nextRevision: number;
+}
+
+/**
+ * Whether an answer says something about the skill it builds on (IMP-033). Only a first try
+ * counts. With full help the lines already lead there, so it says nothing; with lines only, a
+ * miss counts and a correct answer does not.
+ */
+function prerequisiteEvidence(
+  attempt: SubmittedAttempt,
+  model: ModelDecisionRecord,
+): 'CORRECT' | 'INCORRECT' | null {
+  if (model.kind !== 'OBSERVATION' || attempt.attemptKind !== 'FIRST_ATTEMPT') return null;
+  const support = attempt.issuedCues.scaffoldState;
+  if (model.evidence === 'INCORRECT') return support === 'GUIDED' ? null : 'INCORRECT';
+  return support === 'INDEPENDENT' ? 'CORRECT' : null;
 }
 
 export const OBSERVATION_POLICY_UNRESOLVED = 'OBSERVATION_POLICY_UNRESOLVED';
@@ -227,6 +312,7 @@ export interface AttemptDecisionRecord {
     ScaffoldDecision | { readonly kind: 'SCAFFOLD_NOT_ADAPTIVE'; readonly reasonCode: string };
   readonly masteryThreshold: MasteryThresholdStatus;
   readonly independentConfirmation: IndependentConfirmationStatus;
+  readonly prerequisite: PrerequisiteRecord | null;
 }
 
 export type AttemptFailure =
@@ -323,7 +409,44 @@ export function processAttempt(
     scaffold = { kind: 'SCAFFOLD_NOT_ADAPTIVE', reasonCode: SCAFFOLD_POLICY_UNRESOLVED };
   }
 
+  let prerequisite: PrerequisiteRecord | null = null;
+  let related: LearnerModelState = state;
+  const basis = attempt.prerequisite;
+  const evidence = mode === 'ADAPTIVE' ? prerequisiteEvidence(attempt, model.record) : null;
+  if (basis && basis !== kc && evidence) {
+    const before = state[basis];
+    const nextMastery = posteriorOfPrerequisite(
+      before.mastery.masteryProbability,
+      current.mastery.masteryProbability,
+      evidence,
+      parameters,
+    );
+    if (nextMastery !== null) {
+      const priorRevision = before.mastery.masteryRevision;
+      prerequisite = {
+        knowledgeComponentId: basis,
+        evidence,
+        priorMastery: before.mastery.masteryProbability,
+        nextMastery,
+        priorRevision,
+        nextRevision: priorRevision + 1,
+      };
+      related = {
+        ...state,
+        [basis]: {
+          ...before,
+          mastery: {
+            ...before.mastery,
+            masteryProbability: nextMastery,
+            masteryRevision: priorRevision + 1,
+          },
+        },
+      };
+    }
+  }
+
   const record: AttemptDecisionRecord = {
+    prerequisite,
     knowledgeComponentId: kc,
     mode,
     observation,
@@ -341,7 +464,7 @@ export function processAttempt(
   return {
     ok: true,
     record,
-    nextState: { ...state, [kc]: { mastery: model.nextState, scaffoldState, history } },
+    nextState: { ...related, [kc]: { mastery: model.nextState, scaffoldState, history } },
   };
 }
 

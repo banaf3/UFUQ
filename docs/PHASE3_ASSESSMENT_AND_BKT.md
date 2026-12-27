@@ -104,6 +104,7 @@ technical tolerance so the graded path is testable.
   `409 STALE_MASTERY_REVISION` and a reissued step (spec: "a stale expected revision is
   rejected and reissued").
 - An incorrect answer reissues the same step (attempt kind `RETRY_AFTER_FEEDBACK`).
+  Its result is stored without a model update (IMP-033).
   Correct and unclassified answers advance.
 
 ### Web

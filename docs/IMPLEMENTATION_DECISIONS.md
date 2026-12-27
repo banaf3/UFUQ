@@ -648,7 +648,7 @@ Historical report/deviation/authority status remains in `governance/`.
   fixture's adaptive policies are invented technical values, not proposals.
   **2026-11-15 (owner instruction, "as the report stated"):** the real configuration is
   now `ADAPTIVE` with the report's values: Table 3-14 parameters, a 0.85 threshold (at or
-  above), an update after every scored attempt (§2.5.4) and the Table 2-5 responses. The
+  above), an update after every scored attempt (§2.5.4; first tries only since IMP-033) and the Table 2-5 responses. The
   implementer's readings are recorded for review: GUIDED, FADING and INDEPENDENT are the
   storyboard's figures 3-5, 3-6 and 3-7; new learners start in FADING (lines without
   names); "repeated" correct answers without hints means two; an incorrect answer below the
@@ -767,13 +767,13 @@ Historical report/deviation/authority status remains in `governance/`.
 - **Current choice (2026-11-15, owner request):** each route has walkthrough frames
   (`LessonRoute.walkthrough`): figures and stars of the Arabic sky culture, the route's
   patterns, its guide lines, True North and the Qibla. Frames below the horizon are
-  skipped. The camera moves between frames on van Wijk and Nuij's smooth zoom-and-pan path
-  (IEEE InfoVis 2003; ρ = √2, as in d3), and lines are drawn progressively as it arrives. A
+  skipped. The camera turns to each frame (steadily since IMP-031), and lines are drawn
+  progressively as it arrives. A
   walkthrough has its own star handles and is never scored. Assessment cues use the same
   culture's lines and names, so the lesson sky looks like the explorer.
 - **Status:** provisional (EDU-002 and cultural review of the frame texts).
 - **What code it affects:** `catalogue-schema` content model, `lesson-service.ts`,
-  `POST /api/v2/walkthroughs`, `apps/web/src/lesson`, `apps/web/src/sky/fly-to.ts`.
+  `POST /api/v2/walkthroughs`, `apps/web/src/lesson`, `apps/web/src/sky/steady-pan.ts`.
 - **Validation required:** educational review of the frame sequence and texts.
 
 ## IMP-025 — Find-it tasks are answered by pointing the circle
@@ -893,3 +893,156 @@ Historical report/deviation/authority status remains in `governance/`.
   `WalkthroughView`, `LessonView`, the phase list (`LearningPathSidebar`).
 - **Validation required:** educational review of the order, texts and scenarios; a further
   observer needs its own sourced observer record before its scenarios exist.
+
+## IMP-027 — Review an answer before moving on
+
+The full Phase 5 preview separates example, practice, feedback and round summary.
+The server may return an optional `StepFeedbackV2.acceptedStarHandle` only for a
+correct pointing answer, using the scorer's accepted star and the existing
+lesson handle map. No target is added to misses or future questions. No scoring,
+timing, BKT, replay or database rule changes. The learner sees skill names and
+results. The synthetic fixture retains diagnostic controls and model trace.
+The path suggestion is advisory and does not grant phase completion. See
+[design evidence and limits](LEARNING_PATH.md#design-evidence-and-limits).
+Educational review remains open.
+
+## IMP-028 — Account progress and a persistent learning path
+
+This revises IMP-026 and IMP-027 in the full preview. The phase order, five KCs,
+mastery policy and scoring stay unchanged. The server no longer issues prediction
+questions in the walkthrough. Existing optional catalogue fields remain readable.
+The sidebar distinguishes finished phases from mastered skills. Its sequence and
+review suggestion are described in [the learning path](LEARNING_PATH.md).
+
+The existing orientation endpoint accepts orientation IDs only. For an explicit
+assessed phase, the server attaches the phase ID to the final advancing attempt.
+The MySQL adapter writes the phase completion in the same transaction as that
+attempt and BKT state. Legacy closed sessions with at least one attempt also
+contribute to the account view when the recorded dataset, route and scenario
+identify a unique phase. No historical rows or BKT parameters are rewritten.
+This is local preview functionality. Educational validation remains open.
+
+## IMP-029 — Cities, a live sky and random nights
+
+Owner request, 2026-12-27. The learner chooses a city and either the sky at this moment
+or a random dark night. Choosing a date is removed from the learner's screens.
+
+- `data/curation/places/places.v1.json` holds 27 cities with cited coordinates (GeoNames,
+  CC BY 4.0; the UMPSA point from OpenStreetMap). A city south of 3° N is refused: al-Jady
+  does not rise clear of the horizon there, so the lessons cannot be followed.
+- `TeachingSkyPolicyV1` (`packages/astronomy-core/src/profile/teaching-sky.ts`) uses the
+  ScientificProfileV1 route with two stated simplifications, because Earth-orientation
+  values do not exist for future nights: UT1 = UTC (below 13.5 arcsec) and no polar motion
+  (below about 0.6 arcsec). A test compares it with the strict profile over the whole star
+  field and requires less than 20 arcsec. It covers 2020 to 2035.
+- It is refused for the strict `SCIENTIFIC_PROFILE_V1` scope, and its results are display
+  and teaching values, not reference evidence.
+- `POST /api/v2/nights` issues a night. Its identifier is then used as the scenario of a
+  sky, walkthrough or lesson. The server decides whether a live sky suits a phase.
+- **Validation required:** review of the city list and of the policy.
+
+## IMP-030 — Teaching in plain words, still poses and answers shown in the sky
+
+Owner request, 2026-12-27. It revises the walkthrough texts and visuals of IMP-024 and
+IMP-026, the review of an answer in IMP-027 and the suggestion order in IMP-028. The phase
+order, the five KCs, scoring, BKT and the learning configuration are unchanged.
+
+- Lesson and hint texts contain no degree numbers
+  ([wording](LEARNING_PATH.md#teaching-in-words-a-person-can-use-outdoors-imp-030)).
+- The Phase 4 backups are still pictures at the hour they describe, and east is told from
+  west by the orange and blue-white stars of al-Jawzāʾ.
+- New overlays: `FIGURE_HIGHLIGHT`, `STAR_CALLOUT` and `HORIZON_MARKS`. Step marks on
+  guide rays are removed from the contract. A highlight may use the curated guide pattern
+  of the same stars; the compilation's lines stay as published under it (IMP-022).
+- A correct answer returns the found figure or line. After several misses the same is
+  returned as help (`revealed`). It is never sent before that.
+- Next always opens the following phase. Practice is offered beside it.
+- Learner screens hide data, scope, status and model trace.
+- The interface shows one plain-letter spelling of Arabic names, by the rules of
+  `UFUQ_PLAIN_V1`. References keep their printed spelling.
+- **Validation required:** educational, Arabic and cultural review of the texts.
+
+## IMP-031 — Steady motion, plain phases and resetting progress
+
+Owner request, 2026-12-27, after trying IMP-029 and IMP-030. It replaces the camera flights
+of IMP-024 and the drawn path of IMP-030. Scoring, BKT and the learning configuration are
+unchanged.
+
+- The sky is only ever seen turning westward. Another moment is shown by a short fade, never
+  by turning back to it. The camera pans at one speed (`steady-pan.ts`).
+- Lines are drawn on the graphics card with the stars' own projection (`line-geometry.ts`),
+  so they cannot separate from their stars. The shared projection no longer uses
+  `acos(-z)`, which lost enough digits to move stars by pixels in narrow views.
+- Glows, the text outline on every name and the lit path drawing are removed. The explorer
+  page is not redrawn while the sky is dragged.
+- Lesson texts name the city wherever a fact depends on it.
+- Lines, Names and Ground are labelled icon buttons on the sky again.
+- The phases are a plain list whose rows, and the whole column, collapse.
+- A signed-in learner can reset their own progress: `DELETE /api/v2/progress` deletes their
+  mastery rows, sessions, attempts and finished phases in one transaction and logs
+  `PROGRESS_RESET`. The account and its log stay. Administrators still cannot change learner
+  records (report UC-105). Aggregate analytics no longer count the deleted answers.
+
+## IMP-032 — Mastery without help, phase circles and moving backups
+
+Owner request, 2026-12-27, after trying IMP-031.
+
+- **Mastered needs an unaided pass.** `isSkillMastered` requires the BKT threshold and a
+  correct newest first try issued as INDEPENDENT. `supportToIssue` issues a phase question
+  without help after a correct first try, and returns to the IMP-014 policy after a miss.
+  The issued support is stored with the learner. BKT parameters, the threshold and the
+  learning configuration are unchanged. Lessons without a phase keep the plain policy.
+- Phase 6 prefers the helper the learner has not mastered, so both can be reached.
+- **A figure's line counts.** A pointed answer is correct on a star or on a line of the
+  figure, with the same tolerance. The figure is then lit; only a single-star question
+  marks a star.
+- Phases are circles (not started, finished, mastered). The column collapses to the circles
+  by a button at its bottom. Notices about daytime stand at the bottom middle of the sky.
+- Heights are a share of the sky, not hand widths. Every Qibla step names the city.
+- "The two helpers take turns" lights both helpers. The repeated al-Jady steps are removed.
+- Al-Naẓm, the southern cross and Suhayl each get a moving step after the still ones
+  (`FIGURE_POSE` with `turning`, motion `FIGURE_ACROSS`), from rising to setting only.
+- **Report impact:** the mastery rule and the support order extend report sections on the
+  BKT threshold and scaffolding and must be described there.
+- **Validation required:** educational review of the rule; it is a design choice, not a
+  calibrated one.
+
+## IMP-033 — Evidence across lessons, four plain lines and the administrator's area
+
+Owner request, 2026-12-27, after trying IMP-032. It replaces IMP-014's "update after every
+scored attempt" and the letters of the Qibla step.
+
+- **One question is one piece of evidence.** Only the first try at a question changes the
+  estimate. A retry after feedback, or after the answer was shown, is stored with
+  `RETRY_NOT_INDEPENDENT_EVIDENCE` and changes nothing. Before, copying a shown answer
+  raised the skill. This follows usual knowledge-tracing practice.
+- **A later question also speaks about the skill it builds on.** When a lesson's first
+  question starts from something an earlier lesson taught (facing north starts from
+  al-Jady), the answer also updates that earlier skill. The link is read from the route's
+  guidance relationship, not from a name in code. `posteriorOfPrerequisite` is Bayes' rule
+  with both skills needed: P(correct | known) = p₂(1 − S) + (1 − p₂)G and
+  P(correct | not known) = G. The weaker skill takes most of the blame. No new parameter,
+  and no learning transition.
+- It counts only on a first try. A miss counts unless full help was given; a correct answer
+  counts only without help. Later steps of a lesson have no such link, because the lesson
+  has just asked for and shown what they start from.
+- Both skill rows and the attempt are written in one transaction, locked in skill order,
+  and both revisions are checked. The trace records the change as `prerequisite`.
+- **One slip.** A single miss right after a pass does not take Mastered away while the
+  estimate stays at the threshold (report table 2-5). A second miss does, and so does a
+  fall below the threshold. A mastered skill keeps being asked without help.
+- **Four plain lines.** The Qibla question starts at True North in a wide view, with four
+  identical lines at north, east, south and west and no letters, with or without help
+  (`directionLines`). Help there means the star figures and the hint in words.
+- **Administrators do not learn.** An administrator sees only Accounts and System analysis,
+  and the API refuses them lessons, progress and phases. Accounts: block, unblock, unlock,
+  sign out, new password (`/api/v2/admin/accounts`), each logged as `ADMIN_*`. Not on their
+  own account, no deletion, and no view of one learner's answers. Migration 3 adds
+  `app_user.blocked_at`. System analysis stays read-only and counts Mastered the same way
+  as the learner's page.
+- **Migration of learners:** learning configuration 4 and cue configuration 3 have a new
+  hash, so skill estimates start again. Finished phases and stored answers stay.
+- **Report impact:** the update rule ("after every assessment attempt"), the independence of
+  the skills (section 2.5.5) and the administrator use cases must be described as built.
+  See DEV-015 and DEV-016.
+- **Validation required:** educational review. The values stay `REVIEW_REQUIRED`.

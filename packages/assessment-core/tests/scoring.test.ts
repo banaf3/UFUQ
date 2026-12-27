@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   measureDirectionAnswer,
+  separationFromArc,
   scoredOutcomeOf,
   scorePointedLocation,
   scoreStarSelection,
@@ -15,6 +16,28 @@ describe('assessment scoring', () => {
     expect(scoreStarSelection('a', accepted).result).toBe('CORRECT');
     expect(scoreStarSelection('c', accepted).result).toBe('INCORRECT');
     expect(scoreStarSelection(null, accepted).result).toBe('INCORRECT');
+  });
+
+  it('accepts a figure on its lines as well as on its stars', () => {
+    const at = (degrees: number, up = 0) => {
+      const a = (degrees * Math.PI) / 180;
+      const h = (up * Math.PI) / 180;
+      return [Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h)] as const;
+    };
+    const stars = new Map([
+      ['a', at(0)],
+      ['b', at(20)],
+    ]);
+    const tolerance = (2 * Math.PI) / 180;
+    const line = [[at(0), at(20)]] as const;
+    expect(scorePointedLocation(at(10, 1), stars, tolerance).result).toBe('INCORRECT');
+    expect(scorePointedLocation(at(10, 1), stars, tolerance, line).result).toBe('CORRECT');
+    expect(scorePointedLocation(at(10, 3), stars, tolerance, line).result).toBe('INCORRECT');
+    // Past the end of the line only the star itself counts.
+    expect(scorePointedLocation(at(23), stars, tolerance, line).result).toBe('INCORRECT');
+    expect(separationFromArc(at(23), at(0), at(20))).toBeCloseTo((3 * Math.PI) / 180, 9);
+    expect(separationFromArc(at(10, 1), at(20), at(0))).toBeCloseTo(Math.PI / 180, 6);
+    expect(separationFromArc(at(190), at(0), at(20))).toBeCloseTo((170 * Math.PI) / 180, 9);
   });
 
   it('wraps azimuth differences across north', () => {

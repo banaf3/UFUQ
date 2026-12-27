@@ -127,7 +127,7 @@ Added 2026-11-02 from official records retrieved that day (`docs/SKY_EXPLORER.md
 
 - J. J. van Wijk and W. A. A. Nuij, "Smooth and efficient zooming and panning", IEEE
   Symposium on Information Visualization (InfoVis 2003): the camera path of lesson
-  walkthroughs (`apps/web/src/sky/fly-to.ts`). d3-interpolate's `interpolateZoom`
+  walkthroughs until IMP-031 replaced it with a steady pan. d3-interpolate's `interpolateZoom`
   documents the same method (https://d3js.org/d3-interpolate/zoom).
 - OWASP Password Storage Cheat Sheet (scrypt minimum N = 2^17, r = 8, p = 1) and OWASP
   ASVS 5.0 V6.2 (password length 8 to 64, no composition rules): the provisional account
