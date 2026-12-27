@@ -5,6 +5,10 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-12-27.
 
 ## Current phase
 
+The full-app container and same-origin entry point are prepared for a hosting
+trial. See [deployment](DEPLOYMENT.md) for runtime settings and release checks.
+The portfolio release is separate and has not changed.
+
 **Phase 5, teaching and interface revision (IMP-029 to IMP-033, owner requests 2026-12-27).**
 Branch `feature/cities-live-teaching`, merged into `main` on 2026-12-28.
 - 27 cities; the sky is live or a random night; no date picker.
