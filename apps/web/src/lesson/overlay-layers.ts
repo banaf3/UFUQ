@@ -17,7 +17,7 @@ import {
   strokeCrossing,
   type Vec3,
 } from '../sky/projection.js';
-import type { SkyLabel, SkyLine } from '../sky/sky-types.js';
+import type { SkyLabel, SkyLine, SkyMark } from '../sky/sky-types.js';
 
 const DEG = Math.PI / 180;
 
@@ -35,9 +35,15 @@ export const LESSON_COLOURS = {
   qibla: 'rgba(255, 196, 120, 0.95)',
   path: 'rgba(255, 214, 140, 0.8)',
   pathLabel: 'rgb(255 222 165)',
+  highlight: 'rgba(255, 224, 160, 1)',
 } as const;
 
+/** Callout colours match the words: the orange star is ringed in orange. */
+const CALLOUT_COLOURS = { GOLD: '#ffdc93', ORANGE: '#ffab73', BLUE: '#a9cdff' } as const;
+
 export interface LayerOptions {
+  /** The Qibla line is drawn and named on the compass ring in the same view. */
+  readonly qiblaNamed?: boolean;
   /** Draw progressively from this performance.now() time (walkthrough tracing). */
   readonly drawFrom?: number;
   readonly drawMs?: number;
@@ -95,13 +101,20 @@ function normalised(v: Vec3): Vec3 {
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 
+/** The highest of some directions (a name above it covers none of the others). */
+function highest(directions: readonly Vec3[]): Vec3 | null {
+  return directions.reduce<Vec3 | null>((top, d) => (top && top[2] >= d[2] ? top : d), null);
+}
+
 export function overlayLayers(
   overlays: readonly SkyOverlayV2[],
   enuOf: (handle: string) => Vec3 | undefined,
   options: LayerOptions = {},
-): { lines: SkyLine[]; labels: SkyLabel[] } {
+): { lines: SkyLine[]; labels: SkyLabel[]; marks: SkyMark[] } {
   const lines: SkyLine[] = [];
   const labels: SkyLabel[] = [];
+  const marks: SkyMark[] = [];
+  const markTiming = options.drawFrom === undefined ? {} : { drawFrom: options.drawFrom };
   const timing =
     options.drawFrom === undefined
       ? {}
@@ -113,6 +126,13 @@ export function overlayLayers(
   };
   const past = options.past === true;
   const clip = options.turning !== true;
+  // The figure being taught carries its name above its highest star, in the colour of its
+  // lines; in the middle the name would hide the shape the learner is looking for.
+  const taught = new Set(
+    overlays.flatMap((o) =>
+      o.kind === 'FIGURE_HIGHLIGHT' ? [[...o.memberHandles].sort().join()] : [],
+    ),
+  );
   for (const overlay of overlays) {
     if (overlay.kind === 'FIGURE_LINES') {
       for (const [a, b] of overlay.segments)
@@ -123,10 +143,24 @@ export function overlayLayers(
         });
     } else if (overlay.kind === 'FIGURE_NAMES') {
       for (const figure of overlay.figures) {
-        const anchor = meanDirection(
-          figure.memberHandles.map(enuOf).filter((d): d is Vec3 => d !== undefined),
-        );
+        const members = figure.memberHandles.map(enuOf).filter((d): d is Vec3 => d !== undefined);
+        const isTaught = taught.has([...figure.memberHandles].sort().join());
+        const anchor = isTaught ? highest(members) : meanDirection(members);
         if (!anchor) continue;
+        if (isTaught) {
+          labels.push({
+            direction: anchor,
+            above: members,
+            text: figure.arabic,
+            secondary: figure.transliteration,
+            color: LESSON_COLOURS.highlight,
+            font: font(700, 17),
+            secondaryFont: font(600, 15),
+            priority: -0.9,
+            offset: 40,
+          });
+          continue;
+        }
         labels.push({
           direction: anchor,
           centred: true,
@@ -157,7 +191,7 @@ export function overlayLayers(
     } else if (overlay.kind === 'PATTERN_OUTLINE') {
       for (const [a, b] of overlay.segments)
         arc(enuOf(a), enuOf(b), { color: LESSON_COLOURS.outline, width: 1.8, trim: 6 });
-      const anchor = meanDirection(
+      const anchor = highest(
         overlay.memberHandles.map(enuOf).filter((d): d is Vec3 => d !== undefined),
       );
       const label = overlay.labels.find((l) => l.script !== null) ?? overlay.labels[0];
@@ -170,7 +204,7 @@ export function overlayLayers(
           font: font(500, 16),
           secondaryFont: font(500, 13),
           priority: -1,
-          offset: 26,
+          offset: 38,
         });
       }
     } else if (overlay.kind === 'GUIDE_ARC') {
@@ -184,33 +218,13 @@ export function overlayLayers(
       const from = enuOf(overlay.fromHandle);
       const through = enuOf(overlay.throughHandle);
       if (from && through) {
-        const ray = greatCircleRay(
-          from,
-          through,
-          overlay.extensionRatio,
-          overlay.stepMarks,
-          undefined,
-          clip,
-        );
-        // A backup ray holds only while its stars are high enough; the renderer hides it
-        // at other times as the sky turns.
-        const showWhile =
-          overlay.minimumAltitudeRadians === undefined
-            ? {}
-            : { showWhile: { anchor: through, minAltitude: overlay.minimumAltitudeRadians } };
+        const ray = greatCircleRay(from, through, overlay.extensionRatio, undefined, clip);
         if (ray.points.length >= 2) {
           line(ray.points, {
             color: LESSON_COLOURS.guide,
             width: 1.8,
             dash: [8, 6],
-            ...showWhile,
-          });
-        }
-        for (const [a, b] of ray.ticks) {
-          line([a, b], {
-            color: LESSON_COLOURS.guide,
-            width: 1.4,
-            ...showWhile,
+            toHorizon: true,
           });
         }
       }
@@ -228,17 +242,9 @@ export function overlayLayers(
               dash: [4, 5],
             });
           line(smallCircle(meet, 0.7 * DEG), { color: LESSON_COLOURS.guide, width: 1.4 });
-          const ray = greatCircleRay(
-            meet,
-            through,
-            overlay.extensionRatio,
-            overlay.stepMarks,
-            undefined,
-            clip,
-          );
+          const ray = greatCircleRay(meet, through, overlay.extensionRatio, undefined, clip);
           if (ray.points.length >= 2)
             line(ray.points, { color: LESSON_COLOURS.guide, width: 1.8, dash: [8, 6] });
-          for (const [a, b] of ray.ticks) line([a, b], { color: LESSON_COLOURS.guide, width: 1.4 });
         }
       }
     } else if (overlay.kind === 'GUIDE_ARC_PARTIAL') {
@@ -249,17 +255,13 @@ export function overlayLayers(
       });
     } else if (overlay.kind === 'VERTICAL_TO_HORIZON') {
       const from = enuOf(overlay.fromHandle);
-      // Recomputed from where the star is as the sky turns; a backup vertical is drawn
-      // only while its star is low enough to give the direction.
+      // Recomputed from where the star is as the sky turns.
       if (from)
         arc(from, horizonPointBelow(from), {
           color: LESSON_COLOURS.vertical,
           width: 1.8,
           dash: [6, 6],
-          vertical:
-            overlay.maximumAltitudeRadians === undefined
-              ? {}
-              : { maxAltitude: overlay.maximumAltitudeRadians },
+          vertical: true,
         });
     } else if (overlay.kind === 'DAILY_PATH') {
       const star = enuOf(overlay.handle);
@@ -286,6 +288,7 @@ export function overlayLayers(
             color: LESSON_COLOURS.pathLabel,
             font: font(600, 13),
             priority: -0.8,
+            edged: true,
             offset: 14,
             fixed: true,
           });
@@ -299,12 +302,68 @@ export function overlayLayers(
           color: LESSON_COLOURS.pathLabel,
           font: font(600, 13),
           priority: -0.7,
+          edged: true,
+          offset: 14,
+          fixed: true,
+        });
+      }
+    } else if (overlay.kind === 'FIGURE_HIGHLIGHT') {
+      if (past) continue;
+      for (const [a, b] of overlay.segments)
+        arc(enuOf(a), enuOf(b), {
+          color: LESSON_COLOURS.highlight,
+          width: 3,
+          trim: 7,
+        });
+      for (const handle of overlay.memberHandles) {
+        const direction = enuOf(handle);
+        if (direction)
+          marks.push({
+            direction,
+            kind: 'DISC',
+            color: 'rgba(255, 214, 138, 0.28)',
+            ...markTiming,
+          });
+      }
+    } else if (overlay.kind === 'STAR_CALLOUT') {
+      const direction = enuOf(overlay.handle);
+      if (!direction || past) continue;
+      const color = CALLOUT_COLOURS[overlay.tone];
+      marks.push({ direction, kind: 'RING', color, ...markTiming });
+      labels.push({
+        direction,
+        text: overlay.text,
+        color,
+        font: font(700, 14),
+        priority: -1.5,
+        edged: true,
+        offset: -24,
+      });
+    } else if (overlay.kind === 'HORIZON_MARKS') {
+      for (const mark of overlay.marks) {
+        if (mark.target) continue; // The compass ring draws the Qibla itself.
+        line(
+          [
+            directionFromAltAz(0, mark.azimuthRadians),
+            directionFromAltAz(9 * DEG, mark.azimuthRadians),
+          ],
+          { color: LESSON_COLOURS.guide, width: 2.6, fixed: true },
+        );
+        // The sky already names the eight compass points on the ground line.
+        const eighth = mark.azimuthRadians / (45 * DEG);
+        if (Math.abs(eighth - Math.round(eighth)) < 0.02) continue;
+        labels.push({
+          direction: directionFromAltAz(9 * DEG, mark.azimuthRadians),
+          text: mark.text,
+          color: '#c9f1ff',
+          font: font(700, 16),
+          priority: -1.2,
           offset: 14,
           fixed: true,
         });
       }
     } else if (overlay.kind === 'QIBLA_MARK') {
-      const beam = qiblaBeamLayers(overlay.azimuthRadians, false);
+      const beam = qiblaBeamLayers(overlay.azimuthRadians);
       lines.push(...beam.lines);
       labels.push(...beam.labels);
     } else if (overlay.kind === 'HORIZON_ARC') {
@@ -312,6 +371,8 @@ export function overlayLayers(
         color: LESSON_COLOURS.qibla,
         width: 2.2,
       });
+      // The compass ring's own Qibla line is already named.
+      if (options.qiblaNamed) continue;
       labels.push({
         direction: directionFromAltAz(3 * DEG, overlay.toAzimuthRadians),
         text: 'القبلة',
@@ -339,7 +400,7 @@ export function overlayLayers(
       }
     }
   }
-  return { lines, labels };
+  return { lines, labels, marks };
 }
 
 /** The guide and history texts of the issued overlays, for the side panel. */
@@ -353,10 +414,8 @@ export function guideTexts(overlays: readonly SkyOverlayV2[]): { key: string; te
       overlay.kind === 'HORIZON_ARC'
     )
       return [{ key: overlay.relationshipId, text: overlay.explanation }];
-    if (overlay.kind === 'VERTICAL_TO_HORIZON') {
-      const history = overlay.historicalContext ? ` History: ${overlay.historicalContext}` : '';
-      return [{ key: overlay.relationshipId, text: `${overlay.explanation}${history}` }];
-    }
+    if (overlay.kind === 'VERTICAL_TO_HORIZON')
+      return [{ key: overlay.relationshipId, text: overlay.explanation }];
     return [];
   });
   return texts.filter((entry) => entry.text.trim().length > 0);

@@ -10,6 +10,7 @@ import { canonicalJson, sha256Hex } from './canonical-json.js';
 import { generateLessonContent, generateSyntheticTechnicalDataset } from './generate/content.js';
 import { generateLearningConfiguration } from './generate/learning-configuration.js';
 import { generateArabicSkyCulture } from './generate/arabic-sky.js';
+import { generateTeachingPlaces } from './generate/places.js';
 import { generateSkyArtifacts } from './generate/sky.js';
 import {
   generateEopBundle,
@@ -57,6 +58,7 @@ emit('data/generated/leap-seconds-iers-v1.json', leap);
 emit('data/generated/observer-umpsa-pekan-v1.json', observer);
 emit('data/generated/time-domain-profile-v1.json', domain);
 emit('data/generated/lesson-content-v1.json', content);
+emit('data/generated/teaching-places-v1.json', generateTeachingPlaces(root));
 emit('data/generated/learning-configuration-v1.json', learning);
 emit('data/generated/sky-field-hipparcos1997-v1.json', sky.field);
 emit('data/generated/sky-culture-iau-v1.json', sky.culture);

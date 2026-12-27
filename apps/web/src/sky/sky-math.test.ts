@@ -138,33 +138,6 @@ describe('star appearance', () => {
   });
 });
 
-describe('figure line trimming', () => {
-  it('leaves a gap at both ends and keeps short segments visible', async () => {
-    const { trimPolyline } = await import('./sky-types.js');
-    const trimmed = trimPolyline(
-      [
-        [0, 0],
-        [50, 0],
-        [100, 0],
-      ],
-      6,
-      6,
-    );
-    expect(trimmed[0]).toEqual([6, 0]);
-    expect(trimmed.at(-1)).toEqual([94, 0]);
-    const short = trimPolyline(
-      [
-        [0, 0],
-        [10, 0],
-      ],
-      6,
-      6,
-    );
-    expect(short[0]?.[0]).toBeCloseTo(2.5, 10);
-    expect(short.at(-1)?.[0]).toBeCloseTo(7.5, 10);
-  });
-});
-
 describe('label fonts', () => {
   it('reads the pixel size of a canvas font', async () => {
     const { fontPixels } = await import('./sky-types.js');

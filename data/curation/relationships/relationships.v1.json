@@ -125,7 +125,6 @@
         ],
         "throughStarId": "ufuq-star-003",
         "extensionRatio": 5,
-        "stepMarks": 5,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",
@@ -164,7 +163,6 @@
         "fromStarId": "ufuq-star-007",
         "throughStarId": "ufuq-star-008",
         "extensionRatio": 5.3,
-        "stepMarks": 5,
         "toStarId": "ufuq-star-006"
       },
       "layer": "MODERN_PEDAGOGICAL",

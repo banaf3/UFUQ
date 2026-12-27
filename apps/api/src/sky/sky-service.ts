@@ -9,6 +9,7 @@ import {
   type ExecutionScope,
   evaluateProfile,
   type GeometricHorizontalDirection,
+  TEACHING_SKY_POLICY_V1,
 } from '@ufuq/astronomy-core';
 import {
   SKY_CONTRACT_VERSION,
@@ -27,7 +28,9 @@ import {
   contentAccepted,
   type DatasetRegistration,
   LessonError,
+  nightFor,
 } from '../lesson/lesson-service.js';
+import { evaluateNight, isNightId, type TeachingNight } from '../lesson/teaching-night.js';
 
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
@@ -181,6 +184,23 @@ export function computeSky(
   };
 }
 
+/** A live or random night over one of the dataset's cities (IMP-029). */
+function computeNight(
+  registration: DatasetRegistration,
+  scope: ExecutionScope,
+  night: TeachingNight,
+): ComputedSky {
+  const sky = evaluateNight(registration.dataset, scope, night);
+  if (!sky.ok) throw new LessonError(422, sky.outcome, sky.detail, sky.outcome);
+  return {
+    utc: night.utc,
+    profileId: TEACHING_SKY_POLICY_V1.policyId,
+    routeDirections: sky.directions,
+    background: sky.display,
+    omittedStarCount: sky.omittedStarCount,
+  };
+}
+
 export class SkyService {
   private readonly cache = new Map<string, SkyViewV2>();
   private readonly maxEntries = 24;
@@ -203,7 +223,12 @@ export class SkyService {
     const content = data.content.value;
     let utc = request.utc;
     let scenarioId: string | null = null;
-    if (request.scenarioId !== undefined) {
+    let night: TeachingNight | null = null;
+    if (request.scenarioId !== undefined && isNightId(request.scenarioId)) {
+      night = nightFor(registration, scope, request.scenarioId);
+      utc = night.utc;
+      scenarioId = night.nightId;
+    } else if (request.scenarioId !== undefined) {
       const scenario = content?.scenarios.find((s) => s.scenarioId === request.scenarioId);
       if (!scenario)
         throw new LessonError(404, 'UNKNOWN_SCENARIO', `Unknown scenario ${request.scenarioId}.`);
@@ -218,15 +243,17 @@ export class SkyService {
       utc = scenario.utc;
       scenarioId = scenario.scenarioId;
     }
-    const observer = data.observer.value;
-    if (!observer) {
+    const preset = data.observer.value;
+    if (!night && !preset) {
       throw new LessonError(422, 'REQUIRED_ARTIFACT_UNAVAILABLE', 'Observer preset unavailable.');
     }
     const key = `${request.datasetId}|${scope}|${utc}|${scenarioId ?? ''}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
 
-    const sky = computeSky(registration, scope, utc as string, observer.presetId);
+    const sky = night
+      ? computeNight(registration, scope, night)
+      : computeSky(registration, scope, utc as string, preset?.presetId ?? '');
     const ids: string[] = [];
     const enu: number[] = [];
     const visualMagnitudes: number[] = [];
@@ -269,11 +296,17 @@ export class SkyService {
       executionScope: scope,
       utc: sky.utc,
       scenarioId,
-      observer: {
-        label: observer.displayLabel,
-        latitudeDegrees: observer.geodeticLatitudeDegrees,
-        longitudeDegrees: observer.geodeticLongitudeDegrees,
-      },
+      observer: night
+        ? {
+            label: night.place.name,
+            latitudeDegrees: night.place.latitudeDegrees,
+            longitudeDegrees: night.place.longitudeDegrees,
+          }
+        : {
+            label: preset?.displayLabel ?? '',
+            latitudeDegrees: preset?.geodeticLatitudeDegrees ?? 0,
+            longitudeDegrees: preset?.geodeticLongitudeDegrees ?? 0,
+          },
       stars: { count: ids.length, ids, enu, visualMagnitudes, colorIndices },
       culture,
       arabicNames,

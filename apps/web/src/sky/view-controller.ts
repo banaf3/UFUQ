@@ -3,14 +3,8 @@
  * view, the target it eases towards, drag inertia and the viewport size. Mutated only
  * through these methods from pointer handlers and the render loop.
  */
-import { type Flight, flyPath } from './fly-to.js';
-import {
-  clampFov,
-  createProjector,
-  PROJECTIONS,
-  type Projector,
-  type ViewState,
-} from './projection.js';
+import { type Pan, steadyPan } from './steady-pan.js';
+import { clampFov, createProjector, type Projector, type ViewState } from './projection.js';
 
 const DEG = Math.PI / 180;
 export const MIN_ALTITUDE = -85 * DEG;
@@ -26,8 +20,8 @@ export class ViewController {
   private dragging = false;
   private size = { width: 1, height: 1 };
   private requestFrameFn: () => void = () => undefined;
-  /** A van Wijk and Nuij flight in progress (lesson walkthroughs); any user input ends it. */
-  private flight: { readonly path: Flight; elapsedMs: number } | null = null;
+  /** A steady turn to another view (lessons); any user input ends it. */
+  private pan: { readonly path: Pan; elapsedMs: number } | null = null;
 
   constructor(initial: ViewState) {
     this.current = initial;
@@ -50,16 +44,16 @@ export class ViewController {
     return this.size.height;
   }
 
-  get flying(): boolean {
-    return this.flight !== null;
+  get panning(): boolean {
+    return this.pan !== null;
   }
 
   get settled(): boolean {
-    return this.current === this.goal && this.flight === null;
+    return this.current === this.goal && this.pan === null;
   }
 
-  /** Flies smoothly to a view (zooming out on long moves), then settles there. */
-  flyTo(change: Partial<ViewState>): void {
+  /** Turns to a view at one steady speed, then settles there. */
+  panTo(change: Partial<ViewState>): void {
     const projection = change.projection ?? this.goal.projection;
     const target: ViewState = {
       projection,
@@ -68,8 +62,7 @@ export class ViewController {
       fov: clampFov(change.fov ?? this.goal.fov, projection),
     };
     this.velocity = { azimuth: 0, altitude: 0 };
-    const maximum = PROJECTIONS[projection].maxFov;
-    this.flight = { path: flyPath(this.current, target, maximum), elapsedMs: 0 };
+    this.pan = { path: steadyPan(this.current, target), elapsedMs: 0 };
     this.goal = target;
   }
 
@@ -93,7 +86,7 @@ export class ViewController {
 
   /** Eases towards the change; without animation the view jumps there. */
   setTarget(change: Partial<ViewState>, animate = true): void {
-    this.flight = null;
+    this.pan = null;
     const projection = change.projection ?? this.goal.projection;
     this.goal = {
       projection,
@@ -111,7 +104,7 @@ export class ViewController {
   }
 
   beginDrag(): void {
-    this.flight = null;
+    this.pan = null;
     this.dragging = true;
     this.velocity = { azimuth: 0, altitude: 0 };
     this.goal = this.current;
@@ -132,7 +125,7 @@ export class ViewController {
   }
 
   zoomTo(fov: number): void {
-    this.flight = null;
+    this.pan = null;
     this.current = { ...this.current, fov: clampFov(fov, this.current.projection) };
     this.goal = this.current;
   }
@@ -144,15 +137,15 @@ export class ViewController {
 
   /** Advances inertia and easing by dt seconds; true while still moving. */
   step(dt: number): boolean {
-    if (this.flight) {
-      this.flight.elapsedMs += dt * 1000;
-      const t = this.flight.elapsedMs / this.flight.path.durationMs;
+    if (this.pan) {
+      this.pan.elapsedMs += dt * 1000;
+      const t = this.pan.elapsedMs / this.pan.path.durationMs;
       if (t < 1) {
-        this.current = this.flight.path.at(t);
+        this.current = this.pan.path.at(t);
         return true;
       }
       this.current = this.goal;
-      this.flight = null;
+      this.pan = null;
       return false;
     }
     let moving = false;

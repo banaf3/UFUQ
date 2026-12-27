@@ -1,25 +1,25 @@
+import { Dialog } from 'radix-ui';
 import { useEffect, useState, type FormEvent } from 'react';
 
-import type { AccountUserV1, AnalyticsV1, ProgressV1 } from '@ufuq/contracts';
+import type { AccountUserV1, ProgressV1 } from '@ufuq/contracts';
 
-import { ApiError, getAnalytics, getProgress, login, register } from '../api.js';
+import { getProgress, login, register } from '../api.js';
+import { message, when } from './format.js';
 
 const SCAFFOLD_TEXT = {
-  GUIDED: 'Guided (lines and names)',
+  GUIDED: 'Full help',
   FADING: 'Lines only',
-  INDEPENDENT: 'From memory',
+  INDEPENDENT: 'No help',
 } as const;
-
-const percent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
-const message = (caught: unknown) =>
-  caught instanceof ApiError ? caught.message : 'The server could not be reached.';
 
 /** Sign in or register (report UC-101). */
 export function SignInDialog({
   onSignedIn,
   onClose,
+  reason = null,
 }: {
+  /** Why an account is needed now. */
+  reason?: string | null;
   onSignedIn: (user: AccountUserV1) => void;
   onClose: () => void;
 }) {
@@ -44,82 +44,81 @@ export function SignInDialog({
     }
   };
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <form
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="account-title"
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={(event) => void submit(event)}
-      >
-        <h2 id="account-title">{mode === 'login' ? 'Sign in' : 'Create an account'}</h2>
-        {mode === 'register' && (
-          <label className="form-field">
-            <span>Name</span>
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              autoComplete="name"
-              required
-              maxLength={100}
-            />
-          </label>
-        )}
-        <label className="form-field">
-          <span>Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="email"
-            required
-            maxLength={100}
-          />
-        </label>
-        <label className="form-field">
-          <span>Password</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            required
-            minLength={mode === 'register' ? 8 : 1}
-            maxLength={64}
-          />
-          {mode === 'register' && <small>8 to 64 characters.</small>}
-        </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="dialog-buttons">
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
-          </button>
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setMode(mode === 'login' ? 'register' : 'login');
-            setError(null);
-          }}
-        >
-          {mode === 'login' ? 'New here? Create an account' : 'Have an account? Sign in'}
-        </button>
-      </form>
-    </div>
+    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="scrim" />
+        <Dialog.Content className="dialog" aria-describedby={undefined}>
+          <form className="account-form" onSubmit={(event) => void submit(event)}>
+            <Dialog.Title>{mode === 'login' ? 'Sign in' : 'Create an account'}</Dialog.Title>
+            {reason && <p>{reason}</p>}
+            {mode === 'register' && (
+              <label className="form-field">
+                <span>Name</span>
+                <input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  autoComplete="name"
+                  required
+                  maxLength={100}
+                />
+              </label>
+            )}
+            <label className="form-field">
+              <span>Email</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+                required
+                maxLength={100}
+              />
+            </label>
+            <label className="form-field">
+              <span>Password</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                required
+                minLength={mode === 'register' ? 8 : 1}
+                maxLength={64}
+              />
+              {mode === 'register' && <small>8 to 64 characters.</small>}
+            </label>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="dialog-buttons">
+              <button type="submit" className="primary" disabled={busy}>
+                {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
+              </button>
+              <button type="button" className="secondary" onClick={onClose}>
+                Cancel
+              </button>
+            </div>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login');
+                setError(null);
+              }}
+            >
+              {mode === 'login' ? 'New here? Create an account' : 'Have an account? Sign in'}
+            </button>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
 /** The learner's own progress (report UC-104). */
-export function ProgressPage({ onBack }: { onBack: () => void }) {
+export function ProgressPage({ onBack, onReset }: { onBack: () => void; onReset: () => void }) {
   const [progress, setProgress] = useState<ProgressV1 | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -142,23 +141,27 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
       {!progress && !error && <p>Loading…</p>}
       {empty && (
         <section className="empty">
-          <p>Your first practice answers will appear here.</p>
-          <p>Go back to the sky and choose the highlighted phase on the left.</p>
+          <p>No data available yet. Your answers will appear here after your first questions.</p>
+          <button type="button" className="primary" onClick={onBack}>
+            Choose a phase
+          </button>
         </section>
       )}
       {progress && (
         <>
           <p className="hint">
-            A correct answer shows what you found. Mastery is the tutor’s estimate across attempts.
-            Ungraded practice has no pass mark.
+            A skill is mastered only after you answer it correctly on your first try without any
+            help. Once you get a skill right with help, its next question comes without. Only your
+            first try at a question counts. A miss in a later phase can also lower the skill it
+            builds on, such as finding al-Jady when you look for True North.
           </p>
           <table className="data-table" aria-label="Skills">
             <thead>
               <tr>
                 <th scope="col">Skill</th>
                 <th scope="col">Progress</th>
-                <th scope="col">Support now</th>
-                <th scope="col">Correct / attempts</th>
+                <th scope="col">Next question</th>
+                <th scope="col">Correct answers</th>
                 <th scope="col">Updated</th>
               </tr>
             </thead>
@@ -167,17 +170,19 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
                 <tr key={skill.knowledgeComponentId}>
                   <th scope="row">{skill.name}</th>
                   <td>
-                    {skill.meetsMasteryThreshold
+                    {skill.mastered
                       ? 'Mastered'
                       : skill.correct > 0
-                        ? 'Answered correctly'
+                        ? skill.nextWithoutHelp
+                          ? 'Correct with help'
+                          : 'Answered correctly'
                         : skill.attempts
                           ? 'Keep practising'
                           : 'Not tried'}
                   </td>
-                  <td>{skill.scaffoldState ? SCAFFOLD_TEXT[skill.scaffoldState] : '—'}</td>
+                  <td>{skill.nextWithoutHelp ? 'Without help' : 'With help'}</td>
                   <td>
-                    {skill.correct} / {skill.attempts}
+                    {skill.correct} of {skill.attempts}
                   </td>
                   <td>{when(skill.lastUpdated)}</td>
                 </tr>
@@ -193,7 +198,7 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
                     <th scope="col">Time</th>
                     <th scope="col">Skill</th>
                     <th scope="col">Result</th>
-                    <th scope="col">Support</th>
+                    <th scope="col">Help shown</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -209,8 +214,8 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
                         {attempt.responseStatus === 'SCORED_CORRECT'
                           ? 'Correct'
                           : attempt.responseStatus === 'SCORED_INCORRECT'
-                            ? 'Incorrect'
-                            : 'Ungraded'}
+                            ? 'Not yet'
+                            : 'No pass mark'}
                       </td>
                       <td>
                         {attempt.scaffoldState
@@ -225,117 +230,12 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
               </table>
             </>
           )}
-        </>
-      )}
-    </main>
-  );
-}
-
-/** Read-only aggregate analytics for administrators (report UC-105). */
-export function AnalyticsPage({ onBack }: { onBack: () => void }) {
-  const [analytics, setAnalytics] = useState<AnalyticsV1 | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    getAnalytics().then(setAnalytics, (caught: unknown) => setError(message(caught)));
-  }, []);
-  const totals = analytics?.totals;
-  const busiest = Math.max(1, ...(analytics?.attemptsByDay.map((d) => d.attempts) ?? [1]));
-  return (
-    <main className="account-page" aria-labelledby="analytics-title">
-      <header className="account-header">
-        <h1 id="analytics-title">System analytics</h1>
-        <button type="button" className="secondary" onClick={onBack}>
-          Back to the sky
-        </button>
-      </header>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {!analytics && !error && <p>Loading…</p>}
-      {totals && analytics && (
-        <>
-          {totals.attempts === 0 && <p>No activity recorded yet.</p>}
-          <dl className="stat-tiles">
-            {[
-              ['Learners', totals.learners],
-              ['Administrators', totals.administrators],
-              ['Lessons started', totals.sessions],
-              ['Lessons completed', totals.completedSessions],
-              ['Answers', totals.attempts],
-              [
-                'Correct answers',
-                `${totals.correctAttempts}${totals.attempts > 0 ? ` (${percent(totals.correctAttempts / totals.attempts)})` : ''}`,
-              ],
-            ].map(([label, value]) => (
-              <div key={label as string}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <h2>Skills</h2>
-          <table className="data-table" aria-label="Skills across learners">
-            <thead>
-              <tr>
-                <th scope="col">Skill</th>
-                <th scope="col">Learners</th>
-                <th scope="col">Mean estimated mastery</th>
-                <th scope="col">At the threshold</th>
-                <th scope="col">Answers (correct)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {analytics.skills.map((skill) => (
-                <tr key={skill.knowledgeComponentId}>
-                  <th scope="row">{skill.name}</th>
-                  <td>{skill.learners}</td>
-                  <td>{percent(skill.meanMastery)}</td>
-                  <td>{skill.learnersAtThreshold}</td>
-                  <td>
-                    {skill.attempts} ({skill.correct})
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <h2>Answers per day (last 14 days)</h2>
-          {analytics.attemptsByDay.length === 0 ? (
-            <p>No answers in the last 14 days.</p>
-          ) : (
-            <ul className="bars" aria-label="Answers per day">
-              {analytics.attemptsByDay.map((day) => (
-                <li key={day.day}>
-                  <span className="bar-label">{day.day}</span>
-                  <span className="bar" style={{ width: `${(100 * day.attempts) / busiest}%` }} />
-                  <span>{day.attempts}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h2>Recent system events</h2>
-          <table className="data-table" aria-label="System log">
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Event</th>
-                <th scope="col">User</th>
-                <th scope="col">Detail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {analytics.recentLogs.map((log, i) => (
-                <tr key={`${log.time}-${i}`}>
-                  <td>{when(log.time)}</td>
-                  <td>{log.eventType}</td>
-                  <td>{log.userId ?? '—'}</td>
-                  <td>{log.description}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="hint">This view is read-only: no learner record can be changed here.</p>
+          <section className="reset-row">
+            <p>Start again from phase 1. This deletes your answers and skill levels.</p>
+            <button type="button" className="secondary" onClick={onReset}>
+              Reset progress
+            </button>
+          </section>
         </>
       )}
     </main>

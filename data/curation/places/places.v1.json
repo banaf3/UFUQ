@@ -1,0 +1,331 @@
+{
+  "curationType": "UFUQ_TEACHING_PLACE_CURATION",
+  "schemaVersion": 1,
+  "note": "Cities of the teaching sky (IMP-029, owner request 2026-12-27). Coordinates are GeoNames city points (https://www.geonames.org, CC BY 4.0), read from the all-the-cities 3.1.0 package on 2026-12-27; UMPSA Pekan reuses the existing observer point. Time zones are IANA identifiers and are used for display only. Left out on purpose: cities south of about 3 degrees north, where al-Jady is on or below the horizon and the lesson cannot be followed, and Makkah, where the Qibla changes from street to street so one city point would teach a wrong direction.",
+  "places": [
+    {
+      "placeId": "pekan",
+      "name": "UMPSA Pekan",
+      "country": "Malaysia",
+      "latitudeDegrees": 3.5466545,
+      "longitudeDegrees": 103.4273953,
+      "timeZone": "Asia/Kuala_Lumpur",
+      "source": {
+        "sourceId": "OPENSTREETMAP",
+        "locator": "node 12825444378, the reference point of observer-umpsa-pekan-v1"
+      }
+    },
+    {
+      "placeId": "kuala-lumpur",
+      "name": "Kuala Lumpur",
+      "country": "Malaysia",
+      "latitudeDegrees": 3.1412,
+      "longitudeDegrees": 101.68653,
+      "timeZone": "Asia/Kuala_Lumpur",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 1735161 (Kuala Lumpur)"
+      }
+    },
+    {
+      "placeId": "george-town",
+      "name": "George Town",
+      "country": "Malaysia",
+      "latitudeDegrees": 5.41123,
+      "longitudeDegrees": 100.33543,
+      "timeZone": "Asia/Kuala_Lumpur",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 1735106 (George Town)"
+      }
+    },
+    {
+      "placeId": "kota-bharu",
+      "name": "Kota Bharu",
+      "country": "Malaysia",
+      "latitudeDegrees": 6.12361,
+      "longitudeDegrees": 102.24333,
+      "timeZone": "Asia/Kuala_Lumpur",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 1736376 (Kota Bharu)"
+      }
+    },
+    {
+      "placeId": "kota-kinabalu",
+      "name": "Kota Kinabalu",
+      "country": "Malaysia",
+      "latitudeDegrees": 5.9749,
+      "longitudeDegrees": 116.0724,
+      "timeZone": "Asia/Kuching",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 1733432 (Kota Kinabalu)"
+      }
+    },
+    {
+      "placeId": "banda-aceh",
+      "name": "Banda Aceh",
+      "country": "Indonesia",
+      "latitudeDegrees": 5.54167,
+      "longitudeDegrees": 95.33333,
+      "timeZone": "Asia/Jakarta",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 1215502 (Banda Aceh)"
+      }
+    },
+    {
+      "placeId": "riyadh",
+      "name": "Riyadh",
+      "country": "Saudi Arabia",
+      "latitudeDegrees": 24.68773,
+      "longitudeDegrees": 46.72185,
+      "timeZone": "Asia/Riyadh",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 108410 (Riyadh)"
+      }
+    },
+    {
+      "placeId": "jeddah",
+      "name": "Jeddah",
+      "country": "Saudi Arabia",
+      "latitudeDegrees": 21.49012,
+      "longitudeDegrees": 39.18624,
+      "timeZone": "Asia/Riyadh",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 105343 (Jeddah)"
+      }
+    },
+    {
+      "placeId": "madinah",
+      "name": "Madinah",
+      "country": "Saudi Arabia",
+      "latitudeDegrees": 24.46861,
+      "longitudeDegrees": 39.61417,
+      "timeZone": "Asia/Riyadh",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 109223 (Medina)"
+      }
+    },
+    {
+      "placeId": "sanaa",
+      "name": "Sanaʿa",
+      "country": "Yemen",
+      "latitudeDegrees": 15.35472,
+      "longitudeDegrees": 44.20667,
+      "timeZone": "Asia/Aden",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 71137 (Sanaa)"
+      }
+    },
+    {
+      "placeId": "mukalla",
+      "name": "Mukalla",
+      "country": "Yemen",
+      "latitudeDegrees": 14.54248,
+      "longitudeDegrees": 49.12424,
+      "timeZone": "Asia/Aden",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 78754 (Mukalla)"
+      }
+    },
+    {
+      "placeId": "aden",
+      "name": "Aden",
+      "country": "Yemen",
+      "latitudeDegrees": 12.77944,
+      "longitudeDegrees": 45.03667,
+      "timeZone": "Asia/Aden",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 415189 (Aden)"
+      }
+    },
+    {
+      "placeId": "dubai",
+      "name": "Dubai",
+      "country": "United Arab Emirates",
+      "latitudeDegrees": 25.07725,
+      "longitudeDegrees": 55.30927,
+      "timeZone": "Asia/Dubai",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 292223 (Dubai)"
+      }
+    },
+    {
+      "placeId": "doha",
+      "name": "Doha",
+      "country": "Qatar",
+      "latitudeDegrees": 25.28545,
+      "longitudeDegrees": 51.53096,
+      "timeZone": "Asia/Qatar",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 290030 (Doha)"
+      }
+    },
+    {
+      "placeId": "manama",
+      "name": "Manama",
+      "country": "Bahrain",
+      "latitudeDegrees": 26.22787,
+      "longitudeDegrees": 50.58565,
+      "timeZone": "Asia/Bahrain",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 290340 (Manama)"
+      }
+    },
+    {
+      "placeId": "kuwait-city",
+      "name": "Kuwait City",
+      "country": "Kuwait",
+      "latitudeDegrees": 29.36972,
+      "longitudeDegrees": 47.97833,
+      "timeZone": "Asia/Kuwait",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 285787 (Kuwait City)"
+      }
+    },
+    {
+      "placeId": "muscat",
+      "name": "Muscat",
+      "country": "Oman",
+      "latitudeDegrees": 23.58413,
+      "longitudeDegrees": 58.40778,
+      "timeZone": "Asia/Muscat",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 287286 (Muscat)"
+      }
+    },
+    {
+      "placeId": "baghdad",
+      "name": "Baghdad",
+      "country": "Iraq",
+      "latitudeDegrees": 33.34058,
+      "longitudeDegrees": 44.40088,
+      "timeZone": "Asia/Baghdad",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 98182 (Baghdad)"
+      }
+    },
+    {
+      "placeId": "amman",
+      "name": "Amman",
+      "country": "Jordan",
+      "latitudeDegrees": 31.95522,
+      "longitudeDegrees": 35.94503,
+      "timeZone": "Asia/Amman",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 250441 (Amman)"
+      }
+    },
+    {
+      "placeId": "damascus",
+      "name": "Damascus",
+      "country": "Syria",
+      "latitudeDegrees": 33.5102,
+      "longitudeDegrees": 36.29128,
+      "timeZone": "Asia/Damascus",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 170654 (Damascus)"
+      }
+    },
+    {
+      "placeId": "cairo",
+      "name": "Cairo",
+      "country": "Egypt",
+      "latitudeDegrees": 30.06263,
+      "longitudeDegrees": 31.24967,
+      "timeZone": "Africa/Cairo",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 360630 (Cairo)"
+      }
+    },
+    {
+      "placeId": "khartoum",
+      "name": "Khartoum",
+      "country": "Sudan",
+      "latitudeDegrees": 15.55177,
+      "longitudeDegrees": 32.53241,
+      "timeZone": "Africa/Khartoum",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 379252 (Khartoum)"
+      }
+    },
+    {
+      "placeId": "tunis",
+      "name": "Tunis",
+      "country": "Tunisia",
+      "latitudeDegrees": 36.81897,
+      "longitudeDegrees": 10.16579,
+      "timeZone": "Africa/Tunis",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 2464470 (Tunis)"
+      }
+    },
+    {
+      "placeId": "casablanca",
+      "name": "Casablanca",
+      "country": "Morocco",
+      "latitudeDegrees": 33.58831,
+      "longitudeDegrees": -7.61138,
+      "timeZone": "Africa/Casablanca",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 2553604 (Casablanca)"
+      }
+    },
+    {
+      "placeId": "istanbul",
+      "name": "Istanbul",
+      "country": "Türkiye",
+      "latitudeDegrees": 41.01384,
+      "longitudeDegrees": 28.94966,
+      "timeZone": "Europe/Istanbul",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 745044 (Istanbul)"
+      }
+    },
+    {
+      "placeId": "karachi",
+      "name": "Karachi",
+      "country": "Pakistan",
+      "latitudeDegrees": 24.8608,
+      "longitudeDegrees": 67.0104,
+      "timeZone": "Asia/Karachi",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 1174872 (Karachi)"
+      }
+    },
+    {
+      "placeId": "dhaka",
+      "name": "Dhaka",
+      "country": "Bangladesh",
+      "latitudeDegrees": 23.7104,
+      "longitudeDegrees": 90.40744,
+      "timeZone": "Asia/Dhaka",
+      "source": {
+        "sourceId": "GEONAMES",
+        "locator": "geonameId 1185241 (Dhaka)"
+      }
+    }
+  ]
+}

@@ -50,6 +50,48 @@ export interface DatasetSummaryV2 {
   readonly learningPath: readonly LearningPhaseV2[];
   /** Short learner-facing names of the ring skills, by knowledge component. */
   readonly skillLabels: Readonly<Record<string, string>>;
+  /** Cities whose sky can be shown now or on a random night; empty for a dataset without. */
+  readonly places: readonly TeachingPlaceV2[];
+}
+
+/** A city of the teaching sky (IMP-029). */
+export interface TeachingPlaceV2 {
+  readonly placeId: string;
+  readonly name: string;
+  readonly country: string;
+  readonly latitudeDegrees: number;
+  readonly longitudeDegrees: number;
+  /** IANA time zone, for showing local time. */
+  readonly timeZone: string;
+}
+
+/** The sky to teach with: this moment, or a random dark night. There is no date picker. */
+export type NightModeV2 = 'LIVE' | 'RANDOM';
+
+export interface CreateNightRequestV2 {
+  readonly contractVersion: LessonContractVersion;
+  readonly datasetId: string;
+  readonly executionScope: LessonExecutionScope;
+  readonly placeId: string;
+  readonly when: NightModeV2;
+  /** The phase to teach: a random night then has its stars well up. */
+  readonly phaseId?: string;
+}
+
+export interface NightV2 {
+  readonly contractVersion: LessonContractVersion;
+  /** Use as the scenarioId of a sky, walkthrough or lesson request. */
+  readonly scenarioId: string;
+  readonly placeId: string;
+  readonly when: NightModeV2;
+  readonly utc: string;
+  /** Local date and time at the place. */
+  readonly label: string;
+  readonly light: 'NIGHT' | 'TWILIGHT' | 'DAY';
+  /** False when the phase's stars are not well up at this moment (LIVE only). */
+  readonly ready: boolean;
+  /** One plain sentence for the learner about this sky, or null when nothing needs saying. */
+  readonly note: string | null;
 }
 
 export type LearningPhaseKindV2 = 'ORIENTATION' | 'SKILL' | 'CAPSTONE';
@@ -142,11 +184,8 @@ export type SkyOverlayV2 =
       readonly fromHandle: string;
       readonly throughHandle: string;
       readonly extensionRatio: number;
-      readonly stepMarks: number;
       readonly layer: string;
       readonly explanation: string;
-      /** While the sky turns, the ray is drawn only while throughHandle is at least this high. */
-      readonly minimumAltitudeRadians?: number;
     }
   | {
       /**
@@ -159,7 +198,6 @@ export type SkyOverlayV2 =
       readonly strokes: readonly (readonly [fromHandle: string, throughHandle: string])[];
       readonly throughHandle: string;
       readonly extensionRatio: number;
-      readonly stepMarks: number;
       readonly layer: string;
       readonly explanation: string;
     }
@@ -183,11 +221,6 @@ export type SkyOverlayV2 =
       readonly layer: string;
       readonly explanation: string;
       readonly historicalContext: string | null;
-      /**
-       * While the sky turns, the vertical follows the star and is drawn only while the star
-       * is above the horizon and no higher than this (a backup that holds only when low).
-       */
-      readonly maximumAltitudeRadians?: number;
     }
   | {
       /**
@@ -245,6 +278,31 @@ export type SkyOverlayV2 =
       readonly azimuthRadians: number;
     }
   | {
+      /**
+       * The figure being taught, drawn brighter than the rest: thick lines and a halo on
+       * each of its stars.
+       */
+      readonly kind: 'FIGURE_HIGHLIGHT';
+      readonly segments: readonly (readonly [string, string])[];
+      readonly memberHandles: readonly string[];
+    }
+  | {
+      /** One star the text talks about, ringed and labelled with the words the text uses. */
+      readonly kind: 'STAR_CALLOUT';
+      readonly handle: string;
+      readonly text: string;
+      readonly tone: 'GOLD' | 'ORANGE' | 'BLUE';
+    }
+  | {
+      /** Named points on the horizon, for finding a direction by halving a quarter turn. */
+      readonly kind: 'HORIZON_MARKS';
+      readonly marks: readonly {
+        readonly azimuthRadians: number;
+        readonly text: string;
+        readonly target: boolean;
+      }[];
+    }
+  | {
       /** The turn along the horizon from True North to a direction (cue QIBLA_ARC_FULL). */
       readonly kind: 'HORIZON_ARC';
       readonly relationshipId: string;
@@ -282,11 +340,15 @@ export interface LessonStepPromptV2 {
    */
   readonly hideCardinalLabels: boolean;
   /**
-   * Draws the compass ring on the horizon (degree ticks from True North, with the learner's
-   * facing bearing). Always on for the Qibla step, whose task is the turn from north;
-   * otherwise only when the compass cue is issued.
+   * Draws the horizon ring with a marker for the way the learner faces. Always on while a
+   * direction is asked for, because the marker is what the learner answers with.
    */
   readonly compassRing: boolean;
+  /**
+   * Four lines standing on the horizon at north, east, south and west, without letters or
+   * names. Shown for the Qibla once True North is found, with or without help (IMP-033).
+   */
+  readonly directionLines: boolean;
   readonly support: IssuedSupportV2;
   /** Everything the scene shows for this step: the issued cues and nothing else. */
   readonly overlays: readonly SkyOverlayV2[];
@@ -348,7 +410,10 @@ export interface CreateWalkthroughRequestV2 {
  * a figure's place changes through the night (POLE_TURNING).
  */
 export interface SkyMotionV2 {
-  readonly kind: 'GLOBE_TURNING' | 'RISING_EAST' | 'SETTING_WEST' | 'POLE_TURNING';
+  readonly kind:
+    'GLOBE_TURNING' | 'RISING_EAST' | 'SETTING_WEST' | 'POLE_TURNING' | 'FIGURE_ACROSS';
+  /** Where the turning stops (rad from the loaded sky): the figure has set. */
+  readonly endTurnRadians?: number;
   /** How fast the animation turns the sky (one day takes 2 pi / this many seconds). */
   readonly radiansPerSecond: number;
 }
@@ -379,6 +444,14 @@ export interface WalkthroughFrameV2 {
   readonly compassRing: { readonly qiblaAzimuthRadians: number | null } | null;
   /** The sky turning, or null for a still sky. */
   readonly motion: SkyMotionV2 | null;
+  /**
+   * The sky turned about the pole before the frame is shown (rad, positive as time passes),
+   * so a figure can be taught where it is useful: low in the east, low in the west, or at
+   * its highest. Focus directions and overlays already mean the turned sky.
+   */
+  readonly startTurnRadians?: number;
+  /** What to do or check outdoors, one sentence. */
+  readonly tip?: string | null;
   /** Optional unscored predict-and-reveal prompt (orientation / helper check). */
   readonly predict?: WalkthroughPredictV2 | null;
 }
@@ -467,6 +540,21 @@ export interface TutoringTraceV2 {
   readonly scaffoldReasonCode: string;
   readonly masteryThresholdStatus: string;
   readonly independentConfirmationStatus: string;
+  /** The server's decision: threshold met and answered correctly on a first try without help. */
+  readonly mastered: boolean;
+  /** The next question on this skill comes without help. */
+  readonly nextWithoutHelp: boolean;
+  /** The earlier skill this task builds on, when the answer also said something about it. */
+  readonly prerequisite: {
+    readonly knowledgeComponentId: KnowledgeComponentIdV2;
+    readonly masteryBefore: number;
+    readonly masteryAfter: number;
+    readonly revisionBefore: number;
+    readonly revisionAfter: number;
+    readonly masteredBefore: boolean;
+    readonly mastered: boolean;
+    readonly nextWithoutHelp: boolean;
+  } | null;
 }
 
 export interface StepFeedbackV2 {
@@ -480,13 +568,19 @@ export interface StepFeedbackV2 {
    */
   readonly result: 'CORRECT' | 'INCORRECT' | 'MEASURED_NO_TOLERANCE';
   readonly feedback: string;
+  /** True when this incorrect answer's overlays show the learner where the answer is. */
+  readonly revealed?: boolean;
   /** Only after a correct pointing answer. Opaque handle in the current lesson. */
   readonly acceptedStarHandle?: string;
   readonly measurement: {
     readonly angularDifferenceRadians: number;
     readonly targetCueAzimuthRadians: number | null;
   } | null;
-  /** Shown only when the lesson completes: the route summary. */
+  /**
+   * After a correct answer: the whole figure, guide or direction the learner has found.
+   * After several misses on one step: the same, as help. When the lesson completes: the
+   * route summary.
+   */
   readonly overlays: readonly SkyOverlayV2[];
   readonly nextStep: LessonStepPromptV2 | null;
   readonly completed: boolean;
@@ -590,6 +684,34 @@ export function parseCreateWalkthroughRequest(value: unknown): Parsed<CreateWalk
   )
     return { ok: false, reason: 'phaseId must be an identifier.' };
   return { ok: true, value: body as unknown as CreateWalkthroughRequestV2 };
+}
+
+/** Framework-free validator for the night request (IMP-019). */
+export function parseCreateNightRequest(value: unknown): Parsed<CreateNightRequestV2> {
+  const body = objectWith(value, [
+    'contractVersion',
+    'datasetId',
+    'executionScope',
+    'placeId',
+    'when',
+    'phaseId',
+  ]);
+  if (typeof body === 'string') return { ok: false, reason: body };
+  if (body.contractVersion !== LESSON_CONTRACT_VERSION)
+    return { ok: false, reason: `contractVersion must be ${LESSON_CONTRACT_VERSION}.` };
+  for (const key of ['datasetId', 'placeId'] as const)
+    if (typeof body[key] !== 'string' || !IDENTIFIER.test(body[key]))
+      return { ok: false, reason: `${key} required.` };
+  if (!SCOPES.has(body.executionScope as string))
+    return { ok: false, reason: 'Unknown executionScope.' };
+  if (body.when !== 'LIVE' && body.when !== 'RANDOM')
+    return { ok: false, reason: 'when must be LIVE or RANDOM.' };
+  if (
+    body.phaseId !== undefined &&
+    (typeof body.phaseId !== 'string' || !IDENTIFIER.test(body.phaseId))
+  )
+    return { ok: false, reason: 'phaseId must be an identifier.' };
+  return { ok: true, value: body as unknown as CreateNightRequestV2 };
 }
 
 function parseAnswer(value: unknown): string | null {

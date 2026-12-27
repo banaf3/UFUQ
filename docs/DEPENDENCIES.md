@@ -68,3 +68,16 @@ unvalidated version choice now.
   CPython 3.14.6 already pinned for the astronomy reference.
 - pyBKT (EDM 2021) is a candidate calibration tool for BKT-002 only if participant data
   and ethics later permit; it is not a dependency.
+
+## Learner interface notes (2026-12-27)
+
+Exact versions, all in `apps/web`:
+
+- `radix-ui` 1.10.1 (MIT): accessible dialogs, popovers, menus, switches and toggles.
+- `vaul` 1.1.2 (MIT): the bottom sheets on a phone.
+- `cmdk` 1.1.1 (MIT): the searchable city and star lists.
+- `lucide-react` 1.96.0 (ISC): icons.
+- `@fontsource-variable/readex-pro` 6.0.1 (OFL-1.1): the interface typeface, which has
+  Latin and Arabic letters.
+
+The styling stays in UFUQ's own `styles.css`.

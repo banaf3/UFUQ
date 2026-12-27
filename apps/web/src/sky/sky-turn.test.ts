@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Vec3 } from './projection.js';
-import { applyTurn, poleAxis, turnMatrix } from './sky-turn.js';
-import { withHorizonCrossings } from './sky-types.js';
+import { advance, applyTurn, poleAxis, startTurn, turnMatrix } from './sky-turn.js';
 
 const close = (a: readonly number[], b: readonly number[]) =>
   a.forEach((value, i) => expect(value).toBeCloseTo(b[i] as number, 9));
@@ -36,17 +35,42 @@ describe('the turning sky (phase 1)', () => {
   });
 });
 
-describe('lines that cross the horizon as the sky turns', () => {
-  it('end exactly on the horizon between the last point above and the first below', () => {
-    const points: Vec3[] = [
-      [0, Math.cos(0.2), Math.sin(0.2)],
-      [0, Math.cos(-0.2), Math.sin(-0.2)],
-    ];
-    const crossed = withHorizonCrossings(points);
-    expect(crossed).toHaveLength(3);
-    expect(crossed[1]).toEqual([0, 1, 0]);
-    // A line wholly above the horizon is returned as it is.
-    const above = points.slice(0, 1);
-    expect(withHorizonCrossings(above)).toBe(above);
+describe('the sky only ever turns one way', () => {
+  const turn = (startRadians: number, startKey: string, radiansPerSecond = 0.2) => ({
+    axis: poleAxis(3.5),
+    radiansPerSecond,
+    startKey,
+    startRadians,
+  });
+
+  it('moves every star that is not at the pole westward, frame after frame', () => {
+    const axis = poleAxis(3.5);
+    let state = startTurn(turn(0, 'a'));
+    // A star high in the south drifts from east to west (its east part falls all the time).
+    const star: Vec3 = [0.3, -0.6, Math.sqrt(1 - 0.09 - 0.36)];
+    let east = star[0];
+    for (let i = 0; i < 100; i += 1) {
+      state = advance(state, turn(0, 'a'), 1 / 60);
+      const now = applyTurn(turnMatrix(axis, state.elapsed), star)[0];
+      expect(now).toBeLessThan(east);
+      east = now;
+    }
+  });
+
+  it('shows another moment at once instead of turning back to it', () => {
+    const before = advance(startTurn(turn(0, 'a')), turn(0, 'a'), 5);
+    expect(before.elapsed).toBeCloseTo(1, 12);
+    const after = advance(before, turn(-0.7, 'b', 0), 1 / 60);
+    expect(after).toEqual({ key: 'b', elapsed: -0.7 });
+  });
+
+  it('holds still while paused, never runs backwards, and wraps after a whole turn', () => {
+    const state = { key: 'a', elapsed: 1 };
+    expect(advance(state, turn(0, 'a', 0), 1)).toBe(state);
+    expect(advance(state, turn(0, 'a', -1), 1)).toBe(state);
+    expect(advance({ key: 'a', elapsed: 6.2 }, turn(0, 'a', 1), 1).elapsed).toBeCloseTo(
+      7.2 - 2 * Math.PI,
+      12,
+    );
   });
 });

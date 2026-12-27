@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/tajawal/500.css';
 import '@fontsource/tajawal/700.css';
-import '../styles.css';
+import './base.css';
 import './style.css';
 import { SkyCanvas, type SkyCanvasHandle } from '../sky/SkyCanvas.js';
 import {
@@ -13,7 +13,7 @@ import {
   type ProjectionId,
   type ViewState,
 } from '../sky/projection.js';
-import { StarCard, FigureCard } from '../explorer/ExplorerPage.js';
+import { StarCard, FigureCard } from '../explorer/cards.js';
 import {
   findOptions,
   foldName,
@@ -102,14 +102,11 @@ export function Demo({ data }: { data: Catalogue }) {
       const [a, b, p] = pointers.map((i) => stars[i]!.enu);
       const color = '#ffd286';
       if (step === 1) {
-        const ray = greatCircleRay(a!, b!, 5.3, 5);
-        result.lines.push(
-          { points: ray.points, color, width: 2, dash: [6, 4] },
-          ...ray.ticks.map((points) => ({ points, color, width: 1.5 })),
-        );
+        const ray = greatCircleRay(a!, b!, 5.3);
+        result.lines.push({ points: ray.points, color, width: 2, dash: [6, 4] });
       }
       if (step === 2)
-        result.lines.push({ points: [p!], color, width: 2, dash: [5, 4], vertical: {} });
+        result.lines.push({ points: [p!], color, width: 2, dash: [5, 4], vertical: true });
       ['Merak', 'Dubhe', 'Al-Jady · الجدي'].forEach((text, i) => {
         if ((step === 0 && i === 2) || (step === 2 && i < 2)) return;
         result.labels.unshift({
@@ -150,7 +147,7 @@ export function Demo({ data }: { data: Catalogue }) {
         ? [next]
         : (sky.culture?.figures.find((f) => f.figureId === next)?.memberIndices ?? []);
     const centre = meanDirection(members.map((i) => stars[i]!.enu));
-    if (centre) canvas.current?.flyTo({ ...altAz(centre), fov: 65 * deg });
+    if (centre) canvas.current?.panTo({ ...altAz(centre), fov: 65 * deg });
   };
   const guideStep = (i: number) => {
     if (i === 0) {

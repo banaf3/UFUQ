@@ -241,6 +241,26 @@ generator (mulberry32; CPython `random.Random` for the oracle) and case counts.
 
 ## Phase 5 tests
 
+- IMP-029: `apps/api/src/nights.test.ts` checks live and random nights, refusals, the
+  strict scope, and the teaching sky against the strict profile (below 20 arcsec). The
+  validator tests refuse southern or uncited cities.
+- IMP-033: retries change nothing, the two-skill update against hand-worked values, no effect
+  with full help or within the same lesson, both rows or neither in MySQL, one slip against
+  two, the four plain lines, and administrators refused every learning route, blocking,
+  passwords and their log entries.
+- IMP-032: a figure's line counts and its ends do not extend it, mastery only after a first
+  try without help (pure rules, and one real phase through the API), both helpers' states,
+  the moving steps stop at setting in all 27 cities, heights without hands or degrees, and
+  Qibla steps that name the city.
+- IMP-031: the sky only turns westward and jumps to another moment, the pan keeps one speed
+  and never zooms out, the line buffer, the phase list's states, and that a reset deletes
+  only the signed-in learner's progress (`test:integration`).
+- IMP-030: no degree number in any lesson text of any city, the orange-star rule in all 27
+  cities, still poses, callouts, one plain guide line, the lit figure, Next in path order
+  and one spelling of names. The real-sky tests need the local IERS extract, so CI skips
+  them. The learner's screens were checked by driving all six phases in Chromium at
+  desktop, tablet and phone sizes; that check is manual, not a CI test.
+
 - IMP-028 checks question-free walkthroughs across the real phase/night matrix,
   orientation-only completion requests, phase completion on a successful
   commit, no completion for stale revisions and unique legacy route matching.

@@ -1,7 +1,7 @@
 /**
  * Learning-path navigation and phase rings (docs/LEARNING_PATH.md). Pure. Each phase ring
  * has one segment per skill the phase assesses: not yet, finished (answered correctly in an
- * assessment) or mastered (the server's BKT threshold decision). It shows no percentages;
+ * assessment) or mastered (also answered on a first try without help, decided by the server). It shows no percentages;
  * mastery itself stays on the server, where it also sets the support of the next assessment.
  */
 import type { LearningPhaseV2, SkillProgressV1, TutoringTraceV2 } from '@ufuq/contracts';
@@ -25,19 +25,43 @@ export function scenarioForPractice(phase: LearningPhaseV2): string | null {
   return phase.scenarioIds[Math.floor(Math.random() * phase.scenarioIds.length)] ?? null;
 }
 
-/** Follow the sequence first. After the first pass, revisit skills below mastery. */
-export function suggestedPhase(
+/** The first phase not finished yet, in path order; null once all are finished. */
+export function nextUp(
+  phases: readonly LearningPhaseV2[],
+  completed: ReadonlySet<string>,
+): LearningPhaseV2 | null {
+  const ordered = [...phases].filter((p) => p.scenarioIds.length).sort((a, b) => a.order - b.order);
+  return ordered.find((p) => !completed.has(p.phaseId)) ?? null;
+}
+
+/**
+ * A skill worth practising again, offered beside the next step and never instead of it: the
+ * first phase with a skill tried but not mastered.
+ */
+export function phaseToPractise(
   phases: readonly LearningPhaseV2[],
   records: SkillRecords,
-  completed: ReadonlySet<string>,
-) {
+): LearningPhaseV2 | null {
   const ordered = [...phases].filter((p) => p.scenarioIds.length).sort((a, b) => a.order - b.order);
   return (
-    ordered.find((p) => !completed.has(p.phaseId)) ??
-    ordered.find((p) => p.ringSkillIds.some((id) => !records.get(id)?.mastered)) ??
-    ordered.at(-1) ??
-    null
+    ordered.find((p) =>
+      p.ringSkillIds.some((id) => records.get(id)?.attempted && !records.get(id)?.mastered),
+    ) ?? null
   );
+}
+
+/**
+ * What a finished round still leaves open in its phase: null when every skill is mastered,
+ * else whether the next round asks for them without help.
+ */
+export function anotherRound(
+  phase: LearningPhaseV2,
+  records: SkillRecords,
+): { readonly withoutHelp: boolean } | null {
+  const open = phase.ringSkillIds
+    .map((id) => records.get(id))
+    .filter((record) => !record?.mastered);
+  return open.length === 0 ? null : { withoutHelp: open.some((record) => record?.nextWithoutHelp) };
 }
 
 export type SkillStatus = 'NOT_YET' | 'FINISHED' | 'MASTERED';
@@ -47,8 +71,10 @@ export interface SkillRecord {
   /** At least one correct answer for the skill in an assessment. */
   readonly finished: boolean;
   readonly attempted?: boolean;
-  /** The server's mastery decision (BKT mastery at or above the configured threshold). */
+  /** The server's decision: reliable, and right on a first try without help. */
   readonly mastered: boolean;
+  /** Its next question comes without help. */
+  readonly nextWithoutHelp?: boolean;
 }
 
 export type SkillRecords = ReadonlyMap<string, SkillRecord>;
@@ -62,8 +88,9 @@ export function skillRecordsFromProgress(
       skill.knowledgeComponentId,
       {
         attempted: skill.attempts > 0,
-        finished: skill.correct > 0 || skill.meetsMasteryThreshold,
-        mastered: skill.meetsMasteryThreshold,
+        finished: skill.correct > 0 || skill.mastered,
+        mastered: skill.mastered,
+        nextWithoutHelp: skill.nextWithoutHelp,
       },
     ]),
   );
@@ -76,8 +103,18 @@ export function withTrace(records: SkillRecords, trace: TutoringTraceV2): Map<st
   next.set(trace.knowledgeComponentId, {
     attempted: true,
     finished: (before?.finished ?? false) || trace.responseStatus === 'SCORED_CORRECT',
-    mastered: trace.masteryThresholdStatus === 'MEETS_THRESHOLD',
+    mastered: trace.mastered,
+    nextWithoutHelp: trace.nextWithoutHelp,
   });
+  // The answer may also have moved the earlier skill it builds on (IMP-033).
+  const basis = trace.prerequisite;
+  const known = basis && records.get(basis.knowledgeComponentId);
+  if (basis && known)
+    next.set(basis.knowledgeComponentId, {
+      ...known,
+      mastered: basis.mastered,
+      nextWithoutHelp: basis.nextWithoutHelp,
+    });
   return next;
 }
 
@@ -155,4 +192,26 @@ export function segmentPath(
   const end = (index + 1) * span - gapDegrees / 2;
   const large = end - start > 180 ? 1 : 0;
   return `M ${point(start)} A ${radius} ${radius} 0 ${large} 1 ${point(end)}`;
+}
+
+/** One word for a phase's circle: mastered when every skill is, finished when it was done. */
+export function phaseStatus(
+  phase: LearningPhaseV2,
+  records: SkillRecords,
+  completedPhaseIds: ReadonlySet<string>,
+): SkillStatus {
+  if (phase.ringSkillIds.length > 0 && phase.ringSkillIds.every((id) => records.get(id)?.mastered))
+    return 'MASTERED';
+  return completedPhaseIds.has(phase.phaseId) ? 'FINISHED' : 'NOT_YET';
+}
+
+/** How far along the path the learner is, in words. */
+export function journeyCount(
+  phases: readonly LearningPhaseV2[],
+  completedPhaseIds: ReadonlySet<string>,
+): string {
+  const done = phases.filter((phase) => completedPhaseIds.has(phase.phaseId)).length;
+  return done === phases.length
+    ? 'You have finished all the phases'
+    : `${done} of ${phases.length} phases finished`;
 }

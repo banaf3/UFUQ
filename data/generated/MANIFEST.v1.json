@@ -39,19 +39,28 @@
     {
       "approvalState": "REVIEW_REQUIRED",
       "artifactId": "lesson-content-v1",
-      "byteLength": 65602,
+      "byteLength": 70669,
       "path": "data/generated/lesson-content-v1.json",
-      "payloadSha256": "d3c9fc43a0002861a1cd5c44ce52830b3edc0cfd120e849da08af18df5ed228c",
-      "sha256": "6cd0742791777b66a8be00e934a64af5e4cd654872403b86d1379fbb66e95c57",
+      "payloadSha256": "14d835b85fa1d49155c2498767a19225ee2e696052a9103eb887e32dfe3b647c",
+      "sha256": "97b9b1ae488537ec1321cddeb0d95837bf5ca96fae9c6626c07862042e804d18",
+      "tracked": true
+    },
+    {
+      "approvalState": "REVIEW_REQUIRED",
+      "artifactId": "teaching-places-v1",
+      "byteLength": 9414,
+      "path": "data/generated/teaching-places-v1.json",
+      "payloadSha256": "c62afa10e6e6f07f8d15e0d47dfdc1441338a9921d64ad47b39fcc9500b466a9",
+      "sha256": "1ca73b71bd4a482fcb1d54b0c76bf2c5dae1abc1a05cb8e77f3787db1bea7159",
       "tracked": true
     },
     {
       "approvalState": "REVIEW_REQUIRED",
       "artifactId": "learning-configuration-v1",
-      "byteLength": 6508,
+      "byteLength": 6793,
       "path": "data/generated/learning-configuration-v1.json",
-      "payloadSha256": "b4288d028a60a05fc573b50d13b4e713a3508a46187b84e56b9dbec39e16bb72",
-      "sha256": "d8aaa165040e522c45ec9afb24ce94616496a44d647d1cde3b8d991524c26f2f",
+      "payloadSha256": "ede849a19e6e1258e5e4f9adc836f89fdc6ac69dc2e61681bd2ff6e2ff3b2dad",
+      "sha256": "314020faf8189c09a83f89b5848a0d6bafaa350068fca60c66605e0840ba8c38",
       "tracked": true
     },
     {

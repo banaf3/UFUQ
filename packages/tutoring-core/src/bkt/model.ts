@@ -122,6 +122,26 @@ export function learningTransition(probability: number, parameters: BktParameter
   return probability + (1 - probability) * parameters.learn;
 }
 
+/**
+ * What an answer to a task that needs two skills says about the skill it builds on: Bayes'
+ * rule with both skills needed, so a correct answer has probability 1 - S when both are
+ * known and G otherwise. The blame for a miss falls mostly on the weaker skill. There is no
+ * new parameter, and no learning transition: the skill itself was not practised (IMP-033).
+ */
+export function posteriorOfPrerequisite(
+  prerequisite: number,
+  asked: number,
+  evidence: BinaryEvidence,
+  parameters: BktParameterSet,
+): number | null {
+  const { guess, slip } = parameters;
+  const correctWhenKnown = asked * (1 - slip) + (1 - asked) * guess;
+  const known = evidence === 'CORRECT' ? correctWhenKnown : 1 - correctWhenKnown;
+  const unknown = evidence === 'CORRECT' ? guess : 1 - guess;
+  const denominator = prerequisite * known + (1 - prerequisite) * unknown;
+  return denominator > 0 ? (prerequisite * known) / denominator : null;
+}
+
 export type ModelDecisionRecord =
   | {
       readonly kind: 'OBSERVATION';

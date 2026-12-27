@@ -92,7 +92,7 @@ async function moveCircleTo(page: Page, from: View, to: View): Promise<View> {
 }
 
 /** A correct answer waits for the learner: the result card has a Next button. */
-async function next(page: Page, label = 'Next →') {
+async function next(page: Page, label = 'Next') {
   // Exact: a phase button's label may say a skill is "finished".
   await page.getByRole('button', { name: label, exact: true }).click();
 }
@@ -145,9 +145,11 @@ async function faceNorthAndConfirm(page: Page, from: View): Promise<View> {
   return at;
 }
 
-test('adaptive synthetic lesson: guided first, support fades in the next lesson', async ({
+test('adaptive synthetic lesson: guided first, then a skill answered correctly is asked without help', async ({
   page,
 }) => {
+  // Without the camera's flight the view is at rest as soon as the answer is shown.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const seen = watchLesson(page);
   await startPhaseOne(page);
@@ -163,19 +165,24 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
   await confirmCircle(page);
   await expect(page.getByLabel('Feedback')).toContainText('Try again');
   await expect.poll(() => seen.helper).not.toBeNull();
-  let at = await moveCircleTo(page, empty, place(seen.helper as number[]));
+  await moveCircleTo(page, empty, place(seen.helper as number[]));
   await confirmCircle(page);
-  await expect(page.getByLabel('Feedback')).toContainText('The gold ring marks the star');
-  await expect(page.locator('.reviewing')).toHaveAttribute('inert', '');
+  await expect(page.getByLabel('Feedback')).toContainText('Correct');
+  // A figure is lit as a whole; no star of it is singled out.
+  await expect(page.getByLabel('Feedback')).not.toContainText('The gold ring marks the star');
   await expect(page.getByText('Step 1 of 4')).toBeVisible(); // waits for Next
+  // The view turns to show the whole figure that was found, so its place is read again.
+  let at = await initialAim(page);
   await next(page);
   await expect(page.getByText('Step 2 of 4')).toBeVisible();
   await expect(page.getByLabel('Feedback')).toContainText('Synthetic guide line.');
 
   // Step 2: the target star near the pole, found by moving the circle to it.
   await expect.poll(() => seen.target).not.toBeNull();
-  at = await moveCircleTo(page, at, place(seen.target as number[]));
+  await moveCircleTo(page, at, place(seen.target as number[]));
   await confirmCircle(page);
+  await expect(page.getByLabel('Feedback')).toContainText('The gold ring marks the star');
+  at = await initialAim(page);
   await next(page);
   await expect(page.getByText('Step 3 of 4')).toBeVisible();
 
@@ -185,7 +192,8 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
   await expect(page.getByLabel('Feedback')).not.toContainText('degrees');
   await next(page);
   await expect(page.getByText('Step 4 of 4')).toBeVisible();
-  // The Qibla step shows the cardinal letters and the ring, but no degrees.
+  // The Qibla step shows four unnamed lines, and no letters or degrees (IMP-033).
+  await expect(page.getByText(/The four lines stand at the four main directions/)).toBeVisible();
   await expect(page.getByText(/Facing \d+°/)).toHaveCount(0);
 
   // Step 4: the Qibla, computed for the observer and graded by the same synthetic tolerance.
@@ -194,12 +202,15 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
   await next(page, 'Finish');
   await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible();
   await expect(page.locator('.round-list li')).toHaveCount(4);
-  await expect(page.locator('.round-list li').first()).toContainText('Correct after practice');
-  await expect(page.locator('.round-list li').nth(1)).toContainText('Correct first try');
+  await expect(page.locator('.round-list li').first()).toContainText(
+    'Correct after more than one try',
+  );
+  await expect(page.locator('.round-list li').nth(1)).toContainText('Correct with help');
   await page.getByTestId('model-trace').locator('summary').click();
   await expect(page.getByTestId('model-trace')).toContainText('TRANSITION_ONLY');
 
-  // Lesson 2 for the same development learner: the target-star skill is now FADING.
+  // Lesson 2 for the same development learner: the target star was found on the
+  // first try, so it is now asked without help (IMP-032); the missed helper keeps its help.
   await page.getByRole('button', { name: 'Back to the sky' }).click();
   await startPhaseOne(page);
   await expect(page.getByTestId('support-level')).toContainText('Guided');
@@ -207,7 +218,7 @@ test('adaptive synthetic lesson: guided first, support fades in the next lesson'
   await confirmCircle(page);
   await next(page);
   await expect(page.getByText('Step 2 of 4')).toBeVisible();
-  await expect(page.getByTestId('support-level')).toContainText('Lines only');
+  await expect(page.getByTestId('support-level')).toContainText('From memory');
 });
 
 test('synthetic route B: select every member of the helper pattern', async ({ page }) => {
@@ -245,7 +256,7 @@ test('the taught walkthrough traces the route frame by frame before the assessme
   await expect(page.getByText('Step 1 of 5')).toBeVisible();
   await expect(page.getByText('Synthetic helper pattern.')).toBeVisible();
   for (let frame = 2; frame <= 5; frame += 1) {
-    await page.getByRole('button', { name: 'Next →' }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(page.getByText(`Step ${frame} of 5`)).toBeVisible();
   }
   // The last frame turns from True North to the Qibla and states the bearing.

@@ -139,4 +139,9 @@ export const MIGRATIONS: readonly Migration[] = [
       ) ENGINE=InnoDB`,
     ],
   },
+  {
+    version: 3,
+    name: 'accounts an administrator has blocked',
+    statements: ['ALTER TABLE app_user ADD COLUMN blocked_at DATETIME(3) NULL AFTER locked_until'],
+  },
 ];

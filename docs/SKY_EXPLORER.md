@@ -8,7 +8,25 @@ This follows the founding report's celestial-environment use case (UC-102: open 
 simulator, choose location and time, rotate, pan and zoom; the assessment is started by
 the learner) and its storyboard layout (full-screen sky, slim top bar, start button).
 
-## What the learner sees
+## What the learner sees (since 2026-12-27)
+
+| Element | Behaviour |
+|---|---|
+| City | 27 cities by country, with search. Coordinates are from GeoNames, and the UMPSA point from OpenStreetMap (IMP-029). |
+| Sky | **Live now** (turns with the clock) or **Random night** (draw again). No date picker. |
+| Find a star | Names in English letters or Arabic. Arabic names come before modern ones, and names that start with the typed text come first. |
+| Learning path | Circles for each phase. A column on a desktop that collapses to the circles by the button at its bottom (IMP-032); a bottom bar and sheet on a phone. [Learning path](LEARNING_PATH.md) |
+| Cards | The name, the card text, named stars and references. No catalogue numbers, magnitudes, status or position. |
+| Bottom left | **Lines**, **Names** and **Ground**, each an icon with its name (IMP-031). |
+| Bottom middle | A note when it is daytime in the chosen city (IMP-032). |
+| Map view | Map shape, face north again. |
+| Horizon | The eight compass points in words. |
+| About and credits | Every source and licence, which must stay visible. |
+
+Status, scope, data and trace panels are no longer shown to a learner. They remain on the
+synthetic technical fixture, which the browser tests use.
+
+## What the explorer showed before 2026-12-27 (still the technical fixture)
 
 | Element | Behaviour |
 |---|---|
@@ -48,7 +66,8 @@ the learner) and its storyboard layout (full-screen sky, slim top bar, start but
   Field-of-view limits are Stellarium's (120°, 235°, 360°, 360°, 180°). The field of view spans the smaller viewport side.
 - **Background:** a full-screen shader inverse-projects every pixel, so sky, ground and horizon are exact in every projection.
 - **Stars:** one point buffer. The vertex shader applies the forward projection and the brightness rule; blending is additive.
-- **Lines and labels:** a 2D overlay canvas drawn in the same frame. Text stays crisp, Arabic shaping is correct, lines have real widths, and figure lines stop short of their stars (IMP-022). Labels are placed in priority order by `label-placement.ts`.
+- **Lines:** one buffer on the graphics card, projected and turned by the same code as the stars (`line-geometry.ts`), so they stay on their stars while anything moves. Figure lines stop short of their stars (IMP-022).
+- **Labels:** a 2D overlay canvas drawn in the same frame, so text stays crisp and Arabic shaping is correct. Labels are placed in priority order by `label-placement.ts`.
   - A label that would overlap one already drawn tries the mirror place across its anchor, then right and left of it, then its alternative anchors; otherwise it is not drawn.
   - Labels keep their place between frames and fade in and out over 300 ms (after MapLibre GL JS).
   - A label that has to move cross-fades to its new place.

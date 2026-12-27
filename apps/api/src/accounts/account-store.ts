@@ -14,6 +14,8 @@ export interface UserRecord {
   readonly passwordHash: string;
   readonly failedLoginCount: number;
   readonly lockedUntil: Date | null;
+  /** Set by an administrator; a blocked account cannot sign in. */
+  readonly blockedAt: Date | null;
   readonly createdDate: Date;
 }
 
@@ -28,6 +30,12 @@ export interface AccountStore {
     passwordHash: string;
   }): Promise<UserRecord | null>;
   setLoginFailures(userId: number, count: number, lockedUntil: Date | null): Promise<void>;
+  setBlocked(userId: number, blockedAt: Date | null): Promise<void>;
+  setPassword(userId: number, passwordHash: string): Promise<void>;
+  /** Every account with its last sign-in, newest first. */
+  list(): Promise<readonly { user: UserRecord; lastSignIn: Date | null }[]>;
+  /** Ends every session of one account. */
+  deleteSessions(userId: number): Promise<void>;
   createSession(tokenHash: string, userId: number, expiresAt: Date): Promise<void>;
   findSession(tokenHash: string): Promise<{ userId: number; expiresAt: Date } | null>;
   deleteSession(tokenHash: string): Promise<void>;
@@ -42,6 +50,7 @@ const userOf = (row: RowDataPacket): UserRecord => ({
   passwordHash: row.password_hash,
   failedLoginCount: Number(row.failed_login_count),
   lockedUntil: row.locked_until ?? null,
+  blockedAt: row.blocked_at ?? null,
   createdDate: row.created_date,
 });
 
@@ -83,6 +92,36 @@ export class MySqlAccountStore implements AccountStore {
       'UPDATE app_user SET failed_login_count = ?, locked_until = ? WHERE user_id = ?',
       [count, lockedUntil, userId],
     );
+  }
+
+  async setBlocked(userId: number, blockedAt: Date | null) {
+    await this.pool.query('UPDATE app_user SET blocked_at = ? WHERE user_id = ?', [
+      blockedAt,
+      userId,
+    ]);
+  }
+
+  async setPassword(userId: number, passwordHash: string) {
+    await this.pool.query('UPDATE app_user SET password_hash = ? WHERE user_id = ?', [
+      passwordHash,
+      userId,
+    ]);
+  }
+
+  async list() {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `SELECT u.*, (SELECT MAX(l.timestamp) FROM system_log l
+                     WHERE l.user_id = u.user_id AND l.event_type = 'LOGIN_SUCCESS') AS last_sign_in
+         FROM app_user u ORDER BY u.user_id DESC`,
+    );
+    return rows.map((row) => ({
+      user: userOf(row),
+      lastSignIn: (row.last_sign_in as Date | null) ?? null,
+    }));
+  }
+
+  async deleteSessions(userId: number) {
+    await this.pool.query('DELETE FROM auth_session WHERE user_id = ?', [userId]);
   }
 
   async createSession(tokenHash: string, userId: number, expiresAt: Date) {
@@ -134,15 +173,33 @@ export class InMemoryAccountStore implements AccountStore {
       userId: this.users.length + 1,
       failedLoginCount: 0,
       lockedUntil: null,
+      blockedAt: null,
       createdDate: new Date(),
     };
     this.users.push(record);
     return Promise.resolve(record);
   }
-  setLoginFailures(userId: number, count: number, lockedUntil: Date | null) {
+  private change(userId: number, fields: Partial<UserRecord>) {
     const index = this.users.findIndex((u) => u.userId === userId);
     const user = this.users[index];
-    if (user) this.users[index] = { ...user, failedLoginCount: count, lockedUntil };
+    if (user) this.users[index] = { ...user, ...fields };
+    return Promise.resolve();
+  }
+  setLoginFailures(userId: number, count: number, lockedUntil: Date | null) {
+    return this.change(userId, { failedLoginCount: count, lockedUntil });
+  }
+  setBlocked(userId: number, blockedAt: Date | null) {
+    return this.change(userId, { blockedAt });
+  }
+  setPassword(userId: number, passwordHash: string) {
+    return this.change(userId, { passwordHash });
+  }
+  list() {
+    return Promise.resolve([...this.users].reverse().map((user) => ({ user, lastSignIn: null })));
+  }
+  deleteSessions(userId: number) {
+    for (const [token, session] of this.sessions)
+      if (session.userId === userId) this.sessions.delete(token);
     return Promise.resolve();
   }
   createSession(tokenHash: string, userId: number, expiresAt: Date) {

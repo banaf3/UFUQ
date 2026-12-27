@@ -74,7 +74,7 @@ describe('issued overlays on the lesson sky', () => {
     expect(still.lines[0]?.drawFrom).toBeUndefined();
   });
 
-  it('draws GUIDE_RAY along one unbent great circle, clips cleanly at the horizon, and adds angular ticks', () => {
+  it('draws GUIDE_RAY along one unbent great circle, clips cleanly at the horizon, and has no ruler marks', () => {
     // Two stars along the northern meridian at 30° and 25° altitude -> extending 5 gaps (25°)
     // reaches 0° altitude exactly; extending 6 gaps clips cleanly at u = 0 without going negative.
     const rayStars: Record<string, Vec3> = {
@@ -89,7 +89,6 @@ describe('issued overlays on the lesson sky', () => {
           fromHandle: 'p1',
           throughHandle: 'p2',
           extensionRatio: 6,
-          stepMarks: 5,
           layer: 'MODERN_PEDAGOGICAL',
           explanation: 'Straight unbent ray.',
         },
@@ -105,8 +104,8 @@ describe('issued overlays on the lesson sky', () => {
     }
     // Clipped cleanly at horizon: last point has u = 0.
     expect(rayLine.points.at(-1)?.[2]).toBeCloseTo(0, 6);
-    // Five angular-gap tick marks drawn as separate 2-point segments.
-    expect(layers.lines.length).toBe(1 + 5);
+    // One plain line: nothing is drawn across it (owner request 2026-12-27).
+    expect(layers.lines).toHaveLength(1);
     expect(
       guideTexts([
         {
@@ -115,7 +114,6 @@ describe('issued overlays on the lesson sky', () => {
           fromHandle: 'p1',
           throughHandle: 'p2',
           extensionRatio: 5,
-          stepMarks: 5,
           layer: 'MODERN_PEDAGOGICAL',
           explanation: 'Straight unbent ray.',
         },
@@ -150,15 +148,14 @@ describe('issued overlays on the lesson sky', () => {
           ],
           throughHandle: 'mid',
           extensionRatio: 2,
-          stepMarks: 2,
           layer: 'MODERN_PEDAGOGICAL',
           explanation: 'Extend the strokes until they meet.',
         },
       ],
       (h) => w[h],
     );
-    // Two stroke extensions, the crossing ring, the ray and its two step marks.
-    expect(layers.lines).toHaveLength(2 + 1 + 1 + 2);
+    // Two stroke extensions, the crossing ring and the ray.
+    expect(layers.lines).toHaveLength(2 + 1 + 1);
     const ray = layers.lines[3]!;
     // The ray starts at the crossing (on the meridian, ahead of both strokes) and stays on the
     // meridian plane through the middle star: one unbent great circle.
@@ -194,7 +191,7 @@ describe('issued overlays on the lesson sky', () => {
     expect(altAz(layers.labels[0]!.direction).azimuth).toBeCloseTo(Math.PI / 2, 9);
   });
 
-  it('keeps the whole guide ray while the sky turns, shown only while its star is high enough', () => {
+  it('keeps the whole guide ray while the sky turns', () => {
     const at = (altitude: number): Vec3 => [0, -Math.cos(altitude * DEG), Math.sin(altitude * DEG)];
     const rayStars: Record<string, Vec3> = { head: at(20), foot: at(14) };
     const ray: SkyOverlayV2 = {
@@ -203,20 +200,18 @@ describe('issued overlays on the lesson sky', () => {
       fromHandle: 'head',
       throughHandle: 'foot',
       extensionRatio: 4.5,
-      stepMarks: 0,
       layer: 'MODERN_PEDAGOGICAL',
       explanation: '',
-      minimumAltitudeRadians: 8 * DEG,
     };
     const still = overlayLayers([ray], (h) => rayStars[h]);
     const turning = overlayLayers([ray], (h) => rayStars[h], { turning: true });
     // Still: cut at the horizon. Turning: the full 5.5 gaps, below the ground included.
     expect(Math.min(...still.lines[0]!.points.map((p) => p[2]))).toBeGreaterThanOrEqual(0);
     expect(altAz(turning.lines[0]!.points.at(-1)!).altitude / DEG).toBeCloseTo(20 - 6 * 5.5, 6);
-    expect(turning.lines[0]!.showWhile).toEqual({ anchor: rayStars.foot, minAltitude: 8 * DEG });
+    expect(turning.lines[0]!.toHorizon).toBe(true);
   });
 
-  it('marks a backup vertical to follow its star and hide once it is high', () => {
+  it('marks a backup vertical to follow its star', () => {
     const layers = overlayLayers(
       [
         {
@@ -226,12 +221,69 @@ describe('issued overlays on the lesson sky', () => {
           layer: 'MODERN_PEDAGOGICAL',
           explanation: '',
           historicalContext: null,
-          maximumAltitudeRadians: 60 * DEG,
         },
       ],
       enuOf,
     );
-    expect(layers.lines[0]?.vertical).toEqual({ maxAltitude: 60 * DEG });
+    expect(layers.lines[0]?.vertical).toBe(true);
+  });
+
+  it('lights the figure being taught and names it above its highest star', () => {
+    const figure = {
+      figureId: 'f',
+      arabic: 'النظم',
+      transliteration: 'Al-Nazm',
+      memberHandles: ['low', 'high'],
+      child: true,
+    };
+    const stars: Record<string, Vec3> = {
+      low: [0, Math.cos(20 * DEG), Math.sin(20 * DEG)],
+      high: [0, Math.cos(40 * DEG), Math.sin(40 * DEG)],
+    };
+    const overlays = [
+      { kind: 'FIGURE_NAMES', figures: [figure], stars: [] },
+      { kind: 'FIGURE_HIGHLIGHT', segments: [['low', 'high']], memberHandles: ['high', 'low'] },
+    ] as unknown as SkyOverlayV2[];
+    const now = overlayLayers(overlays, (h) => stars[h]);
+    expect(now.marks.map((m) => m.kind)).toEqual(['DISC', 'DISC']);
+    expect(now.lines).toHaveLength(1);
+    // The name is placed above the whole figure, also after the sky has turned.
+    expect(now.labels[0]).toMatchObject({
+      direction: stars.high,
+      above: [stars.low, stars.high],
+      secondary: 'Al-Nazm',
+    });
+    // A step later it is no longer lit.
+    const later = overlayLayers(overlays, (h) => stars[h], { past: true });
+    expect(later.marks).toEqual([]);
+    expect(later.lines).toEqual([]);
+  });
+
+  it('rings the stars a sentence names, with the word it uses', () => {
+    const { marks, labels } = overlayLayers(
+      [{ kind: 'STAR_CALLOUT', handle: 'a', text: 'orange star', tone: 'ORANGE' }],
+      enuOf,
+    );
+    expect(marks.map((m) => m.kind)).toEqual(['RING']);
+    expect(labels.map((l) => l.text)).toEqual(['orange star']);
+  });
+
+  it('marks directions on the horizon without repeating a compass name or the Qibla', () => {
+    const { lines, labels } = overlayLayers(
+      [
+        {
+          kind: 'HORIZON_MARKS',
+          marks: [
+            { azimuthRadians: Math.PI / 4, text: 'north-east', target: false },
+            { azimuthRadians: 0.3, text: 'halfway', target: false },
+            { azimuthRadians: 1, text: 'Qibla', target: true },
+          ],
+        },
+      ],
+      enuOf,
+    );
+    expect(lines).toHaveLength(2);
+    expect(labels.map((l) => l.text)).toEqual(['halfway']);
   });
 
   it('leaves out guides without an explanation from the side panel', () => {

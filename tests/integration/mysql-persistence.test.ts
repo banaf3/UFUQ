@@ -55,7 +55,7 @@ let pool: Pool;
 beforeAll(async () => {
   pool = createPool(url);
   for (const table of TABLES) await pool.query(`DROP TABLE IF EXISTS ${table}`);
-  expect(await migrate(pool)).toEqual([1, 2]);
+  expect(await migrate(pool)).toEqual([1, 2, 3]);
 });
 
 afterAll(async () => {
@@ -81,6 +81,9 @@ const attemptOf = (lessonId: string, before: number, after: number): StoredAttem
   scaffoldReasonCode: 'TEST',
   masteryThresholdStatus: 'BELOW_THRESHOLD',
   independentConfirmationStatus: 'NOT_INDEPENDENTLY_CONFIRMED',
+  mastered: false,
+  nextWithoutHelp: true,
+  prerequisite: null,
   lessonId,
   stepId: 'step-1',
   datasetId: 'test',
@@ -262,6 +265,51 @@ describe('learner models (IMP-015 transaction)', () => {
     ).not.toContain('prior-phase');
   });
 
+  it('reports a skill as mastered only after a stored first try without help (IMP-032)', async () => {
+    const store = new MySqlLearnerStore(pool);
+    const user = await new MySqlAccountStore(pool).findByEmail('model@example.test');
+    if (!user) throw Error('Missing learner');
+    const answer = async (revision: number, issued: 'FADING' | 'INDEPENDENT') => {
+      const state = (await store.chain(learnerId, CHAIN, configuration)) as LearnerModelState;
+      const kc = state['KC-05'];
+      const next: LearnerModelState = {
+        ...state,
+        'KC-05': {
+          mastery: { ...kc.mastery, masteryProbability: 0.97, masteryRevision: revision + 1 },
+          scaffoldState: 'FADING',
+          history: [
+            ...kc.history,
+            {
+              purpose: 'LEARNING',
+              scaffoldStateAtIssue: issued,
+              attemptKind: 'FIRST_ATTEMPT',
+              response: 'SCORED_CORRECT',
+            },
+          ],
+        },
+      };
+      const lesson = '00000000-0000-4000-8000-000000000001';
+      expect(
+        await store.commit(learnerId, CHAIN, 'KC-05', revision, next, {
+          ...attemptOf(lesson, 0.2, 0.97),
+          knowledgeComponentId: 'KC-05',
+        }),
+      ).toBe('COMMITTED');
+      const progress = await new MySqlReportStore(pool).progress(user, {
+        configurationSha256: CHAIN,
+        masteryThreshold: 0.85,
+        masteryThresholdPolicy: configuration.masteryThreshold,
+      });
+      return progress.skills.find((skill) => skill.knowledgeComponentId === 'KC-05');
+    };
+    expect(await answer(0, 'FADING')).toMatchObject({
+      meetsMasteryThreshold: true,
+      mastered: false,
+      nextWithoutHelp: true,
+    });
+    expect(await answer(1, 'INDEPENDENT')).toMatchObject({ mastered: true });
+  });
+
   it('lets exactly one of two concurrent commits on the same revision win', async () => {
     const store = new MySqlLearnerStore(pool);
     const state = (await store.chain(learnerId, CHAIN, configuration)) as LearnerModelState;
@@ -276,6 +324,49 @@ describe('learner models (IMP-015 transaction)', () => {
       store.commit(learnerId, CHAIN, 'KC-03', 0, next, attemptOf(lesson, 0.2, 0.5)),
     ]);
     expect([...results].sort()).toEqual(['COMMITTED', 'STALE_MASTERY_REVISION']);
+  });
+
+  it('moves the skill an answer builds on in the same transaction, or neither (IMP-033)', async () => {
+    const store = new MySqlLearnerStore(pool);
+    const state = (await store.chain(learnerId, CHAIN, configuration)) as LearnerModelState;
+    const move = (kc: 'KC-03' | 'KC-04', masteryProbability: number) => ({
+      ...state[kc],
+      mastery: {
+        ...state[kc].mastery,
+        masteryProbability,
+        masteryRevision: state[kc].mastery.masteryRevision + 1,
+      },
+    });
+    const next = { ...state, 'KC-03': move('KC-03', 0.11), 'KC-04': move('KC-04', 0.12) };
+    const commit = (basisRevision: number) =>
+      store.commit(learnerId, CHAIN, 'KC-04', state['KC-04'].mastery.masteryRevision, next, {
+        ...attemptOf('00000000-0000-4000-8000-000000000001', 0.2, 0.12),
+        knowledgeComponentId: 'KC-04',
+        prerequisite: {
+          knowledgeComponentId: 'KC-03',
+          masteryBefore: 0.2,
+          masteryAfter: 0.11,
+          revisionBefore: basisRevision,
+          revisionAfter: basisRevision + 1,
+          masteredBefore: false,
+          mastered: false,
+          nextWithoutHelp: false,
+        },
+      });
+    const revision = state['KC-03'].mastery.masteryRevision;
+    const saved = async () => {
+      const chain = await store.chain(learnerId, CHAIN, configuration);
+      return [
+        chain?.['KC-03'].mastery.masteryProbability,
+        chain?.['KC-04'].mastery.masteryProbability,
+      ];
+    };
+    const before = await saved();
+    expect(await commit(revision + 5)).toBe('STALE_MASTERY_REVISION');
+    expect(await saved()).toEqual(before);
+    expect(await commit(revision)).toBe('COMMITTED');
+    expect(await saved()).toEqual([0.11, 0.12]);
+    expect((await store.attempts(learnerId)).at(-1)?.prerequisite?.masteryAfter).toBe(0.11);
   });
 });
 
@@ -356,7 +447,11 @@ describe('HTTP: accounts, lessons, progress and analytics (UC-101, UC-103, UC-10
       progress.body.skills.find(
         (skill: { knowledgeComponentId: string }) => skill.knowledgeComponentId === 'KC-02',
       ),
-    ).toMatchObject({ correct: 1, meetsMasteryThreshold: expect.any(Boolean) });
+    ).toMatchObject({
+      correct: 1,
+      meetsMasteryThreshold: expect.any(Boolean),
+      mastered: false,
+    });
 
     expect((await agent.get('/api/v2/admin/analytics')).status).toBe(403);
     expect((await agent.post('/api/v2/phases/synthetic-phase-1/complete').send({})).status).toBe(
@@ -373,6 +468,59 @@ describe('HTTP: accounts, lessons, progress and analytics (UC-101, UC-103, UC-10
 
     expect((await agent.post('/api/v2/auth/logout')).status).toBe(204);
     expect((await agent.get('/api/v2/progress')).status).toBe(401);
+  });
+
+  it('resets only the signed-in learner’s own progress, and lets them start again', async () => {
+    const server = app();
+    const createFor = async (email: string) => {
+      const agent = request.agent(server);
+      const registered = await agent
+        .post('/api/v2/auth/register')
+        .send({ name: 'Reset Learner', email, password: 'a good password' });
+      const learnerId = registered.body.learnerId as string;
+      const start = () =>
+        agent.post('/api/v2/lessons').send({
+          contractVersion: 'lesson.v2',
+          datasetId: 'synthetic-technical',
+          executionScope: 'SYNTHETIC_TECHNICAL_FIXTURE',
+          scenarioId: 'synthetic-scenario-a',
+          learnerId,
+          sessionPurpose: 'LEARNING',
+        });
+      const lesson = await start();
+      const step = lesson.body.currentStep;
+      const answer = () =>
+        agent.post(`/api/v2/lessons/${lesson.body.lessonId}/steps/${step.stepId}/responses`).send({
+          contractVersion: 'lesson.v2',
+          answer: {
+            kind: 'SKY_POINT',
+            azimuthRadians: 0,
+            altitudeRadians: 1.5,
+            fovRadians: Math.PI / 3,
+          },
+        });
+      expect((await answer()).status).toBe(200);
+      await agent.post('/api/v2/phases/phase-1-turning-sky/complete').send({});
+      return { agent, answer, start };
+    };
+    const mine = await createFor('reset@example.test');
+    const other = await createFor('keep@example.test');
+    expect((await request(server).delete('/api/v2/progress')).status).toBe(401);
+    expect((await mine.agent.delete('/api/v2/progress')).status).toBe(204);
+
+    const progress = (await mine.agent.get('/api/v2/progress')).body;
+    expect(progress.attempts).toEqual([]);
+    expect(progress.sessions).toEqual([]);
+    expect(progress.completedPhaseIds).toEqual([]);
+    expect(progress.skills.every((skill: { attempts: number }) => skill.attempts === 0)).toBe(true);
+    // The account stays signed in, its old lesson is gone and a new one starts from the beginning.
+    expect((await mine.agent.get('/api/v2/auth/me')).status).toBe(200);
+    expect((await mine.answer()).status).toBe(404);
+    expect((await mine.start()).status).toBe(201);
+
+    const kept = (await other.agent.get('/api/v2/progress')).body;
+    expect(kept.attempts).toHaveLength(1);
+    expect(kept.completedPhaseIds).toEqual(['phase-1-turning-sky']);
   });
 
   it('shows administrators read-only aggregate analytics', async () => {
@@ -394,6 +542,20 @@ describe('HTTP: accounts, lessons, progress and analytics (UC-101, UC-103, UC-10
     expect(analytics.body.totals.administrators).toBe(1);
     expect(analytics.body.totals.attempts).toBeGreaterThanOrEqual(2);
     expect(analytics.body.skills).toHaveLength(5);
+    expect(analytics.body.skills[0].learnersMastered).toEqual(expect.any(Number));
+    // Accounts: blocking is stored, ends the session and is listed (IMP-033).
+    const learner = request.agent(app());
+    const learnerLogin = await learner
+      .post('/api/v2/auth/login')
+      .send({ email: 'keep@example.test', password: 'a good password' });
+    const id = learnerLogin.body.learnerId.slice(2);
+    const blocked = await agent.post(`/api/v2/admin/accounts/${id}`).send({ action: 'BLOCK' });
+    expect(blocked.status).toBe(200);
+    expect(
+      blocked.body.accounts.find((a: { email: string }) => a.email === 'keep@example.test'),
+    ).toMatchObject({ status: 'BLOCKED', lastSignIn: expect.any(String) });
+    expect((await learner.get('/api/v2/auth/me')).status).toBe(401);
+    expect((await agent.get('/api/v2/progress')).status).toBe(403);
     expect(analytics.body.recentLogs.map((l: { eventType: string }) => l.eventType)).toContain(
       'ACCESS_DENIED',
     );

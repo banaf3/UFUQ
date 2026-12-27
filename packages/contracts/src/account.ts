@@ -40,6 +40,10 @@ export interface SkillProgressV1 {
    * current mastery (false without a mastery row or a threshold policy).
    */
   readonly meetsMasteryThreshold: boolean;
+  /** The threshold is met and a first try without help was correct (IMP-032). */
+  readonly mastered: boolean;
+  /** The next question on this skill comes without help. */
+  readonly nextWithoutHelp: boolean;
   readonly attempts: number;
   readonly correct: number;
   readonly lastUpdated: string | null;
@@ -94,7 +98,7 @@ export interface AnalyticsV1 {
     readonly name: string;
     readonly learners: number;
     readonly meanMastery: number | null;
-    readonly learnersAtThreshold: number;
+    readonly learnersMastered: number;
     readonly attempts: number;
     readonly correct: number;
   }[];
@@ -106,6 +110,27 @@ export interface AnalyticsV1 {
     readonly userId: number | null;
   }[];
 }
+
+/** One account as an administrator sees it: sign-in details only, never answers or mastery. */
+export interface ManagedAccountV1 {
+  readonly userId: number;
+  readonly name: string;
+  readonly email: string;
+  readonly role: AccountRoleV1;
+  /** LOCKED: too many failed sign-ins, for a short time. BLOCKED: by an administrator. */
+  readonly status: 'ACTIVE' | 'LOCKED' | 'BLOCKED';
+  readonly createdAt: string;
+  readonly lastSignIn: string | null;
+}
+
+export interface AccountListV1 {
+  readonly contractVersion: AccountContractVersion;
+  readonly accounts: readonly ManagedAccountV1[];
+}
+
+export type AccountActionV1 =
+  | { readonly action: 'BLOCK' | 'UNBLOCK' | 'UNLOCK' | 'SIGN_OUT' }
+  | { readonly action: 'SET_PASSWORD'; readonly password: string };
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string };
 
@@ -122,6 +147,28 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,63}\.[^\s@]{2,}$/;
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 64;
 
+const PASSWORD_RULE = `Use a password of ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters.`;
+const passwordFits = (password: string) => {
+  const length = [...password].length;
+  return length >= PASSWORD_MIN_LENGTH && length <= PASSWORD_MAX_LENGTH;
+};
+
+export function parseAccountAction(value: unknown): Parsed<AccountActionV1> {
+  const body = fields(value, ['action', 'password']);
+  if (typeof body === 'string') return { ok: false, reason: body };
+  const { action, password } = body;
+  if (action === 'SET_PASSWORD')
+    return typeof password === 'string' && passwordFits(password)
+      ? { ok: true, value: { action, password } }
+      : { ok: false, reason: PASSWORD_RULE };
+  if (
+    password === undefined &&
+    (action === 'BLOCK' || action === 'UNBLOCK' || action === 'UNLOCK' || action === 'SIGN_OUT')
+  )
+    return { ok: true, value: { action } };
+  return { ok: false, reason: 'Unknown account action.' };
+}
+
 export function parseRegisterRequest(value: unknown): Parsed<RegisterRequestV1> {
   const body = fields(value, ['name', 'email', 'password']);
   if (typeof body === 'string') return { ok: false, reason: body };
@@ -131,12 +178,7 @@ export function parseRegisterRequest(value: unknown): Parsed<RegisterRequestV1> 
   if (name.length < 1 || name.length > 100) return { ok: false, reason: 'Enter your name.' };
   if (email.length > 100 || !EMAIL.test(email))
     return { ok: false, reason: 'Enter a valid email address.' };
-  const length = [...password].length;
-  if (length < PASSWORD_MIN_LENGTH || length > PASSWORD_MAX_LENGTH)
-    return {
-      ok: false,
-      reason: `Use a password of ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters.`,
-    };
+  if (!passwordFits(password)) return { ok: false, reason: PASSWORD_RULE };
   if (password.toLowerCase() === email)
     return { ok: false, reason: 'Do not use your email address as the password.' };
   return { ok: true, value: { name, email, password } };

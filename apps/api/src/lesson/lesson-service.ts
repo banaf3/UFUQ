@@ -22,6 +22,7 @@ import {
   type GeometricHorizontalDirection,
   PROFILE_V1_ALGORITHM_IDENTITY,
   sphericalInitialBearing,
+  TEACHING_SKY_POLICY_V1,
 } from '@ufuq/astronomy-core';
 import type {
   ContentReview,
@@ -39,6 +40,8 @@ import {
   LESSON_CONTRACT_VERSION,
   POINT_CIRCLE_RADIUS_SHARE,
   type LessonSessionV2,
+  type NightModeV2,
+  type NightV2,
   type LessonStepPromptV2,
   type OverlayLabelV2,
   type SessionPurposeV2,
@@ -55,10 +58,15 @@ import {
   configuredCues,
   type CueId,
   type IssuedTaskCues,
+  type KnowledgeComponentId,
+  type KnowledgeComponentState,
   type LearnerModelState,
+  type MasteryThresholdPolicy,
   type LearningConfigurationPayload,
   learningModeOf,
+  isSkillMastered,
   processAttempt,
+  supportToIssue,
   type ResponseStatus,
 } from '@ufuq/tutoring-core';
 
@@ -66,6 +74,30 @@ import type { ArabicSkyPayload, LoadedArtifact, LoadedDataset } from '../data/ar
 import type { LearnerStore } from '../learners/learner-store.js';
 import { artifactAccepted, references } from '../sky/sky-service.js';
 import { figureHorizon } from './figure-horizon.js';
+import {
+  belowWords,
+  besideWords,
+  betweenPoints,
+  slantWords,
+  eightPoint,
+  heightWords,
+  horizonPlace,
+  relativeSide,
+  searchHint,
+  turnGuide,
+  turnHint,
+} from './plain-words.js';
+import {
+  COMFORTABLE_HELPER_ALTITUDE,
+  evaluateNight,
+  helperStarIds,
+  isNightId,
+  localLabel,
+  NightPlanner,
+  type PlannedNight,
+  parseNightId,
+  type TeachingNight,
+} from './teaching-night.js';
 
 export interface DatasetRegistration {
   readonly datasetId: string;
@@ -118,7 +150,12 @@ interface Session {
   stepIndex: number;
   issued: IssuedTask | null;
   readonly attempts: Map<string, number>;
+  /** Steps whose answer was shown as help after several misses. */
+  readonly revealed: Set<string>;
 }
+
+/** After this many misses on one step the answer is shown, and later tries are recorded so. */
+const MISSES_BEFORE_HELP = 3;
 
 const approvalScopeOf = (scope: ExecutionScope) =>
   scope === 'SYNTHETIC_TECHNICAL_FIXTURE' ? 'SYNTHETIC_TECHNICAL_FIXTURE' : 'SCIENTIFIC_PROFILE_V1';
@@ -214,7 +251,13 @@ function traceOf(
   record: AttemptDecisionRecord,
   response: ResponseStatus,
   attemptKind: string,
+  states: { readonly before: LearnerModelState; readonly after: LearnerModelState },
+  threshold: MasteryThresholdPolicy | null,
 ): TutoringTraceV2 {
+  const next = states.after[record.knowledgeComponentId];
+  const mastered = (state: KnowledgeComponentState) =>
+    isSkillMastered(state.mastery.masteryProbability, state.history, threshold);
+  const basis = record.prerequisite;
   const model = record.model;
   const before =
     model.kind === 'NO_MODEL_UPDATE'
@@ -248,6 +291,21 @@ function traceOf(
     scaffoldReasonCode: scaffold.reasonCode,
     masteryThresholdStatus: record.masteryThreshold.status,
     independentConfirmationStatus: record.independentConfirmation.status,
+    mastered: mastered(next),
+    nextWithoutHelp: supportToIssue(next, threshold) === 'INDEPENDENT',
+    prerequisite: basis
+      ? {
+          knowledgeComponentId: basis.knowledgeComponentId,
+          masteryBefore: basis.priorMastery,
+          masteryAfter: basis.nextMastery,
+          revisionBefore: basis.priorRevision,
+          revisionAfter: basis.nextRevision,
+          masteredBefore: mastered(states.before[basis.knowledgeComponentId]),
+          mastered: mastered(states.after[basis.knowledgeComponentId]),
+          nextWithoutHelp:
+            supportToIssue(states.after[basis.knowledgeComponentId], threshold) === 'INDEPENDENT',
+        }
+      : null,
   };
 }
 
@@ -278,6 +336,8 @@ interface SkyContext {
   readonly scenario: ScenarioPreset;
   readonly observerLabel: string;
   readonly observerLatitudeDegrees: number;
+  /** The live or random night, or null for a prepared scenario. */
+  readonly night: TeachingNight | null;
   /** The learning-path phase the route was chosen for, or null. */
   readonly phaseId: string | null;
   readonly profileId: string;
@@ -416,6 +476,7 @@ export class LessonService {
   constructor(
     private readonly datasets: ReadonlyMap<string, DatasetRegistration>,
     private readonly learners: LearnerStore | null,
+    private readonly now: () => number = Date.now,
   ) {}
 
   listDatasets() {
@@ -465,8 +526,109 @@ export class LessonService {
             (entry): entry is [string, string] => typeof entry[1] === 'string',
           ),
         ),
+        places: (d.places?.value ?? []).map(
+          ({ placeId, name, country, latitudeDegrees, longitudeDegrees, timeZone }) => ({
+            placeId,
+            name,
+            country,
+            latitudeDegrees,
+            longitudeDegrees,
+            timeZone,
+          }),
+        ),
       };
     });
+  }
+
+  private planner(
+    registration: DatasetRegistration,
+    scope: ExecutionScope,
+    placeId: string,
+    phaseId: string | null,
+    prefer: ReadonlySet<string> | null = null,
+  ): NightPlanner {
+    const data = registration.dataset;
+    const content = data.content.value;
+    const place = acceptedPlaces(registration, scope)?.find((p) => p.placeId === placeId);
+    if (!content || !place) throw new LessonError(404, 'UNKNOWN_PLACE', `Unknown city ${placeId}.`);
+    const phase = content.learningPath.find((p) => p.phaseId === phaseId);
+    if (phaseId !== null && !phase)
+      throw new LessonError(404, 'UNKNOWN_PHASE', `Unknown learning phase ${phaseId}.`);
+    const routes = content.routes.filter(
+      (r) => phase?.routeIds.includes(r.stableId) && (!prefer || prefer.has(r.stableId)),
+    );
+    return new NightPlanner(data, content, scope, place, routes);
+  }
+
+  /** A city's sky now, or a random dark night there, ready for the phase (IMP-029). */
+  createNight(request: {
+    datasetId: string;
+    executionScope: ExecutionScope;
+    placeId: string;
+    when: NightModeV2;
+    phaseId?: string;
+  }): NightV2 {
+    const registration = this.datasets.get(request.datasetId);
+    if (!registration)
+      throw new LessonError(404, 'UNKNOWN_DATASET', `Unknown dataset ${request.datasetId}.`);
+    const scope = request.executionScope;
+    if (!registration.scopes.includes(scope))
+      throw new LessonError(
+        403,
+        'SCOPE_NOT_ENABLED',
+        `Execution scope ${scope} is not enabled for ${request.datasetId}.`,
+      );
+    if (scope === 'SCIENTIFIC_PROFILE_V1')
+      throw new LessonError(
+        422,
+        'NOT_SCIENTIFICALLY_APPROVED',
+        'The teaching sky of cities and random nights is not approved for ScientificProfileV1.',
+      );
+    const planner = this.planner(registration, scope, request.placeId, request.phaseId ?? null);
+    const now = this.now();
+    const planned = request.when === 'LIVE' ? planner.live(now) : planner.random(now);
+    if (!planned)
+      throw new LessonError(422, 'NO_SUITABLE_NIGHT', 'No suitable night was found for this city.');
+    return {
+      contractVersion: LESSON_CONTRACT_VERSION,
+      scenarioId: planned.night.nightId,
+      placeId: request.placeId,
+      when: request.when,
+      utc: planned.night.utc,
+      label: localLabel(planned.night.place, planned.night.utc),
+      light: planned.light,
+      ready: planned.ready,
+      note: this.nightNote(registration, planned, request.phaseId),
+    };
+  }
+
+  /** What the learner should know about a live sky before starting. */
+  private nightNote(
+    registration: DatasetRegistration,
+    planned: PlannedNight,
+    phaseId: string | undefined,
+  ): string | null {
+    const { place } = planned.night;
+    if (planned.ready)
+      return planned.light === 'DAY'
+        ? `It is daytime in ${place.name}. These stars are up there now, hidden by the daylight.`
+        : planned.light === 'TWILIGHT'
+          ? `It is twilight in ${place.name}. The brightest stars show first.`
+          : null;
+    const content = registration.dataset.content.value;
+    const phase = content?.learningPath.find((p) => p.phaseId === phaseId);
+    const names = (content?.routes ?? [])
+      .filter((r) => phase?.routeIds.includes(r.stableId))
+      .map((r) => r.steps.find((s) => s.taskKind === 'IDENTIFY_PATTERN_MEMBER')?.patternId)
+      .map((id) => content?.patterns.find((p) => p.stableId === id))
+      .filter((p): p is SkyPattern => p !== undefined)
+      .map((p) => shortName(p.labels));
+    const subject = names.length === 1 ? `${names[0]} is` : `${names.join(' and ')} are`;
+    const next =
+      planned.nextTime === null
+        ? ''
+        : ` The next good time there is ${localLabel(place, new Date(planned.nextTime).toISOString())}.`;
+    return `${subject} too low over ${place.name} right now.${next}`;
   }
 
   /** Evaluates the scenario sky and selects the first eligible route (IMP-018). */
@@ -475,6 +637,7 @@ export class LessonService {
     scenarioId: string,
     scope: ExecutionScope,
     phaseId: string | null = null,
+    prefer: ReadonlySet<string> | null = null,
   ): SkyContext {
     const registration = this.datasets.get(datasetId);
     if (!registration)
@@ -495,6 +658,31 @@ export class LessonService {
         `Lesson content ${data.content.status}.`,
         'REQUIRED_ARTIFACT_UNAVAILABLE',
       );
+    }
+    if (isNightId(scenarioId)) {
+      const night = nightFor(registration, scope, scenarioId);
+      const sky = evaluateNight(data, scope, night);
+      if (!sky.ok) throw new LessonError(422, sky.outcome, sky.detail, sky.outcome);
+      return this.assemble(registration, content, scope, phaseId, prefer, {
+        night,
+        scenario: {
+          scenarioId,
+          label: `${localLabel(night.place, night.utc)}, ${night.place.name}`,
+          utc: night.utc,
+          observerPresetId: night.place.placeId,
+          purpose: 'Teaching sky',
+          review: NIGHT_REVIEW,
+        },
+        observer: {
+          label: night.place.name,
+          latitudeDegrees: night.place.latitudeDegrees,
+          longitudeDegrees: night.place.longitudeDegrees,
+        },
+        profileId: TEACHING_SKY_POLICY_V1.policyId,
+        artifactHashes: sky.artifactHashes,
+        directions: sky.directions,
+        background: sky.display,
+      });
     }
     const scenario = content.scenarios.find((s) => s.scenarioId === scenarioId);
     if (!scenario)
@@ -539,6 +727,42 @@ export class LessonService {
       evaluation.display?.status === 'ACCEPTED'
         ? evaluation.display.stars.filter((star) => !routeHip.has(star.starId))
         : [];
+    return this.assemble(registration, content, scope, phaseId, prefer, {
+      night: null,
+      scenario,
+      observer: {
+        label: observer?.displayLabel ?? '',
+        latitudeDegrees: observer?.geodeticLatitudeDegrees ?? 0,
+        longitudeDegrees: observer?.geodeticLongitudeDegrees ?? null,
+      },
+      profileId: evaluation.profileId,
+      artifactHashes: evaluation.artifactIdentities,
+      directions,
+      background,
+    });
+  }
+
+  /** Chooses the route for an evaluated sky and gathers what a lesson needs about it. */
+  private assemble(
+    registration: DatasetRegistration,
+    content: LessonContentPayload,
+    scope: ExecutionScope,
+    phaseId: string | null,
+    prefer: ReadonlySet<string> | null,
+    sky: Pick<
+      SkyContext,
+      'night' | 'scenario' | 'profileId' | 'artifactHashes' | 'directions' | 'background'
+    > & {
+      readonly observer: {
+        readonly label: string;
+        readonly latitudeDegrees: number;
+        /** Null when the dataset has no observer: then no Qibla can be computed. */
+        readonly longitudeDegrees: number | null;
+      };
+    },
+  ): SkyContext {
+    const data = registration.dataset;
+    const { scenario, directions, background, observer, night } = sky;
     const colorOf = new Map(
       (data.skyField.value?.stars ?? []).map((star) => [star.starId, star.colorIndexBV]),
     );
@@ -549,11 +773,11 @@ export class LessonService {
       const definition = direction.definition;
       if (definition.kind === 'TERRESTRIAL_TRUE_NORTH') {
         targetAzimuths.set(direction.stableId, definition.azimuthRadians);
-      } else if (observer) {
+      } else if (observer.longitudeDegrees !== null) {
         const bearing = sphericalInitialBearing(
           {
-            latitudeDegrees: observer.geodeticLatitudeDegrees,
-            longitudeDegrees: observer.geodeticLongitudeDegrees,
+            latitudeDegrees: observer.latitudeDegrees,
+            longitudeDegrees: observer.longitudeDegrees,
           },
           definition.destination,
         );
@@ -568,7 +792,7 @@ export class LessonService {
       phaseId === null ? path[path.length - 1] : path.find((p) => p.phaseId === phaseId);
     if (phaseId !== null && !phase)
       throw new LessonError(404, 'UNKNOWN_PHASE', `Unknown learning phase ${phaseId}.`);
-    if (phaseId !== null && phase && !phase.scenarioIds.includes(scenarioId))
+    if (!night && phaseId !== null && phase && !phase.scenarioIds.includes(scenario.scenarioId))
       throw new LessonError(
         422,
         'NO_ELIGIBLE_ROUTE',
@@ -586,11 +810,23 @@ export class LessonService {
       const missing = route.steps
         .filter((step) => step.directionId !== null && !targetAzimuths.has(step.directionId))
         .map((step) => `${step.directionId} has no defined azimuth here`);
+      // On a chosen night the helper must stand clear of the horizon, not merely above it.
+      if (night) {
+        const helper = helperStarIds(content, route);
+        if (
+          helper.some(
+            (id) => (directions.get(id)?.altitudeRadians ?? -1) < COMFORTABLE_HELPER_ALTITUDE,
+          )
+        )
+          missing.push('its helper is too low to follow');
+      }
       return missing.length === 0
         ? entry
         : { ...entry, eligible: false, reasons: [...entry.reasons, ...missing] };
     });
-    const selected = eligibility.find((route) => route.eligible);
+    const selected =
+      eligibility.find((route) => route.eligible && prefer?.has(route.routeId)) ??
+      eligibility.find((route) => route.eligible);
     if (!selected) {
       throw new LessonError(
         422,
@@ -613,11 +849,12 @@ export class LessonService {
       registration,
       content,
       scenario,
-      observerLabel: observer?.displayLabel ?? '',
-      observerLatitudeDegrees: observer?.geodeticLatitudeDegrees ?? 0,
+      observerLabel: observer.label,
+      observerLatitudeDegrees: observer.latitudeDegrees,
+      night,
       phaseId: phase?.phaseId ?? null,
-      profileId: evaluation.profileId,
-      artifactHashes: evaluation.artifactIdentities,
+      profileId: sky.profileId,
+      artifactHashes: sky.artifactHashes,
       directions,
       background,
       colorOf,
@@ -640,7 +877,31 @@ export class LessonService {
   }
 
   /** Two eligible choices suffice: the store can always avoid the last issue when possible. */
-  private assessmentSkies(example: SkyContext, scope: ExecutionScope): [SkyContext, SkyContext?] {
+  private assessmentSkies(
+    example: SkyContext,
+    scope: ExecutionScope,
+    prefer: ReadonlySet<string> | null,
+  ): [SkyContext, SkyContext?] {
+    if (example.night) {
+      // Another random night over the same city: the figure is met in a new position.
+      const planned = this.planner(
+        example.registration,
+        scope,
+        example.night.place.placeId,
+        example.phaseId,
+        prefer,
+      ).random(this.now());
+      if (!planned) return [example];
+      return [
+        this.prepare(
+          example.registration.datasetId,
+          planned.night.nightId,
+          scope,
+          example.phaseId,
+          prefer,
+        ),
+      ];
+    }
     const phase = example.content.learningPath.find((p) => p.phaseId === example.phaseId);
     const pool = (phase?.scenarioIds ?? example.content.scenarios.map((s) => s.scenarioId)).filter(
       (id) => id !== example.scenario.scenarioId,
@@ -656,6 +917,7 @@ export class LessonService {
           preset.scenarioId,
           scope,
           example.phaseId,
+          prefer,
         );
         if (first) return [first, sky];
         first = sky;
@@ -664,6 +926,29 @@ export class LessonService {
       }
     }
     return first ? [first, example] : [example];
+  }
+
+  /**
+   * Where a phase may start from either helper, the helper whose skill is not mastered yet
+   * comes first, so every skill gets its question without help (IMP-032).
+   */
+  private routesToPass(
+    context: SkyContext,
+    chain: LearnerModelState,
+    threshold: MasteryThresholdPolicy | null,
+  ): ReadonlySet<string> | null {
+    const phase = context.content.learningPath.find((p) => p.phaseId === context.phaseId);
+    if (!phase || phase.routeIds.length < 2) return null;
+    const open = phase.routeIds.filter((id) => {
+      const kc = context.content.routes.find((r) => r.stableId === id)?.steps[0]
+        ?.knowledgeComponentId;
+      return (
+        kc !== undefined &&
+        kc !== null &&
+        !isSkillMastered(chain[kc].mastery.masteryProbability, chain[kc].history, threshold)
+      );
+    });
+    return open.length === 0 || open.length === phase.routeIds.length ? null : new Set(open);
   }
 
   async createLesson(request: {
@@ -724,7 +1009,11 @@ export class LessonService {
     }
     const lessonId = randomUUID();
     const [preferred, alternative] = request.varyScenario
-      ? this.assessmentSkies(example, scope)
+      ? this.assessmentSkies(
+          example,
+          scope,
+          this.routesToPass(example, chain, learning.configuration.masteryThreshold),
+        )
       : [example];
     const selectedId = await store.openSession(
       {
@@ -756,6 +1045,7 @@ export class LessonService {
       stepIndex: 0,
       issued: null,
       attempts: new Map(),
+      revealed: new Set(),
     };
     this.issue(session, chain);
     this.remember(session);
@@ -853,10 +1143,23 @@ export class LessonService {
         const figure = culture.figures.find((f) => f.figureId === focus.figureId);
         if (figure && !figure.omittedMembersNotInField?.length) {
           starIds = figure.members.map(starIdOfHip);
+          const members = new Set(starIds);
+          const sameStars = context.content.patterns.find(
+            (p) =>
+              p.memberStarIds.length === members.size &&
+              p.memberStarIds.every((id) => members.has(id)),
+          );
           built = {
-            title: { arabic: figure.arabic, text: figure.transliteration },
-            about: figure.about,
-            references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
+            title:
+              focus.title === undefined
+                ? { arabic: figure.arabic, text: figure.transliteration }
+                : { arabic: null, text: focus.title },
+            // A frame about part of a figure does not repeat the whole figure's card.
+            about: focus.title === undefined ? figure.about : null,
+            references:
+              focus.title === undefined
+                ? references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC')
+                : [],
             layerNote: null,
             focusHandles: starIds.map(handle),
             focusEnu: [],
@@ -864,39 +1167,22 @@ export class LessonService {
             motion: null,
             overlays: [
               { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
+              // The guide pattern of the same stars closes the shape the words describe (the
+              // box of the bier); the compilation's own lines stay as published underneath.
+              sameStars
+                ? highlightOf(sameStars, handle)
+                : {
+                    kind: 'FIGURE_HIGHLIGHT',
+                    segments: figureLines(context, handles, [figure]),
+                    memberHandles: starIds.map(handle),
+                  },
               figureNames(context, handles, culture, [figure], []),
             ],
           };
         }
       } else if (focus.kind === 'CULTURE_STAR' && culture) {
         const star = culture.stars.find((s) => s.hip === focus.hip);
-        const starEnu = star ? enuOf.get(starIdOfHip(star.hip)) : undefined;
-        if (star && focus.dailyPath && starEnu) {
-          // A marker star turning along its nightly path: where it rises, is highest and
-          // sets. It may start below the horizon; the turning sky brings it up.
-          const path = nightlyPath(starEnu, context.observerLatitudeDegrees);
-          const id = starIdOfHip(star.hip);
-          frameText = fillPathText(frame.instruction, path);
-          built = {
-            title: { arabic: star.arabic, text: star.transliteration },
-            about: star.about,
-            references: references(star.aboutSources, true),
-            layerNote: null,
-            focusHandles: [],
-            focusEnu: [
-              path.highestEnu,
-              ...[path.risingAzimuthRadians, path.settingAzimuthRadians]
-                .filter((azimuth): azimuth is number => azimuth !== null)
-                .map(horizonEnu),
-            ],
-            compassRing: { qiblaAzimuthRadians: null },
-            motion: { kind: 'POLE_TURNING', radiansPerSecond: SKY_MOTIONS.POLE_TURNING },
-            overlays: [
-              figureNames(context, handles, culture, [], [star]),
-              dailyPathOverlay(handle(id), path),
-            ],
-          };
-        } else if (star) {
+        if (star) {
           starIds = [starIdOfHip(star.hip)].filter((id) => enuOf.has(id));
           built = {
             title: { arabic: star.arabic, text: star.transliteration },
@@ -907,7 +1193,10 @@ export class LessonService {
             focusEnu: [],
             compassRing: null,
             motion: null,
-            overlays: [figureNames(context, handles, culture, [], [star])],
+            overlays: [
+              { kind: 'FIGURE_HIGHLIGHT', segments: [], memberHandles: starIds.map(handle) },
+              figureNames(context, handles, culture, [], [star]),
+            ],
           };
         }
       } else if (focus.kind === 'PATTERN') {
@@ -950,7 +1239,7 @@ export class LessonService {
           const bearingText =
             target?.definition.kind === 'QIBLA_SPHERICAL_INITIAL_BEARING' &&
             azimuth !== undefined &&
-            !frame.instruction.includes('{qiblaBearing}')
+            !frame.instruction.includes('{qibla')
               ? ` From ${context.observerLabel}, the Qibla is ${degreesMinutes(azimuth)} clockwise from True North.`
               : '';
           built = {
@@ -960,7 +1249,7 @@ export class LessonService {
               : targetPattern && source
                 ? {
                     arabic: null,
-                    text: `From ${firstLabel(source.labels).text} to ${firstLabel(targetPattern.labels).text}`,
+                    text: `From ${shortName(source.labels)} to ${shortName(targetPattern.labels)}`,
                   }
                 : { arabic: null, text: relationship.stableId },
             // The instruction already says how to follow the guide; the card adds only the
@@ -971,18 +1260,17 @@ export class LessonService {
             references: citationReferences(relationship.historicalContext?.citations ?? []),
             layerNote: null,
             focusHandles: starIds.map(handle),
-            focusEnu:
-              azimuth === undefined
-                ? []
-                : azimuth === 0
-                  ? [horizonEnu(0)]
-                  : [horizonEnu(0), horizonEnu(azimuth)],
+            focusEnu: azimuth === undefined ? [] : [horizonEnu(azimuth)],
             compassRing: target ? { qiblaAzimuthRadians: qiblaAzimuth } : null,
             motion: null,
             // The figure was named in its own frame; its name here would cover the guide.
             overlays: [
               ...(source ? [outlineOf(source, handle, false)] : []),
               ...(guide ? [guide] : []),
+              // The star the guide leads to is named and lit at its end.
+              ...(targetPattern
+                ? [outlineOf(targetPattern, handle), highlightOf(targetPattern, handle)]
+                : []),
             ],
           };
         }
@@ -996,6 +1284,7 @@ export class LessonService {
         const relationship = focus.relationshipId
           ? context.content.relationships.find((r) => r.stableId === focus.relationshipId)
           : undefined;
+        const also = culture.figures.find((f) => f.figureId === focus.alsoFigureId);
         if (figure && jady && !figure.omittedMembersNotInField?.length) {
           starIds = [...figure.members.map(starIdOfHip), starIdOfHip(jady.hip)];
           const guide = relationship ? guideOverlay(context, relationship, 'FULL', handle) : null;
@@ -1003,7 +1292,8 @@ export class LessonService {
             focus.pathHip === undefined ? undefined : enuOf.get(starIdOfHip(focus.pathHip));
           const path =
             pathEnu === undefined ? null : nightlyPath(pathEnu, context.observerLatitudeDegrees);
-          if (path) frameText = fillPathText(frame.instruction, path);
+          if (path)
+            frameText = frameText.replaceAll('{pathStory}', pathStory(path, context.observerLabel));
           built = {
             title: { arabic: null, text: focus.title },
             about: null,
@@ -1016,8 +1306,17 @@ export class LessonService {
             compassRing: null,
             motion: { kind: 'POLE_TURNING', radiansPerSecond: SKY_MOTIONS.POLE_TURNING },
             overlays: [
-              { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
-              figureNames(context, handles, culture, [figure], [jady]),
+              {
+                kind: 'FIGURE_LINES',
+                segments: figureLines(context, handles, [figure, ...(also ? [also] : [])]),
+              },
+              figureNames(context, handles, culture, [figure, ...(also ? [also] : [])], [jady]),
+              // Every figure the words are about stays lit while the sky turns.
+              ...[figure, ...(also ? [also] : [])].map((lit) => ({
+                kind: 'FIGURE_HIGHLIGHT' as const,
+                segments: figureLines(context, handles, [lit]),
+                memberHandles: lit.members.map((hip) => handle(starIdOfHip(hip))),
+              })),
               ...(path && focus.pathHip !== undefined
                 ? [dailyPathOverlay(handle(starIdOfHip(focus.pathHip)), path)]
                 : []),
@@ -1025,68 +1324,205 @@ export class LessonService {
             ],
           };
         }
-      } else if (focus.kind === 'BACKUP_DIRECTION' && culture) {
-        // Bright stars that recover a direction when the learner faces away from the north.
-        // The sky turns, so the learner sees where the figure rises and sets, and that its
-        // guide holds only while it is up (and, for each guide, only at useful heights).
-        // Walkthrough only: display positions, never scored.
-        const figure = culture.figures.find((f) => f.figureId === focus.figureId);
-        const guide = focus.guide;
-        const guideIds =
-          guide.kind === 'VERTICAL_FROM_EQUATOR_STAR'
-            ? [starIdOfHip(guide.hip)]
-            : [starIdOfHip(guide.fromHip), starIdOfHip(guide.throughHip)];
-        const pathId = guideIds[guideIds.length - 1] as string;
-        const pathEnu = enuOf.get(pathId);
-        if (figure && !figure.omittedMembersNotInField?.length && pathEnu) {
-          const path = nightlyPath(pathEnu, context.observerLatitudeDegrees);
-          let overlay: SkyOverlayV2;
-          let focusEnu: [number, number, number][];
-          if (guide.kind === 'VERTICAL_FROM_EQUATOR_STAR') {
-            overlay = {
-              kind: 'VERTICAL_TO_HORIZON',
-              relationshipId: frame.frameId,
-              fromHandle: handle(pathId),
-              layer: 'MODERN_PEDAGOGICAL',
-              explanation: '',
-              historicalContext: null,
-              maximumAltitudeRadians: (guide.maximumAltitudeDegrees * Math.PI) / 180,
+      } else if (focus.kind === 'FIGURE_POSE' && culture) {
+        // A still sky turned to the moment when the figure shows a direction, so it can be
+        // recognised without waiting for it to move. Display only, never scored.
+        const poseEnu = enuOf.get(starIdOfHip(focus.poseHip));
+        const highlighted = culture.figures.find((f) => f.figureId === focus.figureId);
+        const around = (focus.contextFigureIds ?? []).flatMap((id) =>
+          culture.figures.filter((f) => f.figureId === id),
+        );
+        const turn = poseEnu && poseTurn(poseEnu, context.observerLatitudeDegrees, focus.pose);
+        if (poseEnu && turn !== undefined) {
+          const turned = (enu: readonly number[]) =>
+            turnSky(enu, context.observerLatitudeDegrees, turn);
+          const lit = focus.highlightHips ?? highlighted?.members ?? [focus.poseHip];
+          const shown = [...new Set([...lit, ...(frame.callouts ?? []).map((c) => c.hip)])];
+          const places = shown.map((hip) => enuOf.get(starIdOfHip(hip))).map((e) => e && turned(e));
+          // Every star the words mention stands above the horizon at this moment, and the
+          // stars that show the direction stand clear of it.
+          const lowest = Math.sin((focus.minimumAltitudeDegrees ?? 0) * DEG);
+          if (places.every((e, i) => e !== undefined && e[2] > (i < lit.length ? lowest : 0))) {
+            const guide = focus.guide;
+            const downHip =
+              (guide?.kind === 'VERTICAL_TO_HORIZON' ? guide.throughHip : undefined) ??
+              focus.poseHip;
+            const posed = turned(poseEnu);
+            const down = turned(enuOf.get(starIdOfHip(downHip)) as readonly number[]);
+            const azimuth = Math.atan2(down[0], down[1]);
+            const singleStars = culture.stars.filter(
+              (star) => star.hip === focus.poseHip || shown.includes(star.hip),
+            );
+            const sides = (frame.callouts ?? []).map((callout) => {
+              const [right, up] = seenFrom(
+                posed,
+                turned(enuOf.get(starIdOfHip(callout.hip)) as readonly number[]),
+              );
+              return besideWords(right, up, 'the row');
+            });
+            frameText = frameText
+              .replaceAll('{firstSide}', sides[0] ?? '')
+              .replaceAll('{secondSide}', sides[1] ?? '')
+              .replaceAll(
+                '{belowPose}',
+                belowWords(azimuth / DEG, focus.pose === 'RISING' ? 'east' : 'west'),
+              );
+            const pathHip = focus.pathHip ?? focus.poseHip;
+            const pathEnu = enuOf.get(starIdOfHip(pathHip));
+            // Moving: from just after the star rises until just before it sets.
+            const across =
+              focus.turning && pathEnu
+                ? {
+                    path: nightlyPath(pathEnu, context.observerLatitudeDegrees),
+                    from: poseTurn(pathEnu, context.observerLatitudeDegrees, 'RISING', 2),
+                    to: poseTurn(pathEnu, context.observerLatitudeDegrees, 'SETTING', 2),
+                  }
+                : null;
+            if (focus.turning && (across?.from === undefined || across.to === undefined)) {
+              skipped.push(frame.frameId);
+              continue;
+            }
+            if (across)
+              frameText = frameText.replaceAll(
+                '{pathStory}',
+                pathStory(across.path, context.observerLabel),
+              );
+            const subject = highlighted ?? singleStars.find((s) => s.hip === downHip);
+            built = {
+              title:
+                focus.title === undefined && subject
+                  ? { arabic: subject.arabic, text: subject.transliteration }
+                  : { arabic: null, text: focus.title ?? '' },
+              about: subject?.about ?? null,
+              references: subject ? references(subject.aboutSources, true) : [],
+              layerNote: null,
+              focusHandles: [],
+              // The whole way across the sky, or the figure and its guide.
+              focusEnu: across
+                ? [
+                    horizonEnu(across.path.risingAzimuthRadians ?? 0),
+                    across.path.highestEnu,
+                    horizonEnu(across.path.settingAzimuthRadians ?? 0),
+                  ]
+                : [
+                    ...places.map((e) => roundedEnu(e as readonly number[])),
+                    ...(guide
+                      ? [horizonEnu(guide.kind === 'VERTICAL_TO_HORIZON' ? azimuth : Math.PI)]
+                      : []),
+                  ],
+              compassRing: across ? null : { qiblaAzimuthRadians: null },
+              motion: across
+                ? {
+                    kind: 'FIGURE_ACROSS',
+                    radiansPerSecond: SKY_MOTIONS.FIGURE_ACROSS,
+                    // The sky only turns one way, so the end is after the start.
+                    endTurnRadians:
+                      (across.to as number) +
+                      ((across.to as number) < (across.from as number) ? 2 * Math.PI : 0),
+                  }
+                : null,
+              startTurnRadians: across ? (across.from as number) : turn,
+              overlays: [
+                {
+                  kind: 'FIGURE_LINES',
+                  segments: figureLines(context, handles, [
+                    ...around,
+                    ...(highlighted ? [highlighted] : []),
+                  ]),
+                },
+                figureNames(
+                  context,
+                  handles,
+                  culture,
+                  [...around, ...(highlighted ? [highlighted] : [])],
+                  // A star with a callout is already labelled in the words of the text.
+                  singleStars.filter((s) => !frame.callouts?.some((c) => c.hip === s.hip)),
+                ),
+                {
+                  kind: 'FIGURE_HIGHLIGHT',
+                  segments:
+                    highlighted && !focus.highlightHips
+                      ? figureLines(context, handles, [highlighted])
+                      : [],
+                  memberHandles: lit.map((hip) => handle(starIdOfHip(hip))),
+                },
+                ...(across ? [dailyPathOverlay(handle(starIdOfHip(pathHip)), across.path)] : []),
+                ...(guide?.kind === 'VERTICAL_TO_HORIZON'
+                  ? [
+                      ...(guide.throughHip === undefined
+                        ? []
+                        : [
+                            {
+                              kind: 'GUIDE_ARC' as const,
+                              relationshipId: frame.frameId,
+                              handles: [focus.poseHip, downHip].map((hip) =>
+                                handle(starIdOfHip(hip)),
+                              ),
+                              layer: 'MODERN_PEDAGOGICAL',
+                              explanation: '',
+                            },
+                          ]),
+                      {
+                        kind: 'VERTICAL_TO_HORIZON' as const,
+                        relationshipId: frame.frameId,
+                        fromHandle: handle(starIdOfHip(downHip)),
+                        layer: 'MODERN_PEDAGOGICAL',
+                        explanation: '',
+                        historicalContext: null,
+                      },
+                    ]
+                  : guide
+                    ? [
+                        {
+                          kind: 'GUIDE_RAY' as const,
+                          relationshipId: frame.frameId,
+                          fromHandle: handle(starIdOfHip(guide.fromHip)),
+                          throughHandle: handle(starIdOfHip(guide.throughHip)),
+                          extensionRatio: guide.extensionRatio,
+                          layer: 'MODERN_PEDAGOGICAL',
+                          explanation: '',
+                        },
+                      ]
+                    : []),
+              ],
             };
-            // Face the side where the star is now, or the east where it will rise.
-            const west = path.upNow && (pathEnu[0] as number) < 0;
-            focusEnu = [
-              horizonEnu(west ? (3 * Math.PI) / 2 : Math.PI / 2),
-              altAzEnu(35, west ? 270 : 90),
-            ];
-          } else {
-            overlay = {
-              kind: 'GUIDE_RAY',
-              relationshipId: frame.frameId,
-              fromHandle: handle(guideIds[0] as string),
-              throughHandle: handle(pathId),
-              extensionRatio: guide.extensionRatio,
-              stepMarks: 0,
-              layer: 'MODERN_PEDAGOGICAL',
-              explanation: '',
-              minimumAltitudeRadians: (guide.minimumAltitudeDegrees * Math.PI) / 180,
-            };
-            focusEnu = [horizonEnu(Math.PI), path.highestEnu];
           }
-          frameText = fillPathText(frame.instruction, path);
+        }
+      } else if (focus.kind === 'QIBLA_TURN') {
+        // Two arms, then half of the space between them: a direction without any number.
+        if (qiblaAzimuth !== null) {
+          const turn = turnGuide(qiblaAzimuth / DEG, context.observerLabel);
+          const point = (degrees: number) => ({
+            azimuthRadians: degrees * DEG,
+            text: eightPoint(degrees),
+            target: false,
+          });
+          const halves = focus.stage === 'HALVES';
           built = {
-            title: { arabic: figure.arabic, text: figure.transliteration },
-            about: figure.about,
-            references: references(figure.aboutSources, figure.compilationEntry !== 'SYNTHETIC'),
+            title: { arabic: null, text: focus.title },
+            about: null,
+            references: [],
             layerNote: null,
             focusHandles: [],
-            focusEnu,
-            compassRing: { qiblaAzimuthRadians: null },
-            motion: { kind: 'POLE_TURNING', radiansPerSecond: SKY_MOTIONS.POLE_TURNING },
+            focusEnu: [
+              ...turn.sideAzimuths.map((degrees) => horizonEnu(degrees * DEG)),
+              horizonEnu(turn.halfwayAzimuth * DEG),
+            ],
+            compassRing: { qiblaAzimuthRadians: halves ? qiblaAzimuth : null },
+            motion: null,
             overlays: [
-              { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
-              figureNames(context, handles, culture, [figure], []),
-              dailyPathOverlay(handle(pathId), path),
-              overlay,
+              {
+                kind: 'HORIZON_MARKS',
+                marks: [
+                  ...turn.sideAzimuths.map(point),
+                  ...(halves
+                    ? [
+                        point(turn.halfwayAzimuth),
+                        { azimuthRadians: qiblaAzimuth, text: 'Qibla', target: true },
+                      ]
+                    : []),
+                ],
+              },
             ],
           };
         }
@@ -1135,17 +1571,30 @@ export class LessonService {
           references: [],
           layerNote: null,
           focusHandles: [],
-          focusEnu: [altAzEnu(0, 0)],
+          // From one stretched arm to the other, with north in the middle.
+          focusEnu: [altAzEnu(0, 0), altAzEnu(0, 90), altAzEnu(0, -90)],
           compassRing: { qiblaAzimuthRadians: null },
           motion: null,
-          overlays: [],
+          overlays: [
+            {
+              kind: 'HORIZON_MARKS',
+              marks: [
+                { azimuthRadians: 0, text: 'north', target: false },
+                { azimuthRadians: Math.PI / 2, text: 'east', target: false },
+                { azimuthRadians: (3 * Math.PI) / 2, text: 'west', target: false },
+              ],
+            },
+          ],
         };
       } else if (focus.kind === 'DIRECTION') {
         const direction = directionsById.get(focus.directionId);
         const azimuth = direction ? context.targetAzimuths.get(direction.stableId) : undefined;
         if (direction && azimuth !== undefined) {
           built = {
-            title: firstLabel(direction.labels),
+            title:
+              focus.title === undefined
+                ? firstLabel(direction.labels)
+                : { arabic: null, text: focus.title },
             about: null,
             references: [],
             layerNote: null,
@@ -1169,10 +1618,20 @@ export class LessonService {
 
       frames.push({
         frameId: frame.frameId,
-        instruction: fill(frameText)
-          .replace('Facing the wrong way?', 'Use the eastern or western horizon.')
-          .replace('Facing south?', 'Face south.'),
+        instruction: fill(frameText),
+        tip: frame.tip === undefined ? null : fill(frame.tip),
         ...built,
+        overlays: [
+          ...built.overlays,
+          ...(frame.callouts ?? [])
+            .filter((callout) => handles.handleOf.has(starIdOfHip(callout.hip)))
+            .map((callout) => ({
+              kind: 'STAR_CALLOUT' as const,
+              handle: handle(starIdOfHip(callout.hip)),
+              text: callout.text,
+              tone: callout.tone,
+            })),
+        ],
       });
     }
     const registration = context.registration;
@@ -1277,7 +1736,12 @@ export class LessonService {
         : outcome === 'INCORRECT'
           ? 'SCORED_INCORRECT'
           : 'SCORED_UNCLASSIFIED';
-    const attemptKind = attempt === 1 ? 'FIRST_ATTEMPT' : 'RETRY_AFTER_FEEDBACK';
+    const attemptKind =
+      attempt === 1
+        ? 'FIRST_ATTEMPT'
+        : session.revealed.has(stepId)
+          ? 'RETRY_AFTER_REVEAL'
+          : 'RETRY_AFTER_FEEDBACK';
 
     let trace: TutoringTraceV2 | null = null;
     let nextChain = chain;
@@ -1291,11 +1755,18 @@ export class LessonService {
         accommodations: [],
         clientTelemetry,
         expectedMasteryRevision: issued.expectedMasteryRevision as number,
+        prerequisite: this.prerequisiteOf(session, step),
       });
       if (!result.ok) {
         throw new LessonError(500, 'MODEL_DECISION_FAILED', `${result.failure}: ${result.detail}`);
       }
-      trace = traceOf(result.record, response, attemptKind);
+      trace = traceOf(
+        result.record,
+        response,
+        attemptKind,
+        { before: chain, after: result.nextState },
+        session.learning.configuration.masteryThreshold,
+      );
       const committed = await store.commit(
         session.learnerId,
         session.learning.payloadSha256,
@@ -1313,6 +1784,7 @@ export class LessonService {
           userAnswer: answerText(answer),
           timeTakenSeconds: Math.max(0, Math.round((Date.now() - issued.issuedAt) / 1000)),
           hintsShown: issued.cues.cueIds.length > 0,
+          issuedSupport: issued.cues.scaffoldState,
           helperRouteId: route.stableId,
           skyBucket: session.context.scenario.skyBucket ?? null,
           ...(outcome !== 'INCORRECT' &&
@@ -1351,6 +1823,8 @@ export class LessonService {
         : null;
     session.attempts.set(stepId, attempt);
     const advance = outcome !== 'INCORRECT';
+    const reveal = !advance && attempt >= MISSES_BEFORE_HELP;
+    if (reveal) session.revealed.add(stepId);
     if (advance) session.stepIndex += 1;
     this.issue(session, nextChain);
     const completed = session.stepIndex >= route.steps.length;
@@ -1361,15 +1835,29 @@ export class LessonService {
       stepId,
       attempt,
       result: outcome === 'UNCLASSIFIED' ? 'MEASURED_NO_TOLERANCE' : outcome,
-      feedback: scored.feedback(outcome),
-      ...(outcome === 'CORRECT' && 'nearestStarId' in scored.score && scored.score.nearestStarId
+      feedback: reveal
+        ? step.taskKind === 'INDICATE_DIRECTION'
+          ? 'It is marked in the sky now. Turn until you face it.'
+          : 'It is marked in the sky now. Put the circle on it.'
+        : scored.feedback(outcome),
+      ...(reveal ? { revealed: true } : {}),
+      // Only a single star is marked; a figure is lit as a whole (IMP-032).
+      ...(outcome === 'CORRECT' &&
+      step.taskKind === 'IDENTIFY_TARGET_STAR' &&
+      'nearestStarId' in scored.score &&
+      scored.score.nearestStarId
         ? { acceptedStarHandle: session.handles.handleOf.get(scored.score.nearestStarId) as string }
         : {}),
       measurement: scored.measurement,
       overlays: [
-        ...(completed ? this.summary(session) : []),
+        // The learner sees what they have just found, named and drawn, while it is confirmed.
+        ...(completed
+          ? this.summary(session)
+          : outcome === 'CORRECT' || reveal
+            ? this.found(session, step)
+            : []),
         // A correct Qibla answer shows where the Qibla is (the green line).
-        ...(outcome === 'CORRECT' && qiblaAzimuth !== null
+        ...((outcome === 'CORRECT' || reveal) && qiblaAzimuth !== null
           ? [{ kind: 'QIBLA_MARK' as const, azimuthRadians: qiblaAzimuth }]
           : []),
       ],
@@ -1412,6 +1900,13 @@ export class LessonService {
       );
     await store.completePhase?.(learnerId, phaseId, new Date().toISOString());
     return { completedPhaseIds: (await store.completedPhases?.(learnerId)) ?? [phaseId] };
+  }
+
+  /** Deletes a learner's own progress and closes their open lessons, which belong to it. */
+  async resetLearner(learnerId: string): Promise<void> {
+    await this.store().reset(learnerId);
+    for (const [lessonId, session] of this.sessions)
+      if (session.learnerId === learnerId) this.sessions.delete(lessonId);
   }
 
   private store(): LearnerStore {
@@ -1465,7 +1960,7 @@ export class LessonService {
             ? `${step.successFeedback} No pass mark is set yet.`
             : outcome === 'CORRECT'
               ? `You are facing ${name}.`
-              : `You are not facing ${name} yet.`,
+              : `You are not facing ${name} yet. ${turnHint(answer.azimuthRadians / DEG, target / DEG)}`,
       };
     }
     const pattern = patterns.get(step.patternId as string) as SkyPattern;
@@ -1490,15 +1985,38 @@ export class LessonService {
         ],
         accepted,
         tolerance,
+        // A figure is found on its lines too, as they are drawn and as the pattern has them.
+        [
+          ...pattern.lineSegments.map((line) => [line.fromStarId, line.toStarId] as const),
+          ...(session.context.culture?.figures ?? [])
+            .map((figure) => ({
+              ids: figure.members.map(
+                (hip) => session.context.routeStarByHip.get(hip) ?? `hip-${hip}`,
+              ),
+              figure,
+            }))
+            .filter(({ ids }) => ids.length > 1 && ids.every((id) => members.has(id)))
+            .flatMap(({ figure }) =>
+              figure.segments.map(
+                ([a, b]) =>
+                  [
+                    session.context.routeStarByHip.get(a) ?? '',
+                    session.context.routeStarByHip.get(b) ?? '',
+                  ] as const,
+              ),
+            ),
+        ].flatMap(([from, to]) => {
+          const a = accepted.get(from);
+          const b = accepted.get(to);
+          return a && b ? [[a, b] as const] : [];
+        }),
       );
-      const name = firstName(pattern.labels);
+      const hint = searchHint(...offsetTo(answer, [...accepted.values()]));
       return {
         score: pointed,
         measurement: null,
         feedback: (outcome: string) =>
-          outcome === 'CORRECT'
-            ? step.successFeedback
-            : `${step.retryFeedback} Drag the sky until the circle is on ${name}, then confirm again.`,
+          outcome === 'CORRECT' ? step.successFeedback : `${step.retryFeedback} ${hint}`,
       };
     }
     const score: StarSetScore = scoreStarSetSelection(
@@ -1524,7 +2042,13 @@ export class LessonService {
     const configuration = session.learning.configuration;
     const mode = learningModeOf(configuration);
     const kc = step.knowledgeComponentId;
-    const scaffoldState = kc !== null && chain !== null ? chain[kc].scaffoldState : null;
+    // In a phase, a skill just answered correctly is asked without help next (IMP-032).
+    const scaffoldState =
+      kc === null || chain === null
+        ? null
+        : session.requestedPhaseId === null
+          ? chain[kc].scaffoldState
+          : supportToIssue(chain[kc], configuration.masteryThreshold);
     const configured: readonly CueId[] =
       kc === null || (mode === 'ADAPTIVE' && scaffoldState === null)
         ? []
@@ -1553,20 +2077,18 @@ export class LessonService {
         stepCount: route.steps.length,
         taskKind: step.taskKind,
         knowledgeComponentId: kc,
-        prompt: session.context.soleCompleteHelper
+        prompt: (session.context.soleCompleteHelper
           ? (step.soleHelperPrompt ?? step.prompt)
-          : step.prompt,
-        // The Qibla task comes after True North is found, so the learner may know the
-        // cardinal points: N, E, S and W and the ring are the instrument, not a cue.
-        hideCardinalLabels: qiblaStep
-          ? false
-          : mode === 'ADAPTIVE'
+          : step.prompt
+        ).replaceAll('{place}', session.context.observerLabel),
+        // The Qibla task never names the directions: the four plain lines stand there instead.
+        hideCardinalLabels:
+          qiblaStep ||
+          (mode === 'ADAPTIVE'
             ? !rendered.issued.includes('CARDINAL_MARKS')
-            : step.taskKind === 'INDICATE_DIRECTION',
-        // Once the Qibla skill is mastered (INDEPENDENT) the ring is gone too.
-        compassRing:
-          (qiblaStep && scaffoldState !== 'INDEPENDENT') ||
-          rendered.issued.includes('CARDINAL_MARKS'),
+            : step.taskKind === 'INDICATE_DIRECTION'),
+        compassRing: step.taskKind === 'INDICATE_DIRECTION',
+        directionLines: qiblaStep,
         support: {
           mode,
           scaffoldState: cues.scaffoldState,
@@ -1662,7 +2184,9 @@ export class LessonService {
           applied = true;
         }
       } else if (cue === 'QIBLA_BEARING_TEXT' && qiblaAzimuth !== undefined) {
-        hints.push(`The Qibla here is ${degreesMinutes(qiblaAzimuth)} clockwise from True North.`);
+        hints.push(
+          `In ${context.observerLabel} the Qibla is ${betweenPoints(qiblaAzimuth / DEG)}.`,
+        );
         applied = true;
       }
       if (applied) issued.push(cue);
@@ -1678,10 +2202,45 @@ export class LessonService {
     this.sessions.set(session.lessonId, session);
   }
 
+  /**
+   * The skill a step builds on, read from the route data: the skill that finds what the
+   * step's guide starts from. Only a lesson's first step has one, because every later step
+   * goes on from a target this lesson has already asked for and shown.
+   */
+  private prerequisiteOf(session: Session, step: LessonRouteStep): KnowledgeComponentId | null {
+    if (session.stepIndex > 0) return null;
+    const source = this.relationship(session, step.guidanceRelationshipId)?.source.stableId;
+    if (source === undefined) return null;
+    return (
+      session.context.content.routes
+        .flatMap((route) => route.steps)
+        .find(
+          (other) =>
+            (other.patternId === source || other.directionId === source) &&
+            other.knowledgeComponentId,
+        )?.knowledgeComponentId ?? null
+    );
+  }
+
   private relationship(session: Session, id: string | null): GuidanceRelationship | undefined {
     return id === null
       ? undefined
       : session.context.content.relationships.find((r) => r.stableId === id);
+  }
+
+  /** What a step asks for, named and drawn: shown with its confirmation, or as help. */
+  private found(session: Session, step: LessonRouteStep): SkyOverlayV2[] {
+    const { content } = session.context;
+    const handle = (starId: string) => session.handles.handleOf.get(starId) as string;
+    const pattern = content.patterns.find((p) => p.stableId === step.patternId);
+    const relationship = this.relationship(session, step.guidanceRelationshipId);
+    const source = content.patterns.find((p) => p.stableId === relationship?.source.stableId);
+    const guide = relationship ? guideOverlay(session.context, relationship, 'FULL', handle) : null;
+    return [
+      ...(source && source !== pattern ? [outlineOf(source, handle)] : []),
+      ...(pattern ? [outlineOf(pattern, handle), highlightOf(pattern, handle)] : []),
+      ...(guide && guide.kind !== 'HORIZON_ARC' ? [guide] : []),
+    ];
   }
 
   /** Route summary shown after completion: every pattern outline and full guide. */
@@ -1720,6 +2279,58 @@ function firstName(labels: readonly CulturalLabel[]): string {
     labels[0]?.script ??
     'the pattern'
   );
+}
+
+/** The name in one or two words: "Banāt Naʿsh" rather than its full catalogue form. */
+const shortName = (labels: readonly CulturalLabel[]) => firstName(labels).replace(' al-Kubrā', '');
+
+/** Degrees right and up from where the learner pointed to the nearest accepted star. */
+function offsetTo(
+  answer: { readonly azimuthRadians: number; readonly altitudeRadians: number },
+  stars: readonly (readonly [number, number, number])[],
+): [number, number] {
+  const offsets = stars.map(([e, n, u]): [number, number] => {
+    const altitude = Math.asin(u);
+    const turn = ((((Math.atan2(e, n) - answer.azimuthRadians) / DEG + 180) % 360) + 360) % 360;
+    const width = Math.cos((altitude + answer.altitudeRadians) / 2);
+    return [(turn - 180) * width, (altitude - answer.altitudeRadians) / DEG];
+  });
+  return offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0] ?? [0, 0];
+}
+
+/** Teaching nights are project-computed, so they carry the open review of their content. */
+const NIGHT_REVIEW: ContentReview = {
+  state: 'REVIEW_REQUIRED',
+  scope: 'SCIENTIFIC_PROFILE_V1',
+  requiredReviewKinds: ['EDUCATIONAL'],
+  reviewer: null,
+  decisionDate: null,
+  decisionReference: null,
+};
+
+/** The cities a scope may use, on the same terms as every other artifact. */
+function acceptedPlaces(registration: DatasetRegistration, scope: ExecutionScope) {
+  const places = registration.dataset.places;
+  return places && artifactAccepted(places, scope) ? places.value : undefined;
+}
+
+/** The night an identifier names in this dataset, or a clear refusal. */
+export function nightFor(
+  registration: DatasetRegistration,
+  scope: ExecutionScope,
+  nightId: string,
+): TeachingNight {
+  const night = parseNightId(nightId, acceptedPlaces(registration, scope));
+  if (!night) throw new LessonError(404, 'UNKNOWN_SCENARIO', `Unknown sky ${nightId}.`);
+  return night;
+}
+
+function highlightOf(pattern: SkyPattern, handle: (starId: string) => string): SkyOverlayV2 {
+  return {
+    kind: 'FIGURE_HIGHLIGHT',
+    segments: pattern.lineSegments.map((s) => [handle(s.fromStarId), handle(s.toStarId)] as const),
+    memberHandles: pattern.memberStarIds.map(handle),
+  };
 }
 
 const DEG_RADIANS = Math.PI / 180;
@@ -1762,7 +2373,7 @@ function guideOverlay(
       relationshipId: relationship.stableId,
       fromAzimuthRadians: 0,
       toAzimuthRadians: target,
-      label: `Qibla ${degreesMinutes(target)}`,
+      label: 'Qibla',
       explanation: relationship.explanation,
     };
   }
@@ -1782,10 +2393,9 @@ function guideOverlay(
     instruction.kind === 'STRAIGHT_RATIO_EXTENSION' ||
     instruction.kind === 'CONVERGING_STROKES_EXTENSION'
   ) {
-    // The fading cue draws the same unbent line half as far, without its step marks.
+    // The fading cue draws the same unbent line half as far.
     const extensionRatio =
       extent === 'PARTIAL' ? instruction.extensionRatio * 0.5 : instruction.extensionRatio;
-    const stepMarks = extent === 'PARTIAL' ? 0 : (instruction.stepMarks ?? 0);
     if (instruction.kind === 'STRAIGHT_RATIO_EXTENSION')
       return {
         kind: 'GUIDE_RAY',
@@ -1793,7 +2403,6 @@ function guideOverlay(
         fromHandle: handle(instruction.fromStarId),
         throughHandle: handle(instruction.throughStarId),
         extensionRatio,
-        stepMarks,
         layer: relationship.layer,
         explanation: relationship.explanation,
       };
@@ -1805,7 +2414,6 @@ function guideOverlay(
       ),
       throughHandle: handle(instruction.throughStarId),
       extensionRatio,
-      stepMarks,
       layer: relationship.layer,
       explanation: relationship.explanation,
     };
@@ -1846,30 +2454,8 @@ const SKY_MOTIONS = {
   RISING_EAST: (2 * Math.PI) / 40,
   SETTING_WEST: (2 * Math.PI) / 40,
   POLE_TURNING: (2 * Math.PI) / 24,
+  FIGURE_ACROSS: (2 * Math.PI) / 40,
 } as const;
-
-/** The 16 compass points, from north clockwise, for the nightly-path text. */
-const COMPASS_POINTS = [
-  'north',
-  'north-north-east',
-  'north-east',
-  'east-north-east',
-  'east',
-  'east-south-east',
-  'south-east',
-  'south-south-east',
-  'south',
-  'south-south-west',
-  'south-west',
-  'west-south-west',
-  'west',
-  'west-north-west',
-  'north-west',
-  'north-north-west',
-] as const;
-
-const compassPoint = (azimuth: number): string =>
-  COMPASS_POINTS[Math.round(((azimuth * 180) / Math.PI / 22.5 + 16) % 16) % 16] as string;
 
 /** Length of one turn of the stars (a sidereal day) in hours. */
 const SIDEREAL_DAY_HOURS = 23.9345;
@@ -1952,30 +2538,85 @@ function dailyPathOverlay(handle: string, path: ReturnType<typeof nightlyPath>):
   };
 }
 
-/** Fills the nightly-path placeholders of a frame instruction. */
-function fillPathText(text: string, path: ReturnType<typeof nightlyPath>): string {
-  const highest = Math.asin(path.highestEnu[2]);
-  const highestSide = path.highestEnu[1] >= 0 ? 'north' : 'south';
-  return text
-    .replaceAll(
-      '{pathRises}',
-      path.risingAzimuthRadians === null ? 'nowhere' : compassPoint(path.risingAzimuthRadians),
-    )
-    .replaceAll(
-      '{pathSets}',
-      path.settingAzimuthRadians === null ? 'nowhere' : compassPoint(path.settingAzimuthRadians),
-    )
-    .replaceAll(
-      '{pathHighest}',
-      `due ${highestSide}, about ${Math.round((highest * 180) / Math.PI)}° above the horizon`,
-    )
-    .replaceAll('{pathHours}', String(Math.round(path.hoursUp)))
-    .replaceAll(
-      '{pathNow}',
-      path.upNow
-        ? 'In this sky it starts above the horizon.'
-        : 'In this sky it starts below the horizon: watch for it to rise.',
+/** The nightly path in one or two sentences, in compass words and shares of the sky. */
+function pathStory(path: ReturnType<typeof nightlyPath>, place: string): string {
+  const highest = Math.asin(path.highestEnu[2]) / DEG;
+  if (path.risingAzimuthRadians === null || path.settingAzimuthRadians === null)
+    return path.hoursUp > 0
+      ? `In ${place} it never sets: it goes all the way round, high above al-Jady and then low beneath it. In cities farther south it does set.`
+      : `In ${place} it never rises.`;
+  const side = path.highestEnu[1] >= 0 ? 'north' : 'south';
+  const height = heightWords(highest);
+  return `In ${place} it rises ${horizonPlace(path.risingAzimuthRadians / DEG)}, is highest due ${side}, ${height}, and sets ${horizonPlace(path.settingAzimuthRadians / DEG)}. That takes about ${Math.round(path.hoursUp)} hours. In another city these places and hours are different.`;
+}
+
+/**
+ * Straight down from al-Naẓm is east or west only while the row is low: the sky's daily
+ * paths lean over by the latitude. Below this height the error stays under 10 degrees.
+ */
+export const straightDownCeilingDegrees = (latitudeDegrees: number): number =>
+  Math.min(60, Math.atan(Math.tan(10 * DEG) / Math.tan(latitudeDegrees * DEG)) / DEG);
+
+/** The sky after it has turned westward about the pole (the browser turns it the same way). */
+function turnSky(
+  enu: readonly number[],
+  latitudeDegrees: number,
+  elapsed: number,
+): [number, number, number] {
+  const [x, y, z] = poleEnu(latitudeDegrees);
+  const [e, n, u] = enu as [number, number, number];
+  const c = Math.cos(-elapsed);
+  const s = Math.sin(-elapsed);
+  const along = (x * e + y * n + z * u) * (1 - c);
+  return [
+    e * c + (y * u - z * n) * s + x * along,
+    n * c + (z * e - x * u) * s + y * along,
+    u * c + (x * n - y * e) * s + z * along,
+  ];
+}
+
+/** How far to turn the sky so a star stands low in the east or west, or at its highest. */
+function poseTurn(
+  enu: readonly number[],
+  latitudeDegrees: number,
+  pose: 'RISING' | 'SETTING' | 'HIGHEST',
+  atHeight?: number,
+): number | undefined {
+  const pole = poleEnu(latitudeDegrees);
+  const along = enu.reduce((sum, v, k) => sum + v * (pole[k] as number), 0);
+  const quarter = turnSky(enu, latitudeDegrees, Math.PI / 2);
+  // Height as the sky turns: centre + a cos(turn) + b sin(turn).
+  const centre = along * pole[2];
+  const a = (enu[2] as number) - centre;
+  const b = quarter[2] - centre;
+  const swing = Math.hypot(a, b);
+  const top = Math.atan2(b, a);
+  const highest = Math.asin(Math.min(1, centre + swing)) / DEG;
+  if (swing < 1e-9) return undefined;
+  const wrap = (turn: number) => Math.atan2(Math.sin(turn), Math.cos(turn));
+  if (pose === 'HIGHEST') return wrap(top);
+  // In the east the row is shown lower, where the point below it is closest to east. In the
+  // west its blue-white star goes down first, so the row must stand higher to show both.
+  const height =
+    atHeight ??
+    Math.min(
+      pose === 'RISING' ? 10 : 16,
+      straightDownCeilingDegrees(latitudeDegrees) - 1,
+      highest * 0.7,
     );
+  const before = Math.acos((Math.sin(height * DEG) - centre) / swing);
+  if (Number.isNaN(before)) return undefined;
+  return wrap(pose === 'RISING' ? top - before : top + before);
+}
+
+/** Where one direction is seen from another by someone facing it: degrees right and up. */
+function seenFrom(from: readonly number[], to: readonly number[]): [number, number] {
+  const [e, n, u] = from as [number, number, number];
+  const flat = Math.hypot(e, n);
+  const right = [n / flat, -e / flat, 0];
+  const up = [(-e * u) / flat, (-n * u) / flat, flat];
+  const dot = (v: readonly number[]) => v.reduce((sum, x, k) => sum + x * (to[k] as number), 0);
+  return [Math.asin(dot(right)) / DEG, Math.asin(dot(up)) / DEG];
 }
 
 /** The north celestial pole as a unit east-north-up vector for a latitude (degrees). */
@@ -2012,42 +2653,39 @@ function placeholderFiller(context: SkyContext): (text: string) => string {
         ),
       )
     : null;
-  const jadyNote =
-    'The simulator shows a clear horizon. Buildings, trees or haze can hide stars outdoors.';
-  // The helper figures are the first patterns of the last phase's routes (the whole way).
-  const lastPhase = context.content.learningPath[context.content.learningPath.length - 1];
-  const helpers = (lastPhase?.routeIds ?? [])
-    .map((id) => context.content.routes.find((r) => r.stableId === id))
-    .map((route) => route?.steps.find((s) => s.taskKind === 'IDENTIFY_PATTERN_MEMBER')?.patternId)
-    .map((id) => context.content.patterns.find((p) => p.stableId === id))
-    .filter((p): p is SkyPattern => p !== undefined)
-    .map((pattern) => {
-      const position = figureHorizon(
-        pattern.memberStarIds,
-        (id) => context.directions.get(id)?.enu[2],
-      );
-      const name = firstName(pattern.labels);
-      if (position === 'UNAVAILABLE') return '';
-      if (position === 'ABOVE') return `All of ${name} is above the horizon.`;
-      if (position === 'BELOW') return `${name} is below the horizon.`;
-      return `The horizon cuts across ${name}.`;
-    });
-  const helpersTonight = helpers.filter(Boolean).join(' ');
+  const jadyDegrees = jadyAltitude === null ? null : jadyAltitude / DEG;
   const qibla = context.content.directions.find(
     (d) => d.definition.kind === 'QIBLA_SPHERICAL_INITIAL_BEARING',
   );
   const qiblaAzimuth = qibla ? context.targetAzimuths.get(qibla.stableId) : undefined;
+  const turn =
+    qiblaAzimuth === undefined ? null : turnGuide(qiblaAzimuth / DEG, context.observerLabel);
   const values: Record<string, string> = {
     place: context.observerLabel,
     latitude: latitudeText,
     jadyAltitude: jadyAltitude === null ? 'an unknown height' : DEG_TEXT(jadyAltitude),
     jadyPoleOffset: jadyPoleOffset === null ? 'a small angle' : DEG_TEXT(jadyPoleOffset),
-    jadyNote,
-    helpersTonight,
+    jadyHeight: jadyDegrees === null ? 'some way up the sky' : heightWords(jadyDegrees),
+    jadyOutdoors:
+      jadyDegrees !== null && jadyDegrees < 10
+        ? 'That is low: haze, trees or houses often hide it, and then the end of the line still marks its place.'
+        : 'That is high enough to clear most houses and trees.',
     qiblaBearing: qiblaAzimuth === undefined ? 'a fixed angle' : degreesMinutes(qiblaAzimuth),
     qiblaTurn: qiblaAzimuth === undefined ? '' : turnFromNorth(qiblaAzimuth),
     qiblaWestOfNorth:
       qiblaAzimuth === undefined ? 'a fixed angle' : degreesMinutes(2 * Math.PI - qiblaAzimuth),
+    ...(qiblaAzimuth === undefined
+      ? {}
+      : {
+          qiblaBetween: betweenPoints(qiblaAzimuth / DEG),
+          qiblaSides: turn?.sides ?? '',
+          qiblaHalving: turn?.halving ?? '',
+          qiblaCheck: turn?.check ?? '',
+          northFromQibla: relativeSide(qiblaAzimuth / DEG, 0),
+        }),
+    poleHeight: heightWords(latitude),
+    riseSlant: `In ${context.observerLabel} they climb ${slantWords(latitude, 'up')}.`,
+    setSlant: `In ${context.observerLabel} they go down ${slantWords(latitude, 'down')}.`,
   };
   return (text) =>
     text.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match).replace(/\s+$/, '');
