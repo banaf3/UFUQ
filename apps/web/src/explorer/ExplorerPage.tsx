@@ -983,8 +983,10 @@ export function ExplorerPage({
             <span className="error" role="alert">
               {error}
             </span>
+          ) : notice ? (
+            <span>{notice}</span>
           ) : (
-            (notice ?? (!technical && night?.note)) && <span>{notice ?? night?.note}</span>
+            !technical && night?.note && <span className="sky-night-status">{night.note}</span>
           )}
           {technical && sky && (
             <details>

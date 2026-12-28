@@ -346,7 +346,11 @@ export function App() {
         onSignOut={signOut}
       />
     ) : (
-      <button type="button" className="quiet-button" onClick={() => setSigningIn(true)}>
+      <button
+        type="button"
+        className="quiet-button sign-in-button"
+        onClick={() => setSigningIn(true)}
+      >
         Sign in
       </button>
     );

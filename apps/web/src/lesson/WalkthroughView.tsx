@@ -550,11 +550,21 @@ export function WalkthroughView({
           ) : (
             <p>None of these stars is above the horizon in this sky. Choose another night.</p>
           )}
+          {hasAssessment && !last && (technical || safeIndex === 0) && (
+            <button
+              type="button"
+              className="text-button walkthrough-skip"
+              disabled={starting || comparing}
+              onClick={onStartAssessment}
+            >
+              {technical ? 'Skip to the assessment' : 'Skip to practice'}
+            </button>
+          )}
         </div>
         <div className="lesson-actions">
           <button
             type="button"
-            className="secondary"
+            className="icon-button secondary"
             aria-label="Previous step"
             disabled={safeIndex === 0 || comparing || starting}
             onClick={() => goTo(safeIndex - 1)}
@@ -594,16 +604,6 @@ export function WalkthroughView({
             </button>
           )}
         </div>
-        {hasAssessment && !last && (technical || safeIndex === 0) && (
-          <button
-            type="button"
-            className="text-button"
-            disabled={starting}
-            onClick={onStartAssessment}
-          >
-            {technical ? 'Skip to the assessment' : 'I know this. Let me try it'}
-          </button>
-        )}
       </aside>
     </div>
   );

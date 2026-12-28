@@ -300,6 +300,42 @@ test('moving lesson steps play automatically at the reduced-motion speed', async
   await expect(page.getByRole('radiogroup', { name: 'Turning speed' })).toHaveCount(0);
 });
 
+test('phone lesson controls stay put when the practice shortcut goes away', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.route('**/api/v2/walkthroughs', async (route) => {
+    const response = await route.fetch();
+    const walkthrough = (await response.json()) as WalkthroughV2;
+    await route.fulfill({
+      response,
+      json: {
+        ...walkthrough,
+        provenance: { ...walkthrough.provenance, executionScope: 'REVIEW_PREVIEW' },
+      },
+    });
+  });
+  await page.goto('/');
+  await openWalkthrough(page, 'Synthetic scenario A (route A)', '2026-11-15T13:00:00Z');
+  const shortcut = page.getByRole('button', { name: 'Skip to practice' });
+  const forward = page.getByRole('button', { name: 'Next', exact: true });
+  await expect(shortcut).toBeVisible();
+  const before = await forward.boundingBox();
+  expect(before).not.toBeNull();
+  expect((await shortcut.boundingBox())?.y).toBeLessThan(before!.y);
+  await forward.click();
+  await expect(shortcut).toHaveCount(0);
+  expect((await forward.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+  const previous = page.getByRole('button', { name: 'Previous step' });
+  const centred = await previous.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const icon = button.querySelector('svg')!.getBoundingClientRect();
+    return Math.hypot(
+      box.x + (box.width - icon.width) / 2 - icon.x,
+      box.y + (box.height - icon.height) / 2 - icon.y,
+    );
+  });
+  expect(centred).toBeLessThan(1);
+});
+
 test('the phase list shows skill rings, opens a phase, stays beside the lesson and offers the next phase', async ({
   page,
 }) => {

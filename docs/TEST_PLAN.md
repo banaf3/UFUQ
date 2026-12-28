@@ -257,6 +257,8 @@ generator (mulberry32; CPython `random.Random` for the oracle) and case counts.
   only the signed-in learner's progress (`test:integration`).
 - IMP-035 (`test:e2e`): moving steps autoplay at Slow with reduced motion, Pause holds the
   turn, Restart resumes it, and still steps have no playback controls.
+- Phone lesson check (`test:e2e`): Previous is centred and Next stays in place when the
+  practice shortcut disappears. Canvas placement tests cover callouts around marked stars.
 - IMP-030: no degree number in any lesson text of any city, the orange-star rule in all 27
   cities, still poses, callouts, one plain guide line, the lit figure, Next in path order
   and one spelling of names. The real-sky tests need the local IERS extract, so CI skips

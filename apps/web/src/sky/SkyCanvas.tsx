@@ -75,6 +75,8 @@ import {
   zoomFactor,
 } from './star-appearance.js';
 import {
+  type Box,
+  boxOverlap,
   type LabelState,
   placeLabels,
   type PlacementResult,
@@ -601,6 +603,11 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
           return projector.unproject(x, Math.max(...points.map((point) => point![1])));
         };
 
+        const markBoxes: Box[] = [];
+        const protectStar = ([x, y]: readonly [number, number], radius: number) => {
+          const edge = radius + 2;
+          markBoxes.push([x - edge, y - edge, x + edge, y + edge]);
+        };
         for (const mark of p.marks ?? []) {
           const direction = turnPoint(mark.direction);
           const screen = toScreen(direction);
@@ -608,42 +615,51 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
           const shown =
             mark.drawFrom === undefined ? 1 : Math.min(1, Math.max(0, (now - mark.drawFrom) / 500));
           if (shown < 1 && Number.isFinite(mark.drawFrom)) appearing = true;
+          const radius = (mark.kind === 'DISC' ? 9 : 12) * zoom;
+          if (shown > 0) protectStar(screen, radius);
           ctx.globalAlpha = shown * (glassAlpha && direction[2] < 0 ? 0.55 : 1);
           if (mark.kind === 'DISC') {
             ctx.fillStyle = mark.color;
             ctx.beginPath();
-            ctx.arc(...screen, 9 * zoom, 0, 2 * Math.PI);
+            ctx.arc(...screen, radius, 0, 2 * Math.PI);
             ctx.fill();
           } else {
             ctx.strokeStyle = mark.color;
             ctx.lineWidth = 2 * Math.min(1, zoom);
             ctx.beginPath();
-            ctx.arc(...screen, 12 * zoom, 0, 2 * Math.PI);
+            ctx.arc(...screen, radius, 0, 2 * Math.PI);
             ctx.stroke();
           }
         }
         ctx.globalAlpha = 1;
+        const highlighted = (p.highlighted ?? []).flatMap((index) => {
+          const star = p.stars[index];
+          const screen = star ? toScreen(turnPoint(star.enu)) : null;
+          if (!screen) return [];
+          protectStar(screen, 11 * zoom);
+          return [screen];
+        });
 
-        // The compass letters on the horizon, which names keep clear of.
-        const cardinals: { text: string; x: number; y: number }[] = [];
+        // Keep the horizon words clear of the lesson's marked stars as well as each other.
+        const cardinals: { text: string; x: number; y: number; box: Box }[] = [];
+        ctx.font = `600 14px ${UI_FONT}`;
         if (p.showCardinals)
           // North, east, south and west first; the points between only where they fit.
           for (const [text, degrees] of [...CARDINALS].sort((a, b) => (a[1] % 90) - (b[1] % 90))) {
             const screen = toScreen(directionFromAltAz(0.0, degrees * DEG));
             if (!screen) continue;
-            const [x, y] = [screen[0], screen[1] - 14];
-            const clear = cardinals.every(
-              (other) =>
-                Math.abs(other.x - x) > (other.text.length + text.length) * 4 + 12 ||
-                Math.abs(other.y - y) > 18,
-            );
-            if (clear) cardinals.push({ text, x, y });
+            const [x, horizonY] = screen;
+            const half = ctx.measureText(text).width / 2 + 5;
+            for (const y of [horizonY - 14, horizonY + 14, horizonY - 36]) {
+              const box: Box = [x - half, y - 10, x + half, y + 10];
+              if (markBoxes.some((markBox) => boxOverlap(box, markBox) > 0)) continue;
+              if (cardinals.some((other) => boxOverlap(box, other.box) > 0)) continue;
+              cardinals.push({ text, x, y, box });
+              break;
+            }
           }
         const { drawn, hits, fading } = placeLabels({
-          obstacles: cardinals.map(({ text, x, y }): [number, number, number, number] => {
-            const half = text.length * 4 + 4;
-            return [x - half, y - 10, x + half, y + 10];
-          }),
+          obstacles: [...markBoxes, ...cardinals.map(({ box }) => box)],
           labels: p.labels.map((label) => {
             if (label.fixed || (!turned && !label.above)) return label;
             return {
@@ -698,11 +714,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
           ctx.fillText(text, x, y);
         }
 
-        for (const index of p.highlighted ?? []) {
-          const star = p.stars[index];
-          if (!star) continue;
-          const screen = toScreen(turnPoint(star.enu));
-          if (!screen) continue;
+        for (const screen of highlighted) {
           ctx.beginPath();
           ctx.arc(screen[0], screen[1], 11 * zoom, 0, 2 * Math.PI);
           ctx.strokeStyle = '#ffd27a';

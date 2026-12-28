@@ -338,7 +338,8 @@ export function overlayLayers(
         font: font(700, 14),
         priority: -1.5,
         edged: true,
-        offset: -24,
+        beside: true,
+        offset: -28,
       });
     } else if (overlay.kind === 'HORIZON_MARKS') {
       for (const mark of overlay.marks) {

@@ -69,7 +69,7 @@ export interface PlacementInput {
   readonly states: Map<string, LabelState>;
   /** Seconds since the previous frame. */
   readonly dt: number;
-  /** Screen boxes no label may cover (the compass letters on the horizon). */
+  /** Screen boxes no label may cover, including during a fade. */
   readonly obstacles?: readonly Box[];
 }
 
@@ -84,7 +84,7 @@ export interface PlacementResult {
  * How far two boxes overlap: the smaller side of their intersection (0 when apart), as
  * Stellarium Web Engine measures it (`test_label_overlaps` in `labels.c`).
  */
-const overlap = (a: Box, b: Box) =>
+export const boxOverlap = (a: Box, b: Box) =>
   Math.max(
     0,
     Math.min(
@@ -108,7 +108,8 @@ export function placeLabels(input: PlacementInput): PlacementResult {
   const { width, height, states } = input;
   const first = states.size === 0;
   const step = (input.dt * 1000) / LABEL_FADE_MS;
-  const placedBoxes: Box[] = [...(input.obstacles ?? [])];
+  const placedBoxes: Box[] = [];
+  const clearObstacles = (box: Box) => !input.obstacles?.some((b) => boxOverlap(box, b) > 0);
   const drawn: DrawnLabel[] = [];
   const hits: { id: string; box: Box }[] = [];
   const seen = new Set<string>();
@@ -151,8 +152,9 @@ export function placeLabels(input: PlacementInput): PlacementResult {
       const [sx, sy] = screen;
       const preferred = sy - (label.offset ?? 0);
       const middle = sy - (below - above) / 2;
-      const beside = textWidth / 2 + SIDE_GAP;
-      const kind = label.centred && anchor === 0 ? spot - 1 : spot;
+      const beside = textWidth / 2 + (label.beside ? Math.abs(label.offset ?? SIDE_GAP) : SIDE_GAP);
+      const order = label.centred && anchor === 0 ? spot - 1 : spot;
+      const kind = label.beside && order >= 0 ? (order + 2) % 4 : order;
       const [x, y] =
         kind === -1
           ? [sx, middle]
@@ -167,7 +169,13 @@ export function placeLabels(input: PlacementInput): PlacementResult {
       const place = at(anchor, spot);
       return place &&
         onScreen(place.box) &&
-        !placedBoxes.some((b) => overlap(place.box, b) > allowed)
+        (!label.beside ||
+          (place.box[0] + PADDING >= 0 &&
+            place.box[2] - PADDING <= width &&
+            place.box[1] >= 0 &&
+            place.box[3] <= height)) &&
+        clearObstacles(place.box) &&
+        !placedBoxes.some((b) => boxOverlap(place.box, b) > allowed)
         ? place
         : null;
     };
@@ -231,12 +239,14 @@ export function placeLabels(input: PlacementInput): PlacementResult {
       state.opacity = !anchorOnScreen || first ? 0 : Math.max(0, state.opacity - step);
       // A label that lost its place fades out where it was.
       const place = state.opacity > 0 ? at(state.anchor, state.spot) : null;
-      if (place) drawn.push({ label, x: place.x, y: place.y, gap, opacity: state.opacity });
+      if (place && clearObstacles(place.box))
+        drawn.push({ label, x: place.x, y: place.y, gap, opacity: state.opacity });
     }
     if (state.ghost) {
       state.ghost.opacity = Math.max(0, state.ghost.opacity - step);
       const place = state.ghost.opacity > 0 ? at(state.ghost.anchor, state.ghost.spot) : null;
-      if (place) drawn.push({ label, x: place.x, y: place.y, gap, opacity: state.ghost.opacity });
+      if (place && clearObstacles(place.box))
+        drawn.push({ label, x: place.x, y: place.y, gap, opacity: state.ghost.opacity });
       if (state.ghost.opacity === 0) state.ghost = null;
     }
     state.onScreen = anchorOnScreen;
