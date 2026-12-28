@@ -642,6 +642,22 @@ input {
   width: 100%;
 }
 
+.path-skills {
+  margin: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.path-skills summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 550;
+}
+
+.phase-circle.in-progress .arc {
+  stroke: var(--gold);
+  stroke-dasharray: 3 4;
+}
+
 .skill-list,
 .round-list {
   display: grid;

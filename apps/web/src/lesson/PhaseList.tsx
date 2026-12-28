@@ -4,14 +4,11 @@ import { useState } from 'react';
 import type { LearningPhaseV2 } from '@ufuq/contracts';
 
 import type { PhaseRingData } from './LearningPathSidebar.js';
-import { nextUp, phaseRing, phaseStatus } from './learning-path.js';
+import { nextUp, phaseStatus } from './learning-path.js';
 import { PhaseCircle } from './PhaseCircle.js';
-
-const SKILL_STATE = { NOT_YET: 'Not yet', FINISHED: 'Finished', MASTERED: 'Mastered' } as const;
 
 interface PhaseView {
   readonly phase: LearningPhaseV2;
-  readonly segments: ReturnType<typeof phaseRing>['segments'];
   readonly status: ReturnType<typeof phaseStatus>;
   readonly current: boolean;
   readonly now: boolean;
@@ -28,17 +25,16 @@ function phaseViews(
   const upNext = nextUp(ordered, rings.completedPhaseIds);
   return ordered.map((phase) => {
     const current = phase.phaseId === currentPhaseId;
-    const status = phaseStatus(phase, rings.records, rings.completedPhaseIds);
+    const status = phaseStatus(phase, rings.completedPhaseIds, rings.inProgressPhaseIds);
     return {
       phase,
-      segments: phaseRing(phase, rings.records, rings.completedPhaseIds, rings.labels).segments,
       status,
       current,
       now: current || (currentPhaseId === null && phase === upNext),
       state: current
         ? 'You are here'
-        : status === 'MASTERED'
-          ? 'Mastered'
+        : status === 'IN_PROGRESS'
+          ? 'In progress'
           : status === 'FINISHED'
             ? 'Finished'
             : phase === upNext
@@ -60,7 +56,7 @@ export function PhaseRail({
 }) {
   return (
     <ol className="phase-rail">
-      {phaseViews(phases, rings, null).map(({ phase, segments, status, now, state }) => (
+      {phaseViews(phases, rings, null).map(({ phase, status, now, state }) => (
         <li key={phase.phaseId}>
           <button
             type="button"
@@ -68,7 +64,7 @@ export function PhaseRail({
             aria-label={`Phase ${phase.order}: ${phase.title}, ${state.toLowerCase()}`}
             onClick={() => onOpen(phase.phaseId)}
           >
-            <PhaseCircle order={phase.order} segments={segments} status={status} now={now} />
+            <PhaseCircle order={phase.order} status={status} now={now} />
           </button>
         </li>
       ))}
@@ -76,11 +72,6 @@ export function PhaseRail({
   );
 }
 
-/**
- * The phases as numbered circles on one line. Each circle fills as its skills are finished
- * and mastered; its row says the same in words and opens to its goal, its skills and one button; opening one closes the others, and a second
- * press closes it again. The phase to do next starts open.
- */
 export function PhaseList({
   phases,
   currentPhaseId = null,
@@ -103,67 +94,89 @@ export function PhaseList({
   /** Undefined until the learner opens or closes a row; null when all are closed. */
   const [chosen, setChosen] = useState<string | null | undefined>(openPhaseId);
   const open = chosen === undefined ? (currentPhaseId ?? upNext?.phaseId ?? null) : chosen;
+  const skills = [...new Set(ordered.flatMap((phase) => phase.ringSkillIds))].filter(
+    (id) => rings.labels[id],
+  );
   return (
-    <ol className="phase-list">
-      {phaseViews(phases, rings, currentPhaseId).map((view) => {
-        const { phase, segments, status, current, now, state } = view;
-        const done = status !== 'NOT_YET';
-        const expanded = phase.phaseId === open;
-        const panelId = `phase-panel-${phase.phaseId}`;
-        return (
-          <li key={phase.phaseId} className={expanded ? 'phase-row expanded' : 'phase-row'}>
-            <button
-              type="button"
-              className="phase-title"
-              aria-expanded={expanded}
-              aria-controls={panelId}
-              aria-current={current ? 'step' : undefined}
-              aria-label={`Phase ${phase.order}: ${phase.title}, ${state.toLowerCase()}`}
-              onClick={() => setChosen(expanded ? null : phase.phaseId)}
-            >
-              <PhaseCircle order={phase.order} segments={segments} status={status} now={now} />
-              <span className="phase-name">
-                {phase.title}
-                <span className={`phase-state ${status.toLowerCase()}${now ? ' now' : ''}`}>
-                  {state}
+    <>
+      <ol className="phase-list">
+        {phaseViews(phases, rings, currentPhaseId).map((view) => {
+          const { phase, status, current, now, state } = view;
+          const done = status === 'FINISHED';
+          const practice =
+            done &&
+            phase.ringSkillIds.some((id) => {
+              const record = rings.records.get(id);
+              return record?.attempted && !record.mastered;
+            });
+          const expanded = phase.phaseId === open;
+          const panelId = `phase-panel-${phase.phaseId}`;
+          return (
+            <li key={phase.phaseId} className={expanded ? 'phase-row expanded' : 'phase-row'}>
+              <button
+                type="button"
+                className="phase-title"
+                aria-expanded={expanded}
+                aria-controls={panelId}
+                aria-current={current ? 'step' : undefined}
+                aria-label={`Phase ${phase.order}: ${phase.title}, ${state.toLowerCase()}`}
+                onClick={() => setChosen(expanded ? null : phase.phaseId)}
+              >
+                <PhaseCircle order={phase.order} status={status} now={now} />
+                <span className="phase-name">
+                  {phase.title}
+                  <span className={`phase-state ${status.toLowerCase()}${now ? ' now' : ''}`}>
+                    {state}
+                  </span>
                 </span>
-              </span>
-              <ChevronDown className="phase-chevron" aria-hidden="true" />
-            </button>
-            {expanded && (
-              <div className="phase-panel" id={panelId}>
-                <p>{phase.goal}</p>
-                {phase.ringSkillIds.length > 0 && (
-                  <ul className="skill-list" aria-label="Skills in this phase">
-                    {segments.map((segment) => (
-                      <li key={segment.key}>
-                        {segment.label}
-                        <span className={`skill-state ${segment.status.toLowerCase()}`}>
-                          {SKILL_STATE[segment.status]}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!current && (
-                  <button
-                    type="button"
-                    className={done ? 'secondary' : 'primary'}
-                    disabled={busy || !phase.scenarioIds.length}
-                    onClick={() => onStartPhase(phase)}
-                  >
-                    {!phase.scenarioIds.length
-                      ? 'Not available yet'
-                      : done
-                        ? 'Do it again'
-                        : 'Start'}
-                  </button>
-                )}
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+                <ChevronDown className="phase-chevron" aria-hidden="true" />
+              </button>
+              {expanded && (
+                <div className="phase-panel" id={panelId}>
+                  <p>{phase.goal}</p>
+                  {practice && <p>Practise the skills you’re still learning.</p>}
+                  {!current && (
+                    <button
+                      type="button"
+                      className={done ? 'secondary' : 'primary'}
+                      disabled={busy || !phase.scenarioIds.length}
+                      onClick={() => onStartPhase(phase)}
+                    >
+                      {!phase.scenarioIds.length
+                        ? 'Not available yet'
+                        : done
+                          ? practice
+                            ? 'Practise again'
+                            : 'Do it again'
+                          : status === 'IN_PROGRESS'
+                            ? 'Continue'
+                            : 'Start'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {skills.length > 0 && (
+        <details className="path-skills">
+          <summary>Your skills</summary>
+          <ul className="skill-list">
+            {skills.map((id) => {
+              const record = rings.records.get(id);
+              return (
+                <li key={id}>
+                  {rings.labels[id]}
+                  <span className={record?.mastered ? 'skill-state mastered' : 'skill-state'}>
+                    {record?.mastered ? 'Mastered' : record?.attempted ? 'Practising' : 'Not tried'}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }

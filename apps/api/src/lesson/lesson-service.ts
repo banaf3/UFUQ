@@ -1861,6 +1861,9 @@ export class LessonService {
           hintsShown: issued.cues.cueIds.length > 0,
           issuedSupport: issued.cues.scaffoldState,
           helperRouteId: route.stableId,
+          ...(!session.before && session.requestedPhaseId
+            ? { assessmentPhaseId: session.requestedPhaseId }
+            : {}),
           ...(session.before && session.requestedPhaseId
             ? { reviewInPhaseId: session.requestedPhaseId }
             : {}),

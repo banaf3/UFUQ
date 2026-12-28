@@ -148,6 +148,8 @@ function viewOf(walkthrough: WalkthroughV2, index: number, currentFov: number): 
  * in view.
  */
 export function WalkthroughView({
+  initialStep = 0,
+  onStep,
   walkthrough,
   starting,
   comparing,
@@ -162,6 +164,8 @@ export function WalkthroughView({
   journey = null,
   onExit,
 }: {
+  initialStep?: number;
+  onStep?: (index: number) => void;
   /** Shows the same example under another random night. */
   onAnotherNight?: (() => void) | null;
   /** "Phase 2 of 6", and the name of the phase. */
@@ -180,7 +184,7 @@ export function WalkthroughView({
   onCompareScenario?: (scenarioId: string) => void;
   onExit: () => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialStep);
   const [drawFrom, setDrawFrom] = useState<number>(Infinity);
   const reduceMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -197,7 +201,7 @@ export function WalkthroughView({
   const safeIndex = Math.min(index, Math.max(0, frames.length - 1));
   const frame = frames[safeIndex];
   /** The sky and step on screen: behind the text for a moment while the sky fades. */
-  const [shown, setShown] = useState({ walkthrough, index: 0 });
+  const [shown, setShown] = useState({ walkthrough, index: safeIndex });
   const [fading, setFading] = useState(false);
   const sky = shown.walkthrough;
   const skyFrames = sky.frames;
@@ -248,7 +252,9 @@ export function WalkthroughView({
 
   /** Opens a step. */
   const goTo = (i: number) => {
-    setIndex(Math.max(0, Math.min(frames.length - 1, i)));
+    const next = Math.max(0, Math.min(frames.length - 1, i));
+    setIndex(next);
+    onStep?.(next);
   };
 
   // Shows the sky of each step when it opens, and when another night is chosen.

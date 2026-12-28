@@ -970,7 +970,7 @@ export function ExplorerPage({
               disabled={learningPath?.busy}
               onClick={() => startPhase(upNext)}
             >
-              Start
+              {learningPath?.rings.inProgressPhaseIds?.has(upNext.phaseId) ? 'Continue' : 'Start'}
             </button>
           )}
         </nav>

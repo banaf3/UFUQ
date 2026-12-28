@@ -55,10 +55,18 @@ type Choice = {
 /** The phase-ring records of one learner (null owner: the development learner). */
 interface RingState {
   readonly owner: string | null;
+  readonly assessments: ReadonlySet<string>;
+  readonly steps: ReadonlyMap<string, number>;
   readonly records: SkillRecords;
   readonly completedPhaseIds: ReadonlySet<string>;
 }
-const EMPTY_RINGS: RingState = { owner: null, records: new Map(), completedPhaseIds: new Set() };
+const EMPTY_RINGS: RingState = {
+  owner: null,
+  steps: new Map(),
+  assessments: new Set(),
+  records: new Map(),
+  completedPhaseIds: new Set(),
+};
 
 type Screen =
   | { readonly kind: 'SKY' }
@@ -148,11 +156,13 @@ export function App() {
       .then((progress) => {
         if (!active) return;
         setProgressError(false);
-        setRingState({
+        setRingState((previous) => ({
           owner: user.learnerId,
+          steps: previous.owner === user.learnerId ? previous.steps : new Map(),
+          assessments: new Set(progress.inProgressPhaseIds ?? []),
           records: skillRecordsFromProgress(progress.skills),
           completedPhaseIds: new Set(progress.completedPhaseIds ?? []),
-        });
+        }));
       })
       .catch(() => {
         if (active) setProgressError(true);
@@ -164,6 +174,7 @@ export function App() {
 
   const rings = {
     records: ownRings.records,
+    inProgressPhaseIds: new Set([...ownRings.assessments, ...ownRings.steps.keys()]),
     completedPhaseIds: ownRings.completedPhaseIds,
     note:
       user && progressError
@@ -384,7 +395,9 @@ export function App() {
         }
       : {};
   const practise =
-    learning && !technical ? phaseToPractise(learningPhases, ownRings.records) : null;
+    learning && !technical
+      ? phaseToPractise(learningPhases, ownRings.records, ownRings.completedPhaseIds)
+      : null;
 
   // An administrator manages accounts and reads the analysis; the lessons are for learners.
   if (user?.role === 'ADMIN') return <AdminPage user={user} onSignOut={signOut} />;
@@ -411,6 +424,19 @@ export function App() {
         <WalkthroughView
           key={opened}
           walkthrough={screen.walkthrough}
+          initialStep={
+            learningPhase && !ownRings.completedPhaseIds.has(learningPhase.phaseId)
+              ? ownRings.assessments.has(learningPhase.phaseId)
+                ? Math.max(0, screen.walkthrough.frames.length - 1)
+                : (ownRings.steps.get(learningPhase.phaseId) ?? 0)
+              : 0
+          }
+          onStep={(step) => {
+            if (learningPhase && !technical)
+              updateRings((current) => ({
+                steps: new Map(current.steps).set(learningPhase.phaseId, step),
+              }));
+          }}
           starting={starting}
           comparing={comparing}
           onStartAssessment={() => void startAssessment(screen.choice)}
@@ -463,6 +489,8 @@ export function App() {
             if (trace)
               updateRings((current) => ({
                 records: withTrace(current.records, trace),
+                assessments:
+                  id && !quickReview ? new Set([...current.assessments, id]) : current.assessments,
                 completedPhaseIds:
                   result.completed && id && !quickReview
                     ? new Set([...current.completedPhaseIds, id])

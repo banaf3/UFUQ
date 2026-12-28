@@ -28,6 +28,7 @@ function initiallyOpen(): boolean {
 /** What the rings show: the learner's skill records, finished orientation, skill names. */
 export interface PhaseRingData {
   readonly records: SkillRecords;
+  readonly inProgressPhaseIds?: ReadonlySet<string>;
   readonly completedPhaseIds: ReadonlySet<string>;
   readonly labels: Readonly<Record<string, string>>;
   /** Shown under the legend, for example when progress is not kept. */

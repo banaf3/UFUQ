@@ -1,5 +1,7 @@
 # Implementation status
 
+**Phase 5 learner progress.** Each phase has its own completion check. Your skills shows the five shared BKT skills (IMP-037).
+
 **Phase 5 mobile lessons.** The daylight note is smaller on phones, Previous is centred,
 and Next stays in place as the practice shortcut disappears. Sky callouts and compass
 labels move clear of highlighted stars. Phone layouts keep Sign in on one line and
