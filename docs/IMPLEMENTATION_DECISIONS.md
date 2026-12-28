@@ -1082,5 +1082,6 @@ Owner request, 2026-12-28, after trying the hosted app on a phone.
   their own rows on phones. Long city names can shorten visually so Sign in stays on one line.
 - Practice is a secondary action in the walkthrough body. The Previous and Next row is
   anchored at the bottom of the lesson panel.
-- Star callouts try either side of the marked star before moving above or below it. Sky
+- Star callouts try the left side of the marked star first, then the right before moving above
+  or below it. This keeps the front-star labels away from nearby stars in Banāt Naʿsh. Sky
   text keeps clear of visible highlight marks, including when a label fades out.

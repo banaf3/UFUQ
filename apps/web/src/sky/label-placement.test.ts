@@ -125,7 +125,7 @@ describe('steady label placement', () => {
     expect(result.drawn[0]?.y).toBeLessThan(300); // moved above the star
   });
 
-  it('keeps callouts beside close stars, including when a star crosses a previous label position', () => {
+  it('puts both callouts to the left and moves them only when a marked star is in the way', () => {
     const first = { ...label('fainter', 300, 260, 0), beside: true, offset: -28 };
     const second = { ...label('brighter', 296, 287, 1), beside: true, offset: -28 };
     const screen = {
@@ -143,20 +143,20 @@ describe('steady label placement', () => {
       [282, 273, 310, 301],
     ] as const;
     const before = placeLabels({ ...screen, obstacles: marks.map((box) => [...box]) });
-    expect(before.drawn.map(({ label: word, y }) => [word.text, y])).toEqual([
-      ['fainter', 260],
-      ['brighter', 287],
+    expect(before.drawn.map(({ label: word, x, y }) => [word.text, x, y])).toEqual([
+      ['fainter', 244, 260],
+      ['brighter', 236, 287],
     ]);
     const after = placeLabels({
       ...screen,
       obstacles: [
         ...marks.map((box): [number, number, number, number] => [...box]),
-        [327, 251, 350, 269],
+        [215, 251, 240, 269],
       ],
     });
-    expect(after.drawn.filter(({ label: word, x }) => word.id === 'fainter' && x > 300)).toEqual(
-      [],
-    );
+    expect(after.drawn.filter(({ label: word }) => word.id === 'fainter')).toMatchObject([
+      { x: 356, y: 260 },
+    ]);
   });
 
   it('lets a name scroll off the screen instead of hopping to a place still on it', () => {
