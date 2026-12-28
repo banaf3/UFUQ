@@ -376,6 +376,7 @@ assessment nights at Pekan (2026-11-29, IMP-026). The Phase 4 account session re
 the actual issued night. Cultural, astronomical and educational reviews remain open.
 IMP-027 adds review before advancing, named results and a suggested phase in the full preview.
 IMP-028 keeps the path visible and separates phase completion from BKT mastery.
+IMP-035 starts the sky turning automatically in moving walkthrough steps.
 Teaching shows examples only. Assessment collects answer evidence.
 See [the learning path](LEARNING_PATH.md).
 

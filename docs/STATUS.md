@@ -1,5 +1,9 @@
 # Implementation status
 
+**Phase 5 playback.** Moving walkthrough steps play automatically on entry and after a
+night change. Learners can pause or restart the turn. Reduced motion defaults to Slow and
+keeps walkthrough camera changes immediate.
+
 **2026-12-27, fourth round (IMP-033, owner request).** Only first tries change a skill, a miss
 at True North also lowers al-Jady when the lesson did not ask for it, one slip is forgiven
 while the estimate holds, four unnamed direction lines in the Qibla question, and an

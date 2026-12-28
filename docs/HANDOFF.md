@@ -5,6 +5,10 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-12-28.
 
 ## Current phase
 
+**Phase 5 playback.** Moving walkthrough steps play on entry and after switching nights.
+Pause is available on each moving step, and restarting plays from the start. Reduced motion
+keeps camera changes immediate and defaults to Slow when the learner has no saved speed.
+
 The full-app container and same-origin entry point are prepared for a hosting
 trial. See [deployment](DEPLOYMENT.md) for runtime settings and release checks.
 The portfolio release is separate and has not changed.
