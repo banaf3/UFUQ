@@ -1,5 +1,10 @@
 # Implementation status
 
+**Phase 5 mobile lessons.** The daylight note is smaller on phones, Previous is centred,
+and Next stays in place as the practice shortcut disappears. Sky callouts and compass
+labels move clear of highlighted stars. Phone layouts keep Sign in on one line and
+give the date its own row.
+
 **Phase 5 playback.** Moving walkthrough steps play automatically on entry and after a
 night change. Learners can pause or restart the turn. Reduced motion defaults to Slow and
 keeps walkthrough camera changes immediate.

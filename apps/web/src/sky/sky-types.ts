@@ -60,6 +60,8 @@ export interface SkyLabel {
   readonly above?: readonly Vec3[];
   /** The label is first tried centred on `direction` (the middle of a figure). */
   readonly centred?: boolean;
+  /** Callouts first try beside their star, with clearance for its highlight ring. */
+  readonly beside?: boolean;
   readonly text: string;
   readonly secondary?: string;
   readonly color: string;

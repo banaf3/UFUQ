@@ -1075,3 +1075,12 @@ Owner request, 2026-12-28, after trying the hosted app on a phone.
   and Start the turn again resets it and plays.
 - Reduced motion skips animated camera changes and uses Slow when there is no saved speed.
   The sky turn itself is part of the lesson and can be paused immediately.
+
+## IMP-036 — Compact phone controls and clear sky callouts
+
+- The city and account controls share the first toolbar row. The date and sky mode have
+  their own rows on phones. Long city names can shorten visually so Sign in stays on one line.
+- Practice is a secondary action in the walkthrough body. The Previous and Next row is
+  anchored at the bottom of the lesson panel.
+- Star callouts try either side of the marked star before moving above or below it. Sky
+  text keeps clear of visible highlight marks, including when a label fades out.

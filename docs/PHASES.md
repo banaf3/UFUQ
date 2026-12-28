@@ -377,6 +377,7 @@ the actual issued night. Cultural, astronomical and educational reviews remain o
 IMP-027 adds review before advancing, named results and a suggested phase in the full preview.
 IMP-028 keeps the path visible and separates phase completion from BKT mastery.
 IMP-035 starts the sky turning automatically in moving walkthrough steps.
+IMP-036 keeps phone controls in place and clears callouts from marked stars.
 Teaching shows examples only. Assessment collects answer evidence.
 See [the learning path](LEARNING_PATH.md).
 

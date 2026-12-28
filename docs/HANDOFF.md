@@ -5,6 +5,11 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-12-28.
 
 ## Current phase
 
+**Phase 5 mobile lessons.** The daytime note uses smaller type. The practice shortcut
+sits in the lesson text, with Previous and Next in the footer. Star callouts prefer
+positions beside their stars. Highlighted stars reserve space so labels stay clear.
+The sky toolbar gives Sign in room on one line and gives the date its own row on phones.
+
 **Phase 5 playback.** Moving walkthrough steps play on entry and after switching nights.
 Pause is available on each moving step, and restarting plays from the start. Reduced motion
 keeps camera changes immediate and defaults to Slow when the learner has no saved speed.
