@@ -54,11 +54,10 @@ function initialSpeed(): TurnSpeedId {
   try {
     const stored = window.localStorage.getItem(SPEED_KEY);
     if (TURN_SPEEDS.some((speed) => speed.id === stored)) return stored as TurnSpeedId;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'slow';
   } catch {
     // Storage may be unavailable (private mode): use the default.
   }
-  return 'normal';
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'slow' : 'normal';
 }
 
 const isGuideOverlay = (overlay: SkyOverlayV2) =>
@@ -185,7 +184,7 @@ export function WalkthroughView({
   const [drawFrom, setDrawFrom] = useState<number>(Infinity);
   const reduceMotion = () =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const [paused, setPaused] = useState(reduceMotion);
+  const [paused, setPaused] = useState(false);
   const waiting = useRef(0);
   const moving = drawFrom === Infinity;
   /** The chosen turning speed (kept across frames and visits), and restarts of the turn. */
@@ -250,8 +249,6 @@ export function WalkthroughView({
   /** Opens a step. */
   const goTo = (i: number) => {
     setIndex(Math.max(0, Math.min(frames.length - 1, i)));
-    setPaused(reduceMotion());
-    setEnded(false);
   };
 
   // Shows the sky of each step when it opens, and when another night is chosen.
@@ -259,6 +256,8 @@ export function WalkthroughView({
   useLayoutEffect(() => {
     const camera = canvas.current;
     if (!camera) return undefined;
+    setPaused(false);
+    setEnded(false);
     const target = viewOf(walkthrough, safeIndex, camera.getView().fov);
     const next = walkthrough.frames[safeIndex];
     const show = () => {
@@ -485,6 +484,7 @@ export function WalkthroughView({
                     aria-label="Start the turn again"
                     onClick={() => {
                       setRestarts((n) => n + 1);
+                      setPaused(false);
                       setEnded(false);
                     }}
                   >

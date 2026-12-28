@@ -1067,3 +1067,11 @@ Owner request, 2026-12-28, after trying the hosted app on a phone.
   without help, and otherwise lists which come with and without. The support rule, the BKT
   values and the learning configuration are unchanged.
 - **Validation required:** educational and cultural review, as for the records it changes.
+
+## IMP-035 — Automatic playback of moving walkthrough steps
+
+- A moving walkthrough step starts playing after the camera is in position. Entering
+  another step or opening another night starts a fresh turn. Pause holds the current turn,
+  and Start the turn again resets it and plays.
+- Reduced motion skips animated camera changes and uses Slow when there is no saved speed.
+  The sky turn itself is part of the lesson and can be paused immediately.

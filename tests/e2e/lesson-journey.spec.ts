@@ -3,6 +3,8 @@
 // and the issued support level (Phase 2 slice, adaptive since Phase 3).
 import { expect, test, type Page } from '@playwright/test';
 
+import type { WalkthroughV2 } from '@ufuq/contracts';
+
 /**
  * From the sky explorer: pick the synthetic scenario, wait for its sky, start the lesson,
  * then skip the taught walkthrough to the assessment.
@@ -265,6 +267,37 @@ test('the taught walkthrough traces the route frame by frame before the assessme
   await expect(page.locator('.lesson-bar .chip')).toContainText('Synthetic scenario B (route B)');
   await expect(page.getByText('Step 1 of 4')).toBeVisible();
   await expect(page.getByTestId('support-level')).toContainText('Guided');
+});
+
+test('moving lesson steps play automatically at the reduced-motion speed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/v2/walkthroughs', async (route) => {
+    const response = await route.fetch();
+    const walkthrough = (await response.json()) as WalkthroughV2;
+    // The synthetic route is normally still. Use two turning frames to exercise playback.
+    const frames = walkthrough.frames.map((frame, index) =>
+      index < 2 ? { ...frame, motion: { kind: 'POLE_TURNING', radiansPerSecond: 0.2 } } : frame,
+    );
+    await route.fulfill({ response, json: { ...walkthrough, frames } });
+  });
+  await page.goto('/');
+  await openWalkthrough(page, 'Synthetic scenario A (route A)', '2026-11-15T13:00:00Z');
+
+  const pause = page.getByRole('button', { name: 'Pause the sky' });
+  const play = page.getByRole('button', { name: 'Let the sky turn' });
+  await expect(pause).toBeEnabled();
+  await expect(page.getByRole('radio', { name: 'Slow' })).toBeChecked();
+  await pause.click();
+  await expect(play).toBeEnabled();
+  await page.getByRole('button', { name: 'Start the turn again' }).click();
+  await expect(pause).toBeEnabled();
+  await pause.click();
+
+  await next(page);
+  await expect(page.getByText('Step 2 of 5')).toBeVisible();
+  await expect(pause).toBeEnabled();
+  await next(page);
+  await expect(page.getByRole('radiogroup', { name: 'Turning speed' })).toHaveCount(0);
 });
 
 test('the phase list shows skill rings, opens a phase, stays beside the lesson and offers the next phase', async ({
