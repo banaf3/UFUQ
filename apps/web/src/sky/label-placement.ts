@@ -30,6 +30,8 @@ export const LABEL_FADE_MS = 300;
 const SIDE_GAP = 12;
 /** Empty pixels kept left and right of a label, so two names never read as one phrase. */
 const PADDING = 8;
+/** Callouts try left, right, then the two vertical positions around their star. */
+const CALLOUT_SPOTS = [3, 2, 0, 1];
 /** The secondary line's font when a label does not give one. */
 export const SECONDARY_FONT = '11px Inter, ui-sans-serif, system-ui, sans-serif';
 
@@ -154,7 +156,7 @@ export function placeLabels(input: PlacementInput): PlacementResult {
       const middle = sy - (below - above) / 2;
       const beside = textWidth / 2 + (label.beside ? Math.abs(label.offset ?? SIDE_GAP) : SIDE_GAP);
       const order = label.centred && anchor === 0 ? spot - 1 : spot;
-      const kind = label.beside && order >= 0 ? (order + 2) % 4 : order;
+      const kind = label.beside ? (CALLOUT_SPOTS[order] ?? order) : order;
       const [x, y] =
         kind === -1
           ? [sx, middle]
