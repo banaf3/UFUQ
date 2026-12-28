@@ -68,15 +68,13 @@ This is spread over the path, so no phase becomes a long test:
 
 | Skill | First asked, usually with help | Asked without help |
 | --- | --- | --- |
-| Find Banāt Naʿsh | Phase 2 | second round of Phase 2, quick review in Phases 4 and 5, Phase 6 |
-| Find Dhāt al-Kursī | Phase 3 | second round of Phase 3, quick review in Phases 4 and 5, Phase 6 |
+| Find Banāt Naʿsh | Phase 2 | second round of Phase 2, Phase 6 |
+| Find Dhāt al-Kursī | Phase 3 | second round of Phase 3, Phase 6 |
 | Find al-Jady | Phase 2 | second round of Phase 2, Phases 3 and 6 |
 | Face True North | Phase 4 | second round of Phase 4, Phases 5 and 6 |
 | Face the Qibla | Phase 5 | second round of Phase 5, Phase 6 |
 
-**Quick review (IMP-035).** Phases 4 and 5 ask for no figure of their own, so a round there opens with one question on a figure from Phase 2 or 3, on its own night. It comes without help after a correct first try and with lines after a miss, and it never holds the phase back. A learner who passes everything gets one review in each of the two phases, a different figure each time.
-
-At the end of a round the main button is **Now without help** when every skill left, and any review due with it, comes without help on another night. Otherwise it is **Practise again**, with a list of what comes with and without help (IMP-034). **Go on to** the next phase stays beside it, so nobody is held back. When every skill is mastered the main button is the next phase.
+At the end of a round the main button is **Now without help** while a skill of the phase still needs it, on another night. **Go on to** the next phase stays beside it, so nobody is held back. When every skill is mastered the main button is the next phase.
 
 ### The Qibla question has four plain lines (IMP-033)
 
