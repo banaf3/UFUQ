@@ -163,15 +163,21 @@ describe('phase rings', () => {
   it('asks for another round until every skill of the phase is mastered', () => {
     const helped = new Map([['KC-01', { finished: true, mastered: false, nextWithoutHelp: true }]]);
     // One skill missed: the round is mixed, never announced as without help.
-    expect(anotherRound(banat, helped)).toEqual({ withoutHelp: ['KC-01'], withHelp: ['KC-03'] });
+    expect(anotherRound(banat, helped)).toEqual({
+      withoutHelp: ['KC-01'],
+      withHelp: ['KC-03'],
+      reviewWithHelp: [],
+    });
     expect(anotherRound(banat, new Map())).toEqual({
       withoutHelp: [],
       withHelp: ['KC-01', 'KC-03'],
+      reviewWithHelp: [],
     });
     const done = { finished: true, mastered: true };
     expect(anotherRound(banat, new Map([...helped, ['KC-03', done]]))).toEqual({
       withoutHelp: ['KC-01', 'KC-03'],
       withHelp: [],
+      reviewWithHelp: [],
     });
     const all = new Map([
       ['KC-01', done],
@@ -180,6 +186,39 @@ describe('phase rings', () => {
     expect(anotherRound(banat, all)).toBeNull();
     expect(phaseStatus(banat, all, new Set())).toBe('MASTERED');
     expect(phaseStatus(banat, helped, new Set([banat.phaseId]))).toBe('FINISHED');
+  });
+
+  it('says when a quick review still comes with help, only for a skill that was tried', () => {
+    const north: LearningPhaseV2 = {
+      ...phase(4),
+      ringSkillIds: ['KC-04'],
+      reviewSkillIds: ['KC-01', 'KC-02'],
+    };
+    const ready = { finished: true, mastered: false, attempted: true, nextWithoutHelp: true };
+    const missed = { ...ready, nextWithoutHelp: false };
+    expect(
+      anotherRound(
+        north,
+        new Map([
+          ['KC-04', ready],
+          ['KC-01', missed],
+        ]),
+      ),
+    ).toEqual({
+      withoutHelp: ['KC-04'],
+      withHelp: [],
+      reviewWithHelp: ['KC-01'],
+    });
+    // A review never holds the phase back.
+    expect(
+      anotherRound(
+        north,
+        new Map([
+          ['KC-04', { ...ready, mastered: true }],
+          ['KC-01', missed],
+        ]),
+      ),
+    ).toBeNull();
   });
 
   it('follows each answer: a correct one finishes the skill, the threshold decides mastery', () => {

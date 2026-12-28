@@ -54,6 +54,8 @@ export function phaseToPractise(
 export interface NextRound {
   readonly withoutHelp: readonly string[];
   readonly withHelp: readonly string[];
+  /** Earlier skills that come back as a quick review with help. */
+  readonly reviewWithHelp: readonly string[];
 }
 
 /**
@@ -66,7 +68,13 @@ export function anotherRound(phase: LearningPhaseV2, records: SkillRecords): Nex
   if (ids.every((id) => records.get(id)?.mastered)) return null;
   const unaided = (id: string) =>
     records.get(id)?.mastered === true || records.get(id)?.nextWithoutHelp === true;
-  return { withoutHelp: ids.filter(unaided), withHelp: ids.filter((id) => !unaided(id)) };
+  return {
+    withoutHelp: ids.filter(unaided),
+    withHelp: ids.filter((id) => !unaided(id)),
+    reviewWithHelp: (phase.reviewSkillIds ?? []).filter(
+      (id) => records.get(id)?.attempted && !unaided(id),
+    ),
+  };
 }
 
 export type SkillStatus = 'NOT_YET' | 'FINISHED' | 'MASTERED';

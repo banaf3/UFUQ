@@ -71,7 +71,8 @@ import {
 } from '@ufuq/tutoring-core';
 
 import type { ArabicSkyPayload, LoadedArtifact, LoadedDataset } from '../data/artifacts.js';
-import type { LearnerStore } from '../learners/learner-store.js';
+import type { LearnerStore, StoredAttempt } from '../learners/learner-store.js';
+import { chooseReview, longestAgoFirst, reviewTopics } from './quick-review.js';
 import { artifactAccepted, references } from '../sky/sky-service.js';
 import { figureHorizon } from './figure-horizon.js';
 import {
@@ -152,6 +153,8 @@ interface Session {
   readonly attempts: Map<string, number>;
   /** Steps whose answer was shown as help after several misses. */
   readonly revealed: Set<string>;
+  /** Set on a quick review: the lesson that waits behind it (IMP-035). */
+  readonly before: Session | null;
 }
 
 /** After this many misses on one step the answer is shown, and later tries are recorded so. */
@@ -519,6 +522,9 @@ export class LessonService {
           ...(phase.phaseKind ? { phaseKind: phase.phaseKind } : {}),
           ...(phase.phaseKind === 'CAPSTONE' ? { capstoneTargetCount: phase.routeIds.length } : {}),
           ringSkillIds: phase.ringSkillIds,
+          reviewSkillIds: d.content.value
+            ? reviewTopics(d.content.value, phase.phaseId).map((topic) => topic.skillId)
+            : [],
           scenarioIds: phase.scenarioIds,
         })),
         skillLabels: Object.fromEntries(
@@ -930,25 +936,37 @@ export class LessonService {
 
   /**
    * Where a phase may start from either helper, the helper whose skill is not mastered yet
-   * comes first, so every skill gets its question without help (IMP-032).
+   * comes first, so every skill gets its question without help (IMP-032). Otherwise the
+   * helpers take turns: the one asked longest ago comes next (IMP-035).
    */
   private routesToPass(
     context: SkyContext,
     chain: LearnerModelState,
     threshold: MasteryThresholdPolicy | null,
+    attempts: readonly StoredAttempt[],
   ): ReadonlySet<string> | null {
     const phase = context.content.learningPath.find((p) => p.phaseId === context.phaseId);
     if (!phase || phase.routeIds.length < 2) return null;
+    const helperSkill = (id: string) =>
+      context.content.routes.find((r) => r.stableId === id)?.steps[0]?.knowledgeComponentId ?? null;
     const open = phase.routeIds.filter((id) => {
-      const kc = context.content.routes.find((r) => r.stableId === id)?.steps[0]
-        ?.knowledgeComponentId;
+      const kc = helperSkill(id);
       return (
-        kc !== undefined &&
         kc !== null &&
         !isSkillMastered(chain[kc].mastery.masteryProbability, chain[kc].history, threshold)
       );
     });
-    return open.length === 0 || open.length === phase.routeIds.length ? null : new Set(open);
+    const choice = open.length === 0 ? phase.routeIds : open;
+    // Before either helper was ever asked, any random night will do.
+    if (
+      choice.every((id) => {
+        const kc = helperSkill(id);
+        return kc === null || chain[kc].history.length === 0;
+      })
+    )
+      return null;
+    const next = longestAgoFirst(choice, helperSkill, attempts)[0];
+    return next === undefined ? null : new Set([next]);
   }
 
   async createLesson(request: {
@@ -1007,12 +1025,13 @@ export class LessonService {
         'The learning configuration has no parameter set, so no learner model can be provisioned.',
       );
     }
+    const attempts = request.varyScenario ? await store.attempts(request.learnerId) : [];
     const lessonId = randomUUID();
     const [preferred, alternative] = request.varyScenario
       ? this.assessmentSkies(
           example,
           scope,
-          this.routesToPass(example, chain, learning.configuration.masteryThreshold),
+          this.routesToPass(example, chain, learning.configuration.masteryThreshold, attempts),
         )
       : [example];
     const selectedId = await store.openSession(
@@ -1030,32 +1049,88 @@ export class LessonService {
         : undefined,
     );
     const context = alternative?.scenario.scenarioId === selectedId ? alternative : preferred;
-    const route = context.route;
-    const handles = allocateHandles(this.allStarIds(context));
-    const session: Session = {
-      requestedPhaseId: request.phaseId ?? null,
-      lessonId,
-      learnerId: request.learnerId,
-      purpose: request.sessionPurpose,
-      datasetId,
-      scope,
-      context,
-      learning,
-      handles,
-      stepIndex: 0,
-      issued: null,
-      attempts: new Map(),
-      revealed: new Set(),
+    const open = (sky: SkyContext, id: string, before: Session | null): Session => {
+      const session: Session = {
+        requestedPhaseId: request.phaseId ?? null,
+        lessonId: id,
+        learnerId: request.learnerId,
+        purpose: request.sessionPurpose,
+        datasetId,
+        scope,
+        context: sky,
+        learning,
+        handles: allocateHandles(this.allStarIds(sky)),
+        stepIndex: 0,
+        issued: null,
+        attempts: new Map(),
+        revealed: new Set(),
+        before,
+      };
+      this.issue(session, chain);
+      this.remember(session);
+      return session;
     };
-    this.issue(session, chain);
-    this.remember(session);
-    const registration = context.registration;
+    const session = open(context, lessonId, null);
+    const reviewSky = request.varyScenario
+      ? this.reviewSky(example, chain, learning.configuration.masteryThreshold, attempts, scope)
+      : null;
+    if (!reviewSky) return this.sessionView(session);
+    const review = open(reviewSky, randomUUID(), session);
+    await store.openSession({
+      lessonId: review.lessonId,
+      learnerId: request.learnerId,
+      datasetId,
+      scenarioId: reviewSky.scenario.scenarioId,
+      locationName: reviewSky.observerLabel,
+      routeId: reviewSky.route.stableId,
+      startedAt: new Date().toISOString(),
+    });
+    return { ...this.sessionView(session), review: this.sessionView(review) };
+  }
+
+  /**
+   * The sky and the single step of the quick review a phase opens with, or null (IMP-035). It
+   * has a night of its own, so finding the figure does not already show where north is.
+   */
+  private reviewSky(
+    example: SkyContext,
+    chain: LearnerModelState,
+    threshold: MasteryThresholdPolicy | null,
+    attempts: readonly StoredAttempt[],
+    scope: ExecutionScope,
+  ): SkyContext | null {
+    if (!example.night || example.phaseId === null) return null;
+    const topic = chooseReview(
+      reviewTopics(example.content, example.phaseId),
+      example.phaseId,
+      chain,
+      threshold,
+      attempts,
+    );
+    if (!topic) return null;
+    const { datasetId } = example.registration;
+    const planned = this.planner(
+      example.registration,
+      scope,
+      example.night.place.placeId,
+      topic.phaseId,
+    ).random(this.now());
+    if (!planned) return null;
+    const sky = this.prepare(datasetId, planned.night.nightId, scope, topic.phaseId);
+    const steps = sky.route.steps.filter((step) => step.stepId === topic.stepId);
+    return steps.length === 1 ? { ...sky, route: { ...sky.route, steps } } : null;
+  }
+
+  /** What the learner's client gets to know about an open lesson. */
+  private sessionView(session: Session): LessonSessionV2 {
+    const { context, learning, scope, handles } = session;
+    const { route, registration } = context;
     return {
       contractVersion: LESSON_CONTRACT_VERSION,
-      lessonId,
-      learnerId: request.learnerId,
+      lessonId: session.lessonId,
+      learnerId: session.learnerId,
       sessionPurpose: session.purpose,
-      datasetId,
+      datasetId: session.datasetId,
       scenario: {
         scenarioId: context.scenario.scenarioId,
         label: context.scenario.label,
@@ -1167,8 +1242,8 @@ export class LessonService {
             motion: null,
             overlays: [
               { kind: 'FIGURE_LINES', segments: figureLines(context, handles, [figure]) },
-              // The guide pattern of the same stars closes the shape the words describe (the
-              // box of the bier); the compilation's own lines stay as published underneath.
+              // The guide pattern of the same stars is lit; the compilation's own lines stay
+              // as published underneath.
               sameStars
                 ? highlightOf(sameStars, handle)
                 : {
@@ -1786,9 +1861,13 @@ export class LessonService {
           hintsShown: issued.cues.cueIds.length > 0,
           issuedSupport: issued.cues.scaffoldState,
           helperRouteId: route.stableId,
+          ...(session.before && session.requestedPhaseId
+            ? { reviewInPhaseId: session.requestedPhaseId }
+            : {}),
           skyBucket: session.context.scenario.skyBucket ?? null,
           ...(outcome !== 'INCORRECT' &&
           session.stepIndex + 1 === route.steps.length &&
+          !session.before &&
           session.requestedPhaseId
             ? { completedPhaseId: session.requestedPhaseId }
             : {}),
@@ -1829,6 +1908,9 @@ export class LessonService {
     this.issue(session, nextChain);
     const completed = session.stepIndex >= route.steps.length;
     if (completed) await store.closeSession(lessonId, new Date().toISOString());
+    // The waiting lesson's first question is seen only now, so its time starts now.
+    if (completed && session.before?.issued)
+      session.before.issued = { ...session.before.issued, issuedAt: Date.now() };
     return {
       contractVersion: LESSON_CONTRACT_VERSION,
       lessonId,
@@ -1851,7 +1933,7 @@ export class LessonService {
       measurement: scored.measurement,
       overlays: [
         // The learner sees what they have just found, named and drawn, while it is confirmed.
-        ...(completed
+        ...(completed && !session.before
           ? this.summary(session)
           : outcome === 'CORRECT' || reveal
             ? this.found(session, step)

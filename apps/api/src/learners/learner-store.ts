@@ -17,6 +17,8 @@ import type {
 export interface StoredAttempt extends TutoringTraceV2 {
   /** Present only on the server-accepted final step of an explicit phase. */
   readonly completedPhaseId?: string;
+  /** Present on answers to a quick review: the phase that asked for it (IMP-035). */
+  readonly reviewInPhaseId?: string;
   readonly lessonId: string;
   readonly stepId: string;
   readonly datasetId: string;
