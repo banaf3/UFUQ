@@ -1085,3 +1085,14 @@ Owner request, 2026-12-28, after trying the hosted app on a phone.
 - Star callouts try the left side of the marked star first, then the right before moving above
   or below it. This keeps the front-star labels away from nearby stars in Banāt Naʿsh. Sky
   text keeps clear of visible highlight marks, including when a label fades out.
+
+## IMP-037 — Phase progress and shared skills
+
+The learner path awards checks for watched orientation or a completed phase assessment.
+Only completed phases can be suggested for extra practice. The five shared skills appear
+once under Your skills. The technical fixture keeps its diagnostic skill rings.
+
+Walkthrough steps live in tab memory. The account report identifies unfinished assessments
+from explicit phase IDs on accepted answers. Continue opens the last teaching frame for a
+fresh round. Quick reviews and explicitly completed sessions are excluded from legacy
+route matching. Older untagged closed sessions still require one unique route and sky match.

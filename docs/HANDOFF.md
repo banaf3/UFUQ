@@ -5,6 +5,8 @@ belongs in `docs/STATUS.md` and Git). Updated 2026-12-28.
 
 ## Current phase
 
+**Phase 5 learner progress.** Each phase has its own completion check. Your skills shows the five shared BKT skills (IMP-037).
+
 **Phase 5 mobile lessons.** The daytime note uses smaller type. The practice shortcut
 sits in the lesson text, with Previous and Next in the footer. Star callouts prefer
 the left side of their stars. Highlighted stars reserve space so labels stay clear.

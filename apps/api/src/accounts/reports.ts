@@ -75,16 +75,26 @@ export class MySqlReportStore implements ReportStore {
       [user.userId],
     );
     const completedIds = new Set(completedPhases.map((row) => String(row.phase_id)));
+    const started = new Set<string>();
     // Legacy assessments recorded the issued route and sky before phase completion
     // was persisted. Count only closed sessions with evidence and one unique phase.
     if (context.path) {
-      const [closed] = await this.pool.query<RowDataPacket[]>(
-        `SELECT DISTINCT x.route_id,x.scenario_id FROM assessment_session x
-           WHERE x.user_id=? AND x.dataset_id=? AND x.end_time IS NOT NULL
-           AND EXISTS(SELECT 1 FROM assessment_attempt a WHERE a.session_id=x.session_id)`,
+      const [evidence] = await this.pool.query<RowDataPacket[]>(
+        `SELECT x.route_id, x.scenario_id, x.end_time IS NOT NULL AS closed_session,
+                 MAX(a.trace_json->>'$.assessmentPhaseId') AS assessment_phase
+           FROM assessment_session x JOIN assessment_attempt a ON a.session_id=x.session_id
+           WHERE x.user_id=? AND x.dataset_id=?
+           GROUP BY x.session_id, x.route_id, x.scenario_id, x.end_time
+           HAVING COUNT(a.trace_json->>'$.reviewInPhaseId') = 0
+              AND COUNT(a.trace_json->>'$.completedPhaseId') = 0`,
         [user.userId, context.path.datasetId],
       );
-      for (const row of closed) {
+      for (const row of evidence) {
+        if (row.assessment_phase) {
+          started.add(String(row.assessment_phase));
+          continue;
+        }
+        if (!row.closed_session) continue;
         const matches = context.path.phases.filter(
           (phase) =>
             phase.routeIds.includes(row.route_id) && phase.scenarioIds.includes(row.scenario_id),
@@ -159,6 +169,7 @@ export class MySqlReportStore implements ReportStore {
         };
       }),
       completedPhaseIds: [...completedIds],
+      inProgressPhaseIds: [...started].filter((id) => !completedIds.has(id)),
       attempts: attempts.map((row) => ({
         time: iso(row.attempt_timestamp) as string,
         knowledgeComponentId: row.kc_code,

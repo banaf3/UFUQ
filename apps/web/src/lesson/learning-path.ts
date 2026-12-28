@@ -1,9 +1,4 @@
-/**
- * Learning-path navigation and phase rings (docs/LEARNING_PATH.md). Pure. Each phase ring
- * has one segment per skill the phase assesses: not yet, finished (answered correctly in an
- * assessment) or mastered (also answered on a first try without help, decided by the server). It shows no percentages;
- * mastery itself stays on the server, where it also sets the support of the next assessment.
- */
+/** Learner navigation uses phase evidence. Skill rings belong to the technical fixture. */
 import type { LearningPhaseV2, SkillProgressV1, TutoringTraceV2 } from '@ufuq/contracts';
 
 /**
@@ -41,11 +36,14 @@ export function nextUp(
 export function phaseToPractise(
   phases: readonly LearningPhaseV2[],
   records: SkillRecords,
+  completed: ReadonlySet<string>,
 ): LearningPhaseV2 | null {
   const ordered = [...phases].filter((p) => p.scenarioIds.length).sort((a, b) => a.order - b.order);
   return (
-    ordered.find((p) =>
-      p.ringSkillIds.some((id) => records.get(id)?.attempted && !records.get(id)?.mastered),
+    ordered.find(
+      (p) =>
+        completed.has(p.phaseId) &&
+        p.ringSkillIds.some((id) => records.get(id)?.attempted && !records.get(id)?.mastered),
     ) ?? null
   );
 }
@@ -207,15 +205,14 @@ export function segmentPath(
   return `M ${point(start)} A ${radius} ${radius} 0 ${large} 1 ${point(end)}`;
 }
 
-/** One word for a phase's circle: mastered when every skill is, finished when it was done. */
+/** Only evidence from this phase can change its position in the journey. */
 export function phaseStatus(
   phase: LearningPhaseV2,
-  records: SkillRecords,
-  completedPhaseIds: ReadonlySet<string>,
-): SkillStatus {
-  if (phase.ringSkillIds.length > 0 && phase.ringSkillIds.every((id) => records.get(id)?.mastered))
-    return 'MASTERED';
-  return completedPhaseIds.has(phase.phaseId) ? 'FINISHED' : 'NOT_YET';
+  completed: ReadonlySet<string>,
+  started?: ReadonlySet<string>,
+) {
+  if (completed.has(phase.phaseId)) return 'FINISHED';
+  return started?.has(phase.phaseId) ? 'IN_PROGRESS' : 'NOT_YET';
 }
 
 /** How far along the path the learner is, in words. */

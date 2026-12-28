@@ -43,9 +43,13 @@ describe('learning path navigation', () => {
       { ...phase(3), ringSkillIds: ['KC-02'] },
     ];
     const weak = skillRecordsFromProgress([skill('KC-01', 1, false)]);
-    expect(phaseToPractise(path, new Map())).toBeNull();
-    expect(phaseToPractise(path, weak)?.order).toBe(2);
-    expect(phaseToPractise(path, skillRecordsFromProgress([skill('KC-01', 2, true)]))).toBeNull();
+    expect(phaseToPractise(path, new Map(), new Set())).toBeNull();
+    expect(phaseToPractise(path, weak, new Set())).toBeNull();
+    const completed = new Set(['phase-2']);
+    expect(phaseToPractise(path, weak, completed)?.order).toBe(2);
+    expect(
+      phaseToPractise(path, skillRecordsFromProgress([skill('KC-01', 2, true)]), completed),
+    ).toBeNull();
     // Next still opens the following phase.
     expect(nextPhase(path, 'phase-2')?.order).toBe(3);
   });
@@ -184,8 +188,8 @@ describe('phase rings', () => {
       ['KC-03', done],
     ]);
     expect(anotherRound(banat, all)).toBeNull();
-    expect(phaseStatus(banat, all, new Set())).toBe('MASTERED');
-    expect(phaseStatus(banat, helped, new Set([banat.phaseId]))).toBe('FINISHED');
+    expect(phaseStatus(banat, new Set())).toBe('NOT_YET');
+    expect(phaseStatus(banat, new Set([banat.phaseId]))).toBe('FINISHED');
   });
 
   it('says when a quick review still comes with help, only for a skill that was tried', () => {

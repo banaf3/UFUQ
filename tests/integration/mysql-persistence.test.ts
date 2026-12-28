@@ -259,7 +259,22 @@ describe('learner models (IMP-015 transaction)', () => {
       });
     expect((await progress([legacy])).completedPhaseIds).not.toContain('prior-phase');
     await store.closeSession(lesson, new Date().toISOString());
-    expect((await progress([legacy])).completedPhaseIds).toContain('prior-phase');
+    expect((await progress([legacy])).completedPhaseIds).not.toContain('prior-phase');
+    const setEvidence = async (trace: object) => {
+      await pool.query(
+        'UPDATE assessment_attempt SET trace_json=? WHERE session_id=(SELECT session_id FROM assessment_session WHERE lesson_uuid=?)',
+        [JSON.stringify(trace), lesson],
+      );
+      return progress([legacy]);
+    };
+    const evidence = attemptOf(lesson, 0.2, 0.576);
+    const review = await setEvidence({ ...evidence, reviewInPhaseId: 'other' });
+    expect(review.completedPhaseIds).not.toContain('prior-phase');
+    expect(review.inProgressPhaseIds).toEqual([]);
+    const partial = await setEvidence({ ...evidence, assessmentPhaseId: 'prior-phase' });
+    expect(partial.inProgressPhaseIds).toEqual(['prior-phase']);
+    expect(partial.completedPhaseIds).not.toContain('prior-phase');
+    expect((await setEvidence(evidence)).completedPhaseIds).toContain('prior-phase');
     expect(
       (await progress([legacy, { ...legacy, phaseId: 'another' }])).completedPhaseIds,
     ).not.toContain('prior-phase');
