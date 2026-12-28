@@ -30,7 +30,7 @@ import { initialSkyChoice, rememberSkyChoice } from './explorer/remembered-sky.j
 import type { SkyChoice } from './explorer/sky-choice.js';
 import { PhaseList } from './lesson/PhaseList.js';
 import { LearningPathSidebar } from './lesson/LearningPathSidebar.js';
-import { LessonView } from './lesson/LessonView.js';
+import { LessonView, type RoundItem } from './lesson/LessonView.js';
 import { WalkthroughView } from './lesson/WalkthroughView.js';
 import {
   anotherRound,
@@ -63,7 +63,13 @@ const EMPTY_RINGS: RingState = { owner: null, records: new Map(), completedPhase
 type Screen =
   | { readonly kind: 'SKY' }
   | { readonly kind: 'WALKTHROUGH'; readonly walkthrough: WalkthroughV2; readonly choice: Choice }
-  | { readonly kind: 'LESSON'; readonly lesson: LessonSessionV2; readonly choice: Choice }
+  | {
+      readonly kind: 'LESSON';
+      readonly lesson: LessonSessionV2;
+      readonly choice: Choice;
+      /** The result of the quick review that opened the round, once it is done. */
+      readonly reviewed?: RoundItem;
+    }
   | { readonly kind: 'PROGRESS' };
 
 const problem = (caught: unknown, fallback: string): NoticeMessage => ({
@@ -349,6 +355,9 @@ export function App() {
   const learningPhases = learning ? phasesOf(learning.choice) : [];
   const learningPhase = learningPhases.find((p) => p.phaseId === learning?.choice.phaseId) ?? null;
   const learningLabels = (learning && datasetOf(learning.choice)?.skillLabels) || {};
+  /** The question on an earlier skill that opens the round, until it is answered. */
+  const quickReview =
+    screen.kind === 'LESSON' && !screen.reviewed ? (screen.lesson.review ?? null) : null;
   const technical = learning?.choice.scope === 'SYNTHETIC_TECHNICAL_FIXTURE';
   const next = learning ? following(learning.choice) : null;
   const lessonFrame =
@@ -416,8 +425,12 @@ export function App() {
       )}
       {screen.kind === 'LESSON' && (
         <LessonView
-          key={screen.lesson.lessonId}
-          lesson={screen.lesson}
+          key={(quickReview ?? screen.lesson).lessonId}
+          lesson={quickReview ?? screen.lesson}
+          onReviewDone={
+            quickReview ? (item) => setScreen({ ...screen, reviewed: item }) : undefined
+          }
+          reviewed={screen.reviewed ?? null}
           labels={learningLabels}
           starting={starting}
           onRepeat={() => void startAssessment(screen.choice)}
@@ -447,7 +460,7 @@ export function App() {
               updateRings((current) => ({
                 records: withTrace(current.records, trace),
                 completedPhaseIds:
-                  result.completed && id
+                  result.completed && id && !quickReview
                     ? new Set([...current.completedPhaseIds, id])
                     : current.completedPhaseIds,
               }));

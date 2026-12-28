@@ -27,6 +27,7 @@ import { frameDirections } from '../explorer/sky-layers.js';
 import { SkyCanvas, type SkyCanvasHandle, type SkyCanvasStar } from '../sky/SkyCanvas.js';
 import { compassRingLayers, directionLineLayers } from './compass-ring.js';
 import { LessonHeader, StepProgress } from './LessonHeader.js';
+import type { NextRound } from './learning-path.js';
 import { guideTexts, overlayLayers } from './overlay-layers.js';
 
 const DEG = Math.PI / 180;
@@ -57,13 +58,15 @@ function supportText(step: LessonStepPromptV2, technical: boolean): string {
   if (technical) return TECHNICAL_SUPPORT_TEXT[state];
   if (step.taskKind === 'INDICATE_DIRECTION')
     return state !== 'INDEPENDENT'
-      ? ''
+      ? step.support.cueIds.includes('FIGURE_LINES')
+        ? 'With help this time: the star figures are drawn.'
+        : ''
       : step.directionLines
         ? 'Without help this time: no star figures and no hint.'
         : 'Without help this time: only the stars.';
   // Say what this sky really shows, from the cues the server issued with it.
   return step.support.cueIds.includes('FIGURE_LINES')
-    ? 'The star figures are drawn, without their names.'
+    ? 'With help this time: the star figures are drawn, without their names.'
     : 'Without help this time: only the stars, no lines and no names.';
 }
 
@@ -97,6 +100,17 @@ function shownDirections(
   return directions;
 }
 
+/** One finished question, for the list at the end of the round. */
+export interface RoundItem {
+  readonly name: string;
+  readonly result: StepFeedbackV2['result'];
+  readonly retried: boolean;
+  readonly mastered: boolean;
+  readonly withoutHelp: boolean;
+  /** Asked as the quick review of an earlier phase. */
+  readonly review: boolean;
+}
+
 export function LessonView({
   lesson,
   onExit,
@@ -112,11 +126,17 @@ export function LessonView({
   phaseTitle = null,
   journey = null,
   onAnswered,
+  onReviewDone,
+  reviewed = null,
 }: {
+  /** This lesson is a quick review: called with its result, to go on to the phase's questions. */
+  onReviewDone?: ((item: RoundItem) => void) | undefined;
+  /** The quick review that opened this round. */
+  reviewed?: RoundItem | null;
   /** A phase with a skill tried but not mastered, offered beside the next phase. */
   practise?: { readonly title: string; readonly onStart: () => void } | null;
   /** Skills of this phase not mastered yet: another round comes before the next phase. */
-  moreRounds?: { readonly withoutHelp: boolean } | null;
+  moreRounds?: NextRound | null;
   phaseLine?: string;
   phaseTitle?: string | null;
   journey?: ((close: () => void) => ReactNode) | null;
@@ -154,15 +174,7 @@ export function LessonView({
   const canvas = useRef<SkyCanvasHandle>(null);
 
   const panel = useRef<HTMLElement>(null);
-  const [round, setRound] = useState<
-    {
-      name: string;
-      result: StepFeedbackV2['result'];
-      retried: boolean;
-      mastered: boolean;
-      withoutHelp: boolean;
-    }[]
-  >([]);
+  const [round, setRound] = useState<readonly RoundItem[]>(reviewed ? [reviewed] : []);
   /** Earlier skills that a miss in this round showed to need another look. */
   const [lowered, setLowered] = useState<readonly string[]>([]);
   useLayoutEffect(() => {
@@ -172,6 +184,10 @@ export function LessonView({
       .querySelector<HTMLElement>(latest ? '.result-card h3' : 'h2')
       ?.focus({ preventScroll: true });
   }, [step, latest, error]);
+
+  const allWithoutHelp =
+    moreRounds?.withHelp.length === 0 && moreRounds.reviewWithHelp.length === 0;
+  const names = (ids: readonly string[]) => ids.map((id) => labels[id] ?? id).join(', ');
 
   const directionStep = step?.taskKind === 'INDICATE_DIRECTION';
   const selectAllStep = step?.taskKind === 'SELECT_ALL_PATTERN_MEMBERS';
@@ -326,6 +342,7 @@ export function LessonView({
               retried: result.attempt > 1,
               mastered: result.trace?.mastered ?? false,
               withoutHelp: step.support.scaffoldState === 'INDEPENDENT',
+              review: onReviewDone !== undefined,
             },
           ]);
           setAwaiting(result);
@@ -351,11 +368,16 @@ export function LessonView({
         setBusy(false);
       }
     },
-    [busy, lesson.lessonId, step, onAnswered, awaiting, labels],
+    [busy, lesson.lessonId, step, onAnswered, awaiting, labels, onReviewDone],
   );
 
   const goNext = () => {
     if (!awaiting) return;
+    const [review] = round;
+    if (onReviewDone && review && awaiting.completed) {
+      onReviewDone(review);
+      return;
+    }
     setStep(awaiting.nextStep);
     setSelected([]);
     setAwaiting(null);
@@ -494,7 +516,13 @@ export function LessonView({
           )}
           {step ? (
             <section aria-labelledby="step-title">
-              <StepProgress step={step.stepNumber} count={step.stepCount} />
+              {onReviewDone ? (
+                <p className="quick-review">
+                  <strong>Quick review</strong> One question from an earlier phase, on another night
+                </p>
+              ) : (
+                <StepProgress step={step.stepNumber} count={step.stepCount} />
+              )}
               <h2 id="step-title" tabIndex={-1}>
                 {step.prompt}
               </h2>
@@ -539,6 +567,7 @@ export function LessonView({
                     <span>
                       {item.name}
                       <small>
+                        {item.review && 'Quick review. '}
                         {item.result === 'MEASURED_NO_TOLERANCE'
                           ? 'Practised, no pass mark'
                           : item.retried
@@ -554,13 +583,30 @@ export function LessonView({
               </ul>
               {moreRounds && (
                 <p>
-                  {moreRounds.withoutHelp
-                    ? round.every((item) => item.withoutHelp)
+                  {allWithoutHelp
+                    ? round.every((item) => item.review || item.withoutHelp)
                       ? 'Good. To master it, find it without help once more, on another night.'
                       : 'You found it with help. To master it, find it again on another night with no lines and no help.'
-                    : 'Practise once more on another night, with the lines to help you.'}
+                    : moreRounds.withoutHelp.length === 0 && moreRounds.reviewWithHelp.length === 0
+                      ? 'Practise once more on another night, with the lines to help you.'
+                      : 'Practise once more on another night. Help goes away for each skill once your first try at it is right.'}
                 </p>
               )}
+              {moreRounds &&
+                !allWithoutHelp &&
+                moreRounds.withoutHelp.length + moreRounds.reviewWithHelp.length > 0 && (
+                  <ul className="next-help">
+                    {moreRounds.withoutHelp.length > 0 && (
+                      <li>Without help: {names(moreRounds.withoutHelp)}</li>
+                    )}
+                    {moreRounds.withHelp.length > 0 && (
+                      <li>With help: {names(moreRounds.withHelp)}</li>
+                    )}
+                    {moreRounds.reviewWithHelp.length > 0 && (
+                      <li>Quick review, with help: {names(moreRounds.reviewWithHelp)}</li>
+                    )}
+                  </ul>
+                )}
               {lowered.map((name) => (
                 <p key={name}>
                   {name} is no longer marked as mastered. This phase builds on it, and your first
@@ -686,7 +732,13 @@ export function LessonView({
         <div className="lesson-actions">
           {step && awaiting ? (
             <button type="button" className="primary" onClick={goNext}>
-              {awaiting.completed ? (synthetic ? 'Finish' : 'See how you did') : 'Next'}
+              {onReviewDone
+                ? `Go on to ${phaseTitle ?? 'the phase'}`
+                : awaiting.completed
+                  ? synthetic
+                    ? 'Finish'
+                    : 'See how you did'
+                  : 'Next'}
             </button>
           ) : step && pointStep ? (
             <button
@@ -719,7 +771,7 @@ export function LessonView({
                   <button type="button" className="primary" disabled={starting} onClick={onRepeat}>
                     {starting
                       ? 'Preparing…'
-                      : moreRounds.withoutHelp
+                      : allWithoutHelp
                         ? 'Now without help'
                         : 'Practise again'}
                   </button>
@@ -741,7 +793,7 @@ export function LessonView({
             )
           )}
         </div>
-        {(!step || error || latest?.result === 'INCORRECT') && (
+        {!onReviewDone && (!step || error || latest?.result === 'INCORRECT') && (
           <div className="lesson-links">
             {!step &&
               (moreRounds && nextPhaseTitle && onNextPhase ? (

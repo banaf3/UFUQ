@@ -105,6 +105,8 @@ export interface LearningPhaseV2 {
   readonly phaseKind?: LearningPhaseKindV2;
   /** The skills the phase assesses, one ring segment each in ring order (empty for ORIENTATION). */
   readonly ringSkillIds: readonly KnowledgeComponentIdV2[];
+  /** Earlier skills that may come back here as one quick review question (IMP-035). */
+  readonly reviewSkillIds?: readonly KnowledgeComponentIdV2[];
   /** Number of distinct helper families needed for an unaided CAPSTONE pass (route IDs stay server-side). */
   readonly capstoneTargetCount?: number;
   /** Scenarios the phase is practised in. */
@@ -390,6 +392,11 @@ export interface LessonSessionV2 {
   readonly routeSkillIds?: readonly KnowledgeComponentIdV2[];
   readonly stars: readonly SkyStarV2[];
   readonly currentStep: LessonStepPromptV2 | null;
+  /**
+   * One question on an earlier skill, asked before this lesson under its own night (IMP-035).
+   * It is a lesson of its own: answers go to its lessonId, and it never finishes a phase.
+   */
+  readonly review?: LessonSessionV2;
   readonly provenance: LessonProvenanceV2;
 }
 

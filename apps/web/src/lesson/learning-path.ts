@@ -50,18 +50,31 @@ export function phaseToPractise(
   );
 }
 
+/** The skills of a phase by the support their next question comes with. */
+export interface NextRound {
+  readonly withoutHelp: readonly string[];
+  readonly withHelp: readonly string[];
+  /** Earlier skills that come back as a quick review with help. */
+  readonly reviewWithHelp: readonly string[];
+}
+
 /**
  * What a finished round still leaves open in its phase: null when every skill is mastered,
- * else whether the next round asks for them without help.
+ * else which skills come without help next and which keep it. Help is decided for each skill
+ * on its own, so a round is called "without help" only when that holds for all of them.
  */
-export function anotherRound(
-  phase: LearningPhaseV2,
-  records: SkillRecords,
-): { readonly withoutHelp: boolean } | null {
-  const open = phase.ringSkillIds
-    .map((id) => records.get(id))
-    .filter((record) => !record?.mastered);
-  return open.length === 0 ? null : { withoutHelp: open.some((record) => record?.nextWithoutHelp) };
+export function anotherRound(phase: LearningPhaseV2, records: SkillRecords): NextRound | null {
+  const ids = phase.ringSkillIds;
+  if (ids.every((id) => records.get(id)?.mastered)) return null;
+  const unaided = (id: string) =>
+    records.get(id)?.mastered === true || records.get(id)?.nextWithoutHelp === true;
+  return {
+    withoutHelp: ids.filter(unaided),
+    withHelp: ids.filter((id) => !unaided(id)),
+    reviewWithHelp: (phase.reviewSkillIds ?? []).filter(
+      (id) => records.get(id)?.attempted && !unaided(id),
+    ),
+  };
 }
 
 export type SkillStatus = 'NOT_YET' | 'FINISHED' | 'MASTERED';

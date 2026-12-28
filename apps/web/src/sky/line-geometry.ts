@@ -190,14 +190,16 @@ void main() {
     return;
   }
   vec2 across = vec2(-run.y, run.x) / pixels;
+  // Heavy lines get thinner in a wide view, like the stars; fine lines keep their width.
+  float width = max(min(aStyle.x, 1.1), aStyle.x * min(1.0, uZoom));
   // One pixel more on each side leaves room for the soft edge.
-  float reachOut = aStyle.x * 0.5 + 1.0;
+  float reachOut = width * 0.5 + 1.0;
   vec2 at = mix(a.xy, b.xy, aCorner.x) + across * aCorner.y * reachOut;
   gl_Position = vec4(at / uHalf, 0.0, 1.0);
   float margin = aTrim.z > 0.5 ? max(2.0, 0.0034907 * uScale) : 0.0;
   vColor = aColor;
-  vStyle = vec4(aStyle.x, aStyle.y, aStyle.z, toHorizon || vertical ? 1.0 : 0.0);
-  vTrim = aTrim.xy + margin;
+  vStyle = vec4(width, aStyle.y, aStyle.z, toHorizon || vertical ? 1.0 : 0.0);
+  vTrim = aTrim.xy * uZoom + margin;
   vAlong = mix(aAlong.x, aAlong.y, aCorner.x) * reach;
   vTotal = aAlong.z * reach;
   vTraced = clamp((uNow - aTime.x) / aTime.y, 0.0, 1.0);

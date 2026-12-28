@@ -10,7 +10,13 @@ import {
   type ProjectionId,
   viewRotation,
 } from './projection.js';
-import { blackbodySrgb, starColor, starSprite, temperatureFromBV } from './star-appearance.js';
+import {
+  blackbodySrgb,
+  starColor,
+  starSprite,
+  temperatureFromBV,
+  zoomFactor,
+} from './star-appearance.js';
 
 const DEG = Math.PI / 180;
 const ids = Object.keys(PROJECTIONS) as ProjectionId[];
@@ -120,6 +126,13 @@ describe('star appearance', () => {
     expect(rCool).toBeGreaterThan(bCool);
     expect(starColor(null)).toEqual([1, 1, 1]);
     for (const channel of starColor(0.0)) expect(channel).toBeGreaterThan(0.6);
+  });
+
+  it('shrinks stars in a wide view, more slowly than the distances, within limits', () => {
+    expect(zoomFactor(384)).toBeCloseTo(1, 6);
+    expect(zoomFactor(96)).toBeCloseTo(0.5, 6);
+    expect(zoomFactor(1)).toBe(0.45);
+    expect(zoomFactor(1e5)).toBe(1.3);
   });
 
   it('makes brighter stars larger and fades the faintest', () => {

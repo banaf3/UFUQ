@@ -1046,3 +1046,24 @@ scored attempt" and the letters of the Qibla step.
   the skills (section 2.5.5) and the administrator use cases must be described as built.
   See DEV-015 and DEV-016.
 - **Validation required:** educational review. The values stay `REVIEW_REQUIRED`.
+
+## IMP-034 — Phone view, the open bier and help named for each skill
+
+Owner request, 2026-12-28, after trying the hosted app on a phone.
+
+- **Stars follow the zoom.** `zoomFactor` in `star-appearance.ts` scales star discs, heavy
+  lines, line gaps, discs and rings with the square root of the map scale, between 0.45 and
+  1.3, and dims faint stars in wide views. It is presentation only and changes no star
+  data, picking or scoring.
+- **Words off the sky.** On a phone the note about a replaced night is a closed line in the
+  lesson panel ("Shown on a random night"), not text over the stars.
+- **The bier stays open.** The lesson pattern of Banāt Naʿsh al-Kubrā (content version 2) no
+  longer joins star 008 to star 010, so the taught figure has the same six lines as the
+  explorer's compilation figure. That side is no longer accepted as a line of the figure when
+  a learner points at it; all seven stars still are.
+- **Help is named for each skill.** The server already decides support for each skill
+  (IMP-032). The end of a round said "Now without help" when any one skill was ready, while a
+  missed skill still came with lines. It now says so only when every skill of the phase comes
+  without help, and otherwise lists which come with and without. The support rule, the BKT
+  values and the learning configuration are unchanged.
+- **Validation required:** educational and cultural review, as for the records it changes.

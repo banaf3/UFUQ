@@ -72,6 +72,7 @@ import {
   FAINTEST_OPACITY,
   STAR_BASE_RADIUS,
   starColor,
+  zoomFactor,
 } from './star-appearance.js';
 import {
   type LabelState,
@@ -130,6 +131,7 @@ const PROJECT_GLSL = /* glsl */ `
 uniform mat3 uRot;
 uniform int uProjection;
 uniform float uScale;
+uniform float uZoom;
 uniform vec2 uHalf;
 uniform float uMaxRho;
 // Not acos(-v.z): near the centre that loses so many digits that stars jitter by pixels.
@@ -215,9 +217,11 @@ void main() {
   vec2 dir = planar > 1e-9 ? v.xy / planar : vec2(0.0);
   gl_Position = vec4(dir * radial(rho) * uScale / uHalf, 0.0, 1.0);
   float perceived = pow(10.0, -0.2 * (aMag - uLimitMag));
-  float radius = uBase * sqrt(perceived);
+  float radius = uBase * sqrt(perceived) * uZoom;
   float ramp = min(1.0, (uLimitMag - aMag) / uFade);
-  float alpha = uFaintAlpha + (1.0 - uFaintAlpha) * ramp;
+  // In a wide view the faint stars also step back, so the figures stay readable.
+  float faint = uFaintAlpha * min(1.0, uZoom);
+  float alpha = faint + (1.0 - faint) * ramp;
   if (uGround > 1.5 && enu.z < 0.0) alpha *= 0.6;
   vRadius = radius * uPixelRatio;
   vSize = ceil(vRadius * 7.0) + 2.0;
@@ -297,6 +301,7 @@ function sharedUniforms() {
     uRotT: { value: new Matrix3() },
     uProjection: { value: 0 },
     uScale: { value: 1 },
+    uZoom: { value: 1 },
     uHalf: { value: new Vector2(1, 1) },
     uMaxRho: { value: Math.PI },
     uPixelRatio: { value: 1 },
@@ -338,6 +343,7 @@ function writeUniforms(
   uniforms.uRotT!.value.set(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]);
   uniforms.uProjection!.value = projection.shaderIndex;
   uniforms.uScale!.value = projector.scale;
+  uniforms.uZoom!.value = zoomFactor(projector.scale);
   uniforms.uHalf!.value.set(size.width / 2, size.height / 2);
   uniforms.uMaxRho!.value = projection.maxRho;
   uniforms.uPixelRatio!.value = pixelRatio;
@@ -572,6 +578,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.clearRect(0, 0, width, height);
         const projector = controller.projector();
+        const zoom = zoomFactor(projector.scale);
         const cx = width / 2;
         const cy = height / 2;
         const toScreen = (direction: Vec3): [number, number] | null => {
@@ -605,13 +612,13 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
           if (mark.kind === 'DISC') {
             ctx.fillStyle = mark.color;
             ctx.beginPath();
-            ctx.arc(...screen, 9, 0, 2 * Math.PI);
+            ctx.arc(...screen, 9 * zoom, 0, 2 * Math.PI);
             ctx.fill();
           } else {
             ctx.strokeStyle = mark.color;
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 2 * Math.min(1, zoom);
             ctx.beginPath();
-            ctx.arc(...screen, 12, 0, 2 * Math.PI);
+            ctx.arc(...screen, 12 * zoom, 0, 2 * Math.PI);
             ctx.stroke();
           }
         }
@@ -697,7 +704,7 @@ export const SkyCanvas = forwardRef<SkyCanvasHandle, SkyCanvasProps>(
           const screen = toScreen(turnPoint(star.enu));
           if (!screen) continue;
           ctx.beginPath();
-          ctx.arc(screen[0], screen[1], 11, 0, 2 * Math.PI);
+          ctx.arc(screen[0], screen[1], 11 * zoom, 0, 2 * Math.PI);
           ctx.strokeStyle = '#ffd27a';
           ctx.lineWidth = 1.6;
           ctx.stroke();

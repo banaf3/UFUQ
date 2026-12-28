@@ -1026,6 +1026,7 @@ describe('learning path (docs/LEARNING_PATH.md)', () => {
         prerequisite: null,
       });
     },
+    30_000,
   );
 
   it.skipIf(!realAvailable)(

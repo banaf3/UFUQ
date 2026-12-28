@@ -303,7 +303,8 @@ export function overlayLayers(
           font: font(600, 13),
           priority: -0.7,
           edged: true,
-          offset: 14,
+          // Under the path: above it the figure passes, close by on a small screen.
+          offset: -16,
           fixed: true,
         });
       }

@@ -1152,6 +1152,22 @@ summary {
   pointer-events: none;
 }
 
+.quick-review {
+  margin-bottom: 10px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.quick-review strong {
+  display: block;
+  color: var(--text);
+}
+
+.next-help {
+  padding-left: 20px;
+  color: var(--soft);
+}
+
 .motion-controls {
   display: flex;
   align-items: center;
